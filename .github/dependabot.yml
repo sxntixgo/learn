@@ -1,0 +1,61 @@
+# Dependabot: weekly grouped update PRs (home network policy, 2026-11-29).
+# Cooldown follows the release-age rule: patch releases wait 7 days, others 14.
+# Security updates ignore the cooldown and open right away.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Denver"
+    cooldown:
+      default-days: 14
+      semver-patch-days: 7
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
+  - package-ecosystem: "docker"
+    directory: "/docker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Denver"
+    cooldown:
+      default-days: 14
+      semver-patch-days: 7
+    groups:
+      docker-minor-and-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
+  - package-ecosystem: "docker-compose"
+    directory: "/docker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Denver"
+    cooldown:
+      default-days: 14
+      semver-patch-days: 7
+    groups:
+      docker_compose-minor-and-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Denver"
+    cooldown:
+      default-days: 14
+      semver-patch-days: 7
+    groups:
+      github_actions-minor-and-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
