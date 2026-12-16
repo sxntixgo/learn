@@ -38,3 +38,35 @@ func SetSessionCookies(w http.ResponseWriter, accessToken, refreshToken string, 
 	h.Add("Set-Cookie", fmt.Sprintf("%s=%s; Max-Age=%d; Path=%s; HttpOnly; Secure; SameSite=Lax",
 		RefreshCookie, refreshToken, maxAge, RefreshCookiePath))
 }
+
+// ClearSessionCookies mirrors clearSessionCookies: empty value, Max-Age=0 and
+// an epoch Expires — all three, because a client that honors only one of them
+// still drops the cookie. The paths must match the set attributes exactly or
+// the browser keeps a copy under the path that was actually written.
+func ClearSessionCookies(w http.ResponseWriter) {
+	h := w.Header()
+	h.Add("Set-Cookie", clearedCookie(AccessCookie, "/"))
+	h.Add("Set-Cookie", clearedCookie(RefreshCookie, RefreshCookiePath))
+}
+
+// FlowCookieSet/Clear are the OIDC state cookie: same hardening flags, scoped
+// to /api/v1/auth/oidc so only those two routes ever send it.
+func FlowCookieSet(w http.ResponseWriter, value string) {
+	w.Header().Add("Set-Cookie", fmt.Sprintf(
+		"%s=%s; Max-Age=%d; Path=%s; HttpOnly; Secure; SameSite=Lax",
+		flowCookieName, value, flowTTLSeconds, flowCookiePath))
+}
+
+func FlowCookieClear(w http.ResponseWriter) {
+	w.Header().Add("Set-Cookie", clearedCookie(flowCookieName, flowCookiePath))
+}
+
+// @fastify/cookie's clearCookie is setCookie with an empty value and opts
+// overridden by expires (epoch) plus maxAge 0 — and the package serializes
+// Expires via toUTCString(), which for the epoch is that exact literal.
+const clearedExpires = "Thu, 01 Jan 1970 00:00:00 GMT"
+
+func clearedCookie(name, path string) string {
+	return fmt.Sprintf("%s=; Max-Age=0; Path=%s; Expires=%s; HttpOnly; Secure; SameSite=Lax",
+		name, path, clearedExpires)
+}

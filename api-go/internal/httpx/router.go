@@ -33,6 +33,12 @@ func (rt *Router) POST(path string, h http.HandlerFunc) {
 	rt.routes["POST "+path] = h
 }
 
+// PATCH has no body-parsing surprise here (routesWithBody already lists it);
+// Fastify parses for writes, and /me is the first PATCH route.
+func (rt *Router) PATCH(path string, h http.HandlerFunc) {
+	rt.routes["PATCH "+path] = h
+}
+
 // routesWithBody lists the methods whose requests run through the content-type
 // parser before the handler — Fastify parses for writes, not for reads.
 var routesWithBody = map[string]bool{"POST": true, "PUT": true, "PATCH": true, "DELETE": true}

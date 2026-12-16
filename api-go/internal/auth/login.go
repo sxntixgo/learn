@@ -119,6 +119,10 @@ func Register(rt *httpx.Router, pool *db.Pool, keys *Keys) {
 
 		httpx.WriteJSON(w, http.StatusOK, loginResponse{User: *user.toSession(roles)})
 	})
+
+	registerSessionRoutes(rt, d)
+	registerOIDCRoutes(rt, d)
+	registerMeRoutes(rt, d)
 }
 
 // loginResponse is { user }: struct fields marshal in declaration order like
@@ -226,15 +230,22 @@ func startSession(ctx context.Context, pool *db.Pool, keys *Keys, w http.Respons
 // the socket peer because G1 boots with trust proxy unset, as the contract
 // environment does; XFF resolution arrives with API_TRUST_PROXY support.
 func limitKeys(r *http.Request, email string) []string {
-	ip := r.RemoteAddr
-	if i := strings.LastIndex(ip, ":"); i != -1 && !strings.Contains(ip[i+1:], "]") {
-		ip = ip[:i]
-	}
-	keys := []string{"ip:" + strings.TrimPrefix(strings.TrimSuffix(ip, "]"), "[")}
+	keys := []string{"ip:" + clientIP(r)}
 	if email != "" {
 		keys = append(keys, "account:"+email)
 	}
 	return keys
+}
+
+// clientIP is the socket peer without its port (G1 boots with trust proxy
+// unset, as the contract environment does; XFF resolution arrives with
+// API_TRUST_PROXY support). Bracketed IPv6 keeps its brackets off.
+func clientIP(r *http.Request) string {
+	ip := r.RemoteAddr
+	if i := strings.LastIndex(ip, ":"); i != -1 && !strings.Contains(ip[i+1:], "]") {
+		ip = ip[:i]
+	}
+	return strings.TrimPrefix(strings.TrimSuffix(ip, "]"), "[")
 }
 
 // normalizeDeviceLabel: labels are echoed back in a future sessions screen;

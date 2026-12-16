@@ -34,6 +34,11 @@ const (
 	// the cap that keeps hashing cheap on the one unauthenticated endpoint
 	// that does expensive work on request input.
 	MaxPasswordLength = 200
+
+	// MinPasswordLength is MIN_PASSWORD_LENGTH in api/src/auth/account-fields.ts:
+	// what a NEW password (signup, password change) must reach. Login never
+	// checks it — an old account may hold a shorter one.
+	MinPasswordLength = 12
 )
 
 // Hash returns a PHC-encoded Argon2id digest of password under a fresh salt.
