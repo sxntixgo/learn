@@ -24,11 +24,21 @@ const PASSWORD = 'contract-suite-pw-1';
  */
 export async function createUser(
   db: Pool,
-  options: { roles?: string[]; password?: string; displayName?: string | null } = {},
+  options: {
+    roles?: string[];
+    password?: string;
+    displayName?: string | null;
+    /** Bind the account to a chosen address or handle instead of fresh ones. */
+    email?: string;
+    handle?: string;
+  } = {},
 ): Promise<FixtureUser> {
   const suffix = uniqueSuffix();
-  const email = `contract-${suffix}@example.invalid`;
-  const handle = `c-${suffix}`.slice(0, 31);
+  // Invite tests need an account AT A GIVEN ADDRESS (an invite is bound to one)
+  // and occasionally WITH A GIVEN HANDLE (one test needs a known taken handle);
+  // everything else wants fresh values and takes the defaults.
+  const email = options.email ?? `contract-${suffix}@example.invalid`;
+  const handle = options.handle ?? `c-${suffix}`.slice(0, 31);
   const password = options.password ?? PASSWORD;
 
   // Argon2id, default parameters: the API verifies with argon2's own verify,
