@@ -29,3 +29,6 @@ playwright-report/
 
 # Claude skill scratch files
 .claude-skills-work/
+
+# Go build output (api-go/cmd/learn-api)
+api-go/bin/
