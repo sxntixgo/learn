@@ -1,0 +1,225 @@
+[
+  {
+    "name": "csv/basic",
+    "fn": "parseChartCsv",
+    "input": "label,value\nMCP servers,5\nAgents,6\n",
+    "rows": [
+      {
+        "label": "MCP servers",
+        "value": 5
+      },
+      {
+        "label": "Agents",
+        "value": 6
+      }
+    ]
+  },
+  {
+    "name": "csv/header-reversed-order",
+    "fn": "parseChartCsv",
+    "input": "value,label\n1,a\n2,b\n",
+    "rows": [
+      {
+        "label": "a",
+        "value": 1
+      },
+      {
+        "label": "b",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "name": "csv/header-uppercase-padded",
+    "fn": "parseChartCsv",
+    "input": " LABEL , VALUE \na,1\n",
+    "rows": [
+      {
+        "label": "a",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "name": "csv/quoted-label-with-comma",
+    "fn": "parseChartCsv",
+    "input": "label,value\n\"one, two\",3\n",
+    "rows": [
+      {
+        "label": "one, two",
+        "value": 3
+      }
+    ]
+  },
+  {
+    "name": "csv/escaped-double-quotes-in-label",
+    "fn": "parseChartCsv",
+    "input": "label,value\n\"he said \"\"hi\"\"\",2\n",
+    "rows": [
+      {
+        "label": "he said \"hi\"",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "name": "csv/crlf-lines",
+    "fn": "parseChartCsv",
+    "input": "label,value\r\na,1\r\nb,2\r\n",
+    "rows": [
+      {
+        "label": "a",
+        "value": 1
+      },
+      {
+        "label": "b",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "name": "csv/cr-only-lines",
+    "fn": "parseChartCsv",
+    "input": "label,value\ra,1\rb,2\r",
+    "rows": [
+      {
+        "label": "a",
+        "value": 1
+      },
+      {
+        "label": "b",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "name": "csv/blank-lines-between-rows",
+    "fn": "parseChartCsv",
+    "input": "label,value\n\na,1\n   \nb,2\n",
+    "rows": [
+      {
+        "label": "a",
+        "value": 1
+      },
+      {
+        "label": "b",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "name": "csv/cells-padded-with-spaces",
+    "fn": "parseChartCsv",
+    "input": " label , value \n  a  ,  1 \n",
+    "rows": [
+      {
+        "label": "a",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "name": "csv/negative-and-decimal-values",
+    "fn": "parseChartCsv",
+    "input": "label,value\ndrop,-2.5\nhalf,0.5\n",
+    "rows": [
+      {
+        "label": "drop",
+        "value": -2.5
+      },
+      {
+        "label": "half",
+        "value": 0.5
+      }
+    ]
+  },
+  {
+    "name": "csv/exponent-value",
+    "fn": "parseChartCsv",
+    "input": "label,value\nbig,1e3\n",
+    "rows": [
+      {
+        "label": "big",
+        "value": 1000
+      }
+    ]
+  },
+  {
+    "name": "csv/unicode-labels",
+    "fn": "parseChartCsv",
+    "input": "label,value\n日本語 🌍,1\ncafé,2\n",
+    "rows": [
+      {
+        "label": "日本語 🌍",
+        "value": 1
+      },
+      {
+        "label": "café",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "name": "csv/extra-third-column-ignored",
+    "fn": "parseChartCsv",
+    "input": "label,value,note\na,1,x\nb,2,y\n",
+    "rows": [
+      {
+        "label": "a",
+        "value": 1
+      },
+      {
+        "label": "b",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "name": "csv/missing-value-column-throws",
+    "fn": "parseChartCsv",
+    "input": "label,other\na,b\n",
+    "error": "CSV header must contain \"label\" and \"value\" columns, got: \"label,other\""
+  },
+  {
+    "name": "csv/no-header-row-throws",
+    "fn": "parseChartCsv",
+    "input": "apple,1\nbanana,2\n",
+    "error": "CSV header must contain \"label\" and \"value\" columns, got: \"apple,1\""
+  },
+  {
+    "name": "csv/empty-input-throws",
+    "fn": "parseChartCsv",
+    "input": "",
+    "error": "CSV is empty — expected a header row (\"label,value\") and at least one data row."
+  },
+  {
+    "name": "csv/whitespace-only-throws",
+    "fn": "parseChartCsv",
+    "input": "\n   \n\t\n",
+    "error": "CSV is empty — expected a header row (\"label,value\") and at least one data row."
+  },
+  {
+    "name": "csv/header-only-no-rows-throws",
+    "fn": "parseChartCsv",
+    "input": "label,value\n",
+    "error": "CSV has a header row but no data rows."
+  },
+  {
+    "name": "csv/nonnumeric-value-throws-naming-row",
+    "fn": "parseChartCsv",
+    "input": "label,value\na,1\nb,x\n",
+    "error": "CSV row 3: \"value\" is not a number, got \"x\"."
+  },
+  {
+    "name": "csv/empty-value-throws",
+    "fn": "parseChartCsv",
+    "input": "label,value\na,\n",
+    "error": "CSV row 2: \"value\" is not a number, got \"\"."
+  },
+  {
+    "name": "csv/empty-label-throws",
+    "fn": "parseChartCsv",
+    "input": "label,value\n,5\n",
+    "error": "CSV row 2: empty \"label\" — every row needs one."
+  }
+]

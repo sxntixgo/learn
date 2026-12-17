@@ -1,0 +1,264 @@
+[
+  {
+    "name": "presentBlocks/quiz-strips-correct",
+    "fn": "presentBlocks",
+    "input": [
+      {
+        "type": "prose",
+        "html": "<p>read me</p>"
+      },
+      {
+        "type": "quiz",
+        "pass": 0.7,
+        "questions": [
+          {
+            "prompt": "Q1?",
+            "track": "cr",
+            "choices": [
+              {
+                "text": "a",
+                "correct": true
+              },
+              {
+                "text": "b"
+              }
+            ]
+          },
+          {
+            "prompt": "Q2?",
+            "choices": [
+              {
+                "text": "c",
+                "correct": false
+              },
+              {
+                "text": "d",
+                "correct": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "output": [
+      {
+        "type": "prose",
+        "html": "<p>read me</p>"
+      },
+      {
+        "type": "quiz",
+        "pass": 0.7,
+        "questions": [
+          {
+            "prompt": "Q1?",
+            "track": "cr",
+            "choices": [
+              {
+                "text": "a"
+              },
+              {
+                "text": "b"
+              }
+            ]
+          },
+          {
+            "prompt": "Q2?",
+            "choices": [
+              {
+                "text": "c"
+              },
+              {
+                "text": "d"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "presentBlocks/non-array-null",
+    "fn": "presentBlocks",
+    "input": null,
+    "output": null
+  },
+  {
+    "name": "presentBlocks/non-array-string",
+    "fn": "presentBlocks",
+    "input": "not blocks",
+    "output": "not blocks"
+  },
+  {
+    "name": "presentBlocks/non-array-number",
+    "fn": "presentBlocks",
+    "input": 42,
+    "output": 42
+  },
+  {
+    "name": "presentBlocks/non-array-object",
+    "fn": "presentBlocks",
+    "input": {
+      "type": "quiz"
+    },
+    "output": {
+      "type": "quiz"
+    }
+  },
+  {
+    "name": "presentBlocks/array-with-null-and-primitives",
+    "fn": "presentBlocks",
+    "input": [
+      null,
+      "x",
+      7
+    ],
+    "output": [
+      null,
+      "x",
+      7
+    ]
+  },
+  {
+    "name": "presentBlocks/quiz-without-questions-key",
+    "fn": "presentBlocks",
+    "input": [
+      {
+        "type": "quiz",
+        "pass": 0.5
+      }
+    ],
+    "output": [
+      {
+        "type": "quiz",
+        "pass": 0.5
+      }
+    ]
+  },
+  {
+    "name": "presentBlocks/question-without-choices",
+    "fn": "presentBlocks",
+    "input": [
+      {
+        "type": "quiz",
+        "questions": [
+          {
+            "prompt": "Q?"
+          }
+        ]
+      }
+    ],
+    "output": [
+      {
+        "type": "quiz",
+        "questions": [
+          {
+            "prompt": "Q?"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "presentBlocks/choices-primitives-survive",
+    "fn": "presentBlocks",
+    "input": [
+      {
+        "type": "quiz",
+        "questions": [
+          {
+            "choices": [
+              "a",
+              null,
+              {
+                "text": "b",
+                "correct": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "output": [
+      {
+        "type": "quiz",
+        "questions": [
+          {
+            "choices": [
+              "a",
+              null,
+              {
+                "text": "b"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "hashSnapshot/empty-string",
+    "fn": "hashSnapshot",
+    "input": "",
+    "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "hashSnapshot/plain-ascii",
+    "fn": "hashSnapshot",
+    "input": "hello",
+    "output": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+  },
+  {
+    "name": "hashSnapshot/blocks-snapshot-json",
+    "fn": "hashSnapshot",
+    "input": "[{\"type\":\"prose\",\"html\":\"<p>read me</p>\"},{\"type\":\"quiz\",\"pass\":0.7,\"questions\":[{\"prompt\":\"Q1?\",\"track\":\"cr\",\"choices\":[{\"text\":\"a\",\"correct\":true},{\"text\":\"b\"}]},{\"prompt\":\"Q2?\",\"choices\":[{\"text\":\"c\",\"correct\":false},{\"text\":\"d\",\"correct\":true}]}]}]",
+    "output": "999be43c8c3d944684b89cab2099af4df720d94bba2f20c820ac9ae6b7429bfb"
+  },
+  {
+    "name": "hashSnapshot/unicode",
+    "fn": "hashSnapshot",
+    "input": "日本語 🌍",
+    "output": "8ca1fd049197a97010299980d136fb09840d77b7e719fb3182eddefc9a85164c"
+  },
+  {
+    "name": "codeLineCount/empty-string",
+    "fn": "codeLineCount",
+    "input": "",
+    "output": 1
+  },
+  {
+    "name": "codeLineCount/lone-newline",
+    "fn": "codeLineCount",
+    "input": "\n",
+    "output": 1
+  },
+  {
+    "name": "codeLineCount/single-line-no-newline",
+    "fn": "codeLineCount",
+    "input": "a",
+    "output": 1
+  },
+  {
+    "name": "codeLineCount/trailing-newline-dropped",
+    "fn": "codeLineCount",
+    "input": "a\n",
+    "output": 1
+  },
+  {
+    "name": "codeLineCount/three-lines",
+    "fn": "codeLineCount",
+    "input": "a\nb\nc",
+    "output": 3
+  },
+  {
+    "name": "codeLineCount/blank-line-inside",
+    "fn": "codeLineCount",
+    "input": "a\n\nb",
+    "output": 3
+  },
+  {
+    "name": "codeLineCount/crlf-counts-by-lf",
+    "fn": "codeLineCount",
+    "input": "a\r\nb\r\n",
+    "output": 2
+  }
+]

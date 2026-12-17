@@ -1,0 +1,908 @@
+[
+  {
+    "name": "course/valid-minimal",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 1,
+      "slug": "deep-modules",
+      "title": "Deep Modules",
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            "modules/01-intro/lesson-one.md"
+          ]
+        }
+      ]
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "course/valid-full-optional-fields",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 1,
+      "slug": "deep-modules",
+      "title": "Deep Modules",
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            "modules/01-intro/lesson-one.md"
+          ]
+        }
+      ],
+      "subtitle": "A course about depth",
+      "description": "Longer prose here.",
+      "tags": [
+        "software-design",
+        "reading"
+      ],
+      "tracks": [
+        {
+          "id": "cr",
+          "name": "Code review",
+          "hue": "blue"
+        },
+        {
+          "id": "cx",
+          "name": "Codebase navigation",
+          "hue": "slate"
+        }
+      ]
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "course/missing-title",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 1,
+      "slug": "x",
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            "modules/01-intro/lesson-one.md"
+          ]
+        }
+      ]
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must have required property 'title'"
+        }
+      ]
+    }
+  },
+  {
+    "name": "course/schema-wrong-version",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 2,
+      "slug": "deep-modules",
+      "title": "Deep Modules",
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            "modules/01-intro/lesson-one.md"
+          ]
+        }
+      ]
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/schema",
+          "message": "must be equal to constant"
+        }
+      ]
+    }
+  },
+  {
+    "name": "course/unknown-top-level-key",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 1,
+      "slug": "deep-modules",
+      "title": "Deep Modules",
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            "modules/01-intro/lesson-one.md"
+          ]
+        }
+      ],
+      "owner": "someone"
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must NOT have additional properties"
+        }
+      ]
+    }
+  },
+  {
+    "name": "course/slug-uppercase-invalid",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 1,
+      "slug": "Deep_Modules",
+      "title": "Deep Modules",
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            "modules/01-intro/lesson-one.md"
+          ]
+        }
+      ]
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/slug",
+          "message": "must match pattern \"^[a-z0-9]+(-[a-z0-9]+)*$\""
+        }
+      ]
+    }
+  },
+  {
+    "name": "course/modules-empty-array",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 1,
+      "slug": "deep-modules",
+      "title": "Deep Modules",
+      "modules": []
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/modules",
+          "message": "must NOT have fewer than 1 items"
+        }
+      ]
+    }
+  },
+  {
+    "name": "course/module-missing-lessons",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 1,
+      "slug": "x",
+      "title": "X",
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Intro"
+        }
+      ]
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/modules/0",
+          "message": "must have required property 'lessons'"
+        }
+      ]
+    }
+  },
+  {
+    "name": "course/bad-hue",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 1,
+      "slug": "deep-modules",
+      "title": "Deep Modules",
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            "modules/01-intro/lesson-one.md"
+          ]
+        }
+      ],
+      "tracks": [
+        {
+          "id": "cr",
+          "name": "Code review",
+          "hue": "purple"
+        }
+      ]
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/tracks/0/hue",
+          "message": "must be equal to one of the allowed values"
+        }
+      ]
+    }
+  },
+  {
+    "name": "course/track-missing-name",
+    "validator": "validateCourseManifest",
+    "input": {
+      "schema": 1,
+      "slug": "deep-modules",
+      "title": "Deep Modules",
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            "modules/01-intro/lesson-one.md"
+          ]
+        }
+      ],
+      "tracks": [
+        {
+          "id": "cr",
+          "hue": "blue"
+        }
+      ]
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/tracks/0",
+          "message": "must have required property 'name'"
+        }
+      ]
+    }
+  },
+  {
+    "name": "course/not-an-object-array",
+    "validator": "validateCourseManifest",
+    "input": [],
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must be object"
+        }
+      ]
+    }
+  },
+  {
+    "name": "course/null",
+    "validator": "validateCourseManifest",
+    "input": null,
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must be object"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blocks/valid-all-kinds",
+    "validator": "validateBlocks",
+    "input": [
+      {
+        "type": "prose",
+        "html": "<p>hi</p>"
+      },
+      {
+        "type": "code",
+        "lang": "py",
+        "source": "x = 1",
+        "annotations": [
+          {
+            "line": 1,
+            "track": "cx",
+            "body": "a note"
+          }
+        ]
+      },
+      {
+        "type": "quiz",
+        "pass": 0.7,
+        "questions": [
+          {
+            "prompt": "Q?",
+            "track": "cr",
+            "choices": [
+              {
+                "text": "a",
+                "correct": true
+              },
+              {
+                "text": "b"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "rubric",
+        "criteria": [
+          {
+            "name": "Depth",
+            "max": 5,
+            "track": "cx"
+          }
+        ]
+      },
+      {
+        "type": "chart",
+        "kind": "bar",
+        "caption": "C",
+        "data": [
+          {
+            "label": "a",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "type": "figure",
+        "svg": "<svg></svg>",
+        "caption": "F"
+      },
+      {
+        "type": "diagram",
+        "format": "mermaid",
+        "source": "graph LR; A-->B;",
+        "caption": "D"
+      }
+    ],
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "blocks/empty-array-valid",
+    "validator": "validateBlocks",
+    "input": [],
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "blocks/unknown-block-type",
+    "validator": "validateBlocks",
+    "input": [
+      {
+        "type": "callout",
+        "html": "<p>x</p>"
+      }
+    ],
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/0",
+          "message": "value of tag \"type\" must be in oneOf"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blocks/code-missing-lang-key",
+    "validator": "validateBlocks",
+    "input": [
+      {
+        "type": "code",
+        "source": "x = 1"
+      }
+    ],
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/0",
+          "message": "must have required property 'lang'"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blocks/not-an-array-object",
+    "validator": "validateBlocks",
+    "input": {
+      "type": "prose",
+      "html": "<p>x</p>"
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must be array"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blocks/annotation-empty-body-invalid",
+    "validator": "validateBlocks",
+    "input": [
+      {
+        "type": "code",
+        "lang": null,
+        "source": "x",
+        "annotations": [
+          {
+            "line": 1
+          }
+        ]
+      }
+    ],
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/0/annotations/0",
+          "message": "must have required property 'body'"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blocks/quiz-missing-pass",
+    "validator": "validateBlocks",
+    "input": [
+      {
+        "type": "quiz",
+        "questions": [
+          {
+            "prompt": "Q?",
+            "choices": [
+              {
+                "text": "a"
+              },
+              {
+                "text": "b"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/0",
+          "message": "must have required property 'pass'"
+        },
+        {
+          "path": "/0/questions/0/choices/0",
+          "message": "must have required property 'correct'"
+        },
+        {
+          "path": "/0/questions/0/choices/1",
+          "message": "must have required property 'correct'"
+        },
+        {
+          "path": "/0/questions/0/choices",
+          "message": "must contain at least 1 valid item(s)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blocks/chart-unresolved-csv-string-invalid",
+    "validator": "validateBlocks",
+    "input": [
+      {
+        "type": "chart",
+        "kind": "bar",
+        "caption": "C",
+        "data": "./enrollment.csv"
+      }
+    ],
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/0/data",
+          "message": "must be array"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blocks/figure-missing-caption",
+    "validator": "validateBlocks",
+    "input": [
+      {
+        "type": "figure",
+        "svg": "<svg></svg>"
+      }
+    ],
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/0",
+          "message": "must have required property 'caption'"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blocks/rubric-criterion-extra-key",
+    "validator": "validateBlocks",
+    "input": [
+      {
+        "type": "rubric",
+        "criteria": [
+          {
+            "name": "N",
+            "max": 3,
+            "weight": 2
+          }
+        ]
+      }
+    ],
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/0/criteria/0",
+          "message": "must NOT have additional properties"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blocks/prose-empty-html-valid",
+    "validator": "validateBlocks",
+    "input": [
+      {
+        "type": "prose",
+        "html": ""
+      }
+    ],
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "badge/valid",
+    "validator": "validateBadge",
+    "input": {
+      "slug": "ten-lessons",
+      "title": "Ten Lessons",
+      "description": "Finish ten lessons.",
+      "criteria": {
+        "type": "lessons_completed",
+        "count": 10
+      }
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "badge/slug-bad-pattern",
+    "validator": "validateBadge",
+    "input": {
+      "slug": "Bad Slug",
+      "title": "T",
+      "criteria": {
+        "type": "streak_days",
+        "days": 7
+      }
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/slug",
+          "message": "must match pattern \"^[a-z0-9]+(-[a-z0-9]+)*$\""
+        }
+      ]
+    }
+  },
+  {
+    "name": "badge/unknown-top-level-key",
+    "validator": "validateBadge",
+    "input": {
+      "slug": "ok",
+      "title": "T",
+      "criteria": {
+        "type": "perfect_quiz"
+      },
+      "hidden": true
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must NOT have additional properties"
+        }
+      ]
+    }
+  },
+  {
+    "name": "badge/missing-criteria",
+    "validator": "validateBadge",
+    "input": {
+      "slug": "ok",
+      "title": "T"
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must have required property 'criteria'"
+        }
+      ]
+    }
+  },
+  {
+    "name": "criteria/lessons_completed-valid",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "lessons_completed",
+      "count": 10
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "criteria/exercises_passed-valid",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "exercises_passed",
+      "count": 3,
+      "course": "deep-modules"
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "criteria/course_completed-valid",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "course_completed",
+      "course": "deep-modules"
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "criteria/courses_completed-valid",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "courses_completed",
+      "count": 2
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "criteria/degree_earned-valid",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "degree_earned",
+      "degree": "design-master"
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "criteria/track_score-valid",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "track_score",
+      "track": "cr",
+      "min": 80
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "criteria/streak_days-valid",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "streak_days",
+      "days": 30
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "criteria/perfect_quiz-valid-with-optional-fields",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "perfect_quiz",
+      "count": 1,
+      "course": "deep-modules",
+      "lesson": "lesson-one"
+    },
+    "result": {
+      "valid": true,
+      "errors": []
+    }
+  },
+  {
+    "name": "criteria/perfect_quiz-lesson-path-rejected-by-pattern",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "perfect_quiz",
+      "course": "deep-modules",
+      "lesson": "modules/01-intro/lesson-one.md"
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/lesson",
+          "message": "must match pattern \"^[a-z0-9]+(-[a-z0-9]+)*$\""
+        }
+      ]
+    }
+  },
+  {
+    "name": "criteria/null-not-an-object",
+    "validator": "validateBadgeCriteria",
+    "input": null,
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must be a criteria object"
+        }
+      ]
+    }
+  },
+  {
+    "name": "criteria/array-not-an-object",
+    "validator": "validateBadgeCriteria",
+    "input": [
+      {
+        "type": "streak_days",
+        "days": 1
+      }
+    ],
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must be a criteria object"
+        }
+      ]
+    }
+  },
+  {
+    "name": "criteria/no-type-key",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "count": 3
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/type",
+          "message": "is required and must be a string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "criteria/type-not-a-string",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": 7
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/type",
+          "message": "is required and must be a string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "criteria/unknown-type-name",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "level_up",
+      "level": 2
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/type",
+          "message": "\"level_up\" is not one of the eight badge criteria types: lessons_completed, exercises_passed, course_completed, courses_completed, degree_earned, track_score, streak_days, perfect_quiz"
+        }
+      ]
+    }
+  },
+  {
+    "name": "criteria/lessons_completed-missing-count",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "lessons_completed"
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must have required property 'count'"
+        }
+      ]
+    }
+  },
+  {
+    "name": "criteria/streak_days-extra-key",
+    "validator": "validateBadgeCriteria",
+    "input": {
+      "type": "streak_days",
+      "days": 5,
+      "bonus": true
+    },
+    "result": {
+      "valid": false,
+      "errors": [
+        {
+          "path": "/",
+          "message": "must NOT have additional properties"
+        }
+      ]
+    }
+  }
+]

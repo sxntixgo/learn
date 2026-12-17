@@ -1,0 +1,537 @@
+[
+  {
+    "dir": "tools/test-fixtures/bad-hue-course",
+    "error": "course.yaml:/tracks/0/hue: must be equal to one of the allowed values"
+  },
+  {
+    "dir": "tools/test-fixtures/bad-kind-course",
+    "error": "modules/01-intro/bad-kind.md: Invalid lesson frontmatter \"kind\": \"essay\" — must be one of \"lesson\", \"exercise\", \"quiz\"."
+  },
+  {
+    "dir": "tools/test-fixtures/chart-bad-value-course",
+    "course": {
+      "slug": "chart-bad-value-course",
+      "title": "Chart Bad Value Course",
+      "subtitle": "a hand-written fixture proving a non-numeric chart value fails import",
+      "tracks": [],
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            {
+              "title": "Chart With A Non-Numeric Value",
+              "blocks": [
+                {
+                  "type": "chart",
+                  "kind": "bar",
+                  "caption": "Lessons completed per module",
+                  "data": [
+                    {
+                      "label": "MCP servers",
+                      "value": "five"
+                    },
+                    {
+                      "label": "Agents",
+                      "value": 6
+                    }
+                  ]
+                }
+              ],
+              "kind": "lesson",
+              "srcPath": "modules/01-intro/chart.md"
+            }
+          ]
+        }
+      ],
+      "degrees": [],
+      "badges": []
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/chart-figure-course",
+    "course": {
+      "slug": "chart-figure-fixture-course",
+      "title": "Chart & Figure Fixture Course",
+      "subtitle": "a hand-written fixture exercising chart, figure, and CSV sidecars (design §6.3/§14.1, Phase 10)",
+      "tags": [
+        "fixture",
+        "chart",
+        "figure"
+      ],
+      "tracks": [
+        {
+          "id": "cx",
+          "name": "Complexity",
+          "hue": "blue"
+        }
+      ],
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            {
+              "title": "Inline Bar Chart",
+              "blocks": [
+                {
+                  "type": "prose",
+                  "html": "<p>A bar chart with data written directly in the fence — the default form\n(design §6.3: \"chart data is inline by default\").</p>"
+                },
+                {
+                  "type": "chart",
+                  "kind": "bar",
+                  "caption": "Lessons completed per module",
+                  "data": [
+                    {
+                      "label": "MCP servers",
+                      "value": 5
+                    },
+                    {
+                      "label": "Agents",
+                      "value": 6
+                    },
+                    {
+                      "label": "Code review",
+                      "value": 3
+                    }
+                  ]
+                }
+              ],
+              "kind": "lesson",
+              "track": "cx",
+              "srcPath": "modules/01-intro/chart-inline.md"
+            },
+            {
+              "title": "Line Chart From a CSV Sidecar",
+              "blocks": [
+                {
+                  "type": "prose",
+                  "html": "<p>A line chart whose data lives in a sidecar CSV instead of inline (design\n§6.3's escape hatch for a genuinely larger dataset).</p>"
+                },
+                {
+                  "type": "chart",
+                  "kind": "line",
+                  "caption": "Weekly enrollment",
+                  "data": [
+                    {
+                      "label": "Week 1",
+                      "value": 5
+                    },
+                    {
+                      "label": "Week 2",
+                      "value": 9
+                    },
+                    {
+                      "label": "Week 3",
+                      "value": 14
+                    },
+                    {
+                      "label": "Week 4",
+                      "value": 18
+                    }
+                  ]
+                }
+              ],
+              "kind": "lesson",
+              "track": "cx",
+              "srcPath": "modules/01-intro/chart-csv.md"
+            },
+            {
+              "title": "A Static Figure",
+              "blocks": [
+                {
+                  "type": "prose",
+                  "html": "<p>The one sanctioned escape hatch for bespoke visuals (design §6.3): static\nSVG only, no scripts, ever. This fixture's SVG deliberately carries a\n<code>&#x3C;script></code> tag and an <code>onclick</code> handler, to prove import strips them rather\nthan rejecting the figure outright (design §8.1).</p>"
+                },
+                {
+                  "type": "figure",
+                  "svg": "<svg viewBox=\"0 0 100 60\" xmlns=\"http://www.w3.org/2000/svg\">\n  \n  <circle cx=\"35\" cy=\"30\" r=\"25\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"></circle>\n  <circle cx=\"65\" cy=\"30\" r=\"25\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"></circle>\n</svg>\n",
+                  "caption": "Two overlapping circles"
+                }
+              ],
+              "kind": "lesson",
+              "srcPath": "modules/01-intro/figure.md"
+            }
+          ]
+        }
+      ],
+      "degrees": [],
+      "badges": []
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/chart-missing-csv-course",
+    "error": "modules/01-intro/chart.md: ./enrollment.csv: chart data sidecar not found (resolved to modules/01-intro/enrollment.csv)."
+  },
+  {
+    "dir": "tools/test-fixtures/chart-no-data-course",
+    "course": {
+      "slug": "chart-no-data-course",
+      "title": "Chart No Data Course",
+      "subtitle": "a hand-written fixture proving a chart with no data fails import",
+      "tracks": [],
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            {
+              "title": "Chart With No Data",
+              "blocks": [
+                {
+                  "type": "chart",
+                  "kind": "bar",
+                  "caption": "An empty chart",
+                  "data": []
+                }
+              ],
+              "kind": "lesson",
+              "srcPath": "modules/01-intro/chart.md"
+            }
+          ]
+        }
+      ],
+      "degrees": [],
+      "badges": []
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/chart-unknown-kind-course",
+    "course": {
+      "slug": "chart-unknown-kind-course",
+      "title": "Chart Unknown Kind Course",
+      "subtitle": "a hand-written fixture proving an unrecognised chart kind fails import",
+      "tracks": [],
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            {
+              "title": "Chart With An Unknown Kind",
+              "blocks": [
+                {
+                  "type": "chart",
+                  "kind": "pie",
+                  "caption": "Lessons completed per module",
+                  "data": [
+                    {
+                      "label": "MCP servers",
+                      "value": 5
+                    },
+                    {
+                      "label": "Agents",
+                      "value": 6
+                    }
+                  ]
+                }
+              ],
+              "kind": "lesson",
+              "srcPath": "modules/01-intro/chart.md"
+            }
+          ]
+        }
+      ],
+      "degrees": [],
+      "badges": []
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/figure-no-caption-course",
+    "course": {
+      "slug": "figure-no-caption-course",
+      "title": "Figure No Caption Course",
+      "subtitle": "a hand-written fixture proving a figure with no caption fails import",
+      "tracks": [],
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            {
+              "title": "Figure With No Caption",
+              "blocks": [
+                {
+                  "type": "figure",
+                  "svg": "<svg viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\"></circle></svg>\n"
+                }
+              ],
+              "kind": "lesson",
+              "srcPath": "modules/01-intro/figure.md"
+            }
+          ]
+        }
+      ],
+      "degrees": [],
+      "badges": []
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/hostile-course",
+    "error": "../../etc/passwd: contains a \"..\" segment — a lesson path may not climb out of the course directory."
+  },
+  {
+    "dir": "tools/test-fixtures/missing-lesson-course",
+    "error": "modules/01-intro/does-not-exist.md: lesson file could not be read (module \"intro\", resolved to <root>/tools/test-fixtures/missing-lesson-course/modules/01-intro/does-not-exist.md) — ENOENT: no such file or directory, open '<root>/tools/test-fixtures/missing-lesson-course/modules/01-intro/does-not-exist.md'"
+  },
+  {
+    "dir": "tools/test-fixtures/multi-problem-course",
+    "error": "modules/01-intro/does-not-exist.md: lesson file could not be read (module \"intro\", resolved to <root>/tools/test-fixtures/multi-problem-course/modules/01-intro/does-not-exist.md) — ENOENT: no such file or directory, open '<root>/tools/test-fixtures/multi-problem-course/modules/01-intro/does-not-exist.md'"
+  },
+  {
+    "dir": "tools/test-fixtures/quiz-course",
+    "course": {
+      "slug": "quiz-fixture-course",
+      "title": "Quiz Fixture Course",
+      "subtitle": "a hand-written fixture exercising the quiz block (design §6.3)",
+      "tags": [
+        "fixture",
+        "quiz"
+      ],
+      "tracks": [
+        {
+          "id": "cx",
+          "name": "Complexity",
+          "hue": "blue"
+        }
+      ],
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            {
+              "title": "Quiz One",
+              "blocks": [
+                {
+                  "type": "prose",
+                  "html": "<p>A short check on deep vs shallow modules.</p>"
+                },
+                {
+                  "type": "quiz",
+                  "pass": 0.7,
+                  "questions": [
+                    {
+                      "prompt": "Which is a deep module?",
+                      "track": "cx",
+                      "choices": [
+                        {
+                          "text": "A class with one method and a large interface"
+                        },
+                        {
+                          "text": "A class with a simple interface hiding real complexity",
+                          "correct": true
+                        }
+                      ]
+                    },
+                    {
+                      "prompt": "What keeps twenty courses looking like one system?",
+                      "choices": [
+                        {
+                          "text": "A fixed five-hue palette",
+                          "correct": true
+                        },
+                        {
+                          "text": "Letting every author pick their own colors"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "kind": "quiz",
+              "srcPath": "modules/01-intro/quiz-one.md"
+            }
+          ]
+        }
+      ],
+      "degrees": [],
+      "badges": []
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/quiz-no-correct-course",
+    "course": {
+      "slug": "quiz-no-correct-course",
+      "title": "Quiz No Correct Answer Course",
+      "subtitle": "a hand-written fixture proving an unpassable quiz fails validation",
+      "tracks": [],
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            {
+              "title": "Quiz One",
+              "blocks": [
+                {
+                  "type": "prose",
+                  "html": "<p>A quiz whose second question has no correct choice — unpassable, and must\nfail import rather than being stored silently.</p>"
+                },
+                {
+                  "type": "quiz",
+                  "pass": 0.7,
+                  "questions": [
+                    {
+                      "prompt": "Which is a deep module?",
+                      "choices": [
+                        {
+                          "text": "A class with one method and a large interface"
+                        },
+                        {
+                          "text": "A class with a simple interface hiding real complexity",
+                          "correct": true
+                        }
+                      ]
+                    },
+                    {
+                      "prompt": "This question has no correct answer at all",
+                      "choices": [
+                        {
+                          "text": "Option A"
+                        },
+                        {
+                          "text": "Option B"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "kind": "quiz",
+              "srcPath": "modules/01-intro/quiz-one.md"
+            }
+          ]
+        }
+      ],
+      "degrees": [],
+      "badges": []
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-no-prefix",
+    "error": "No course manifest found in <root>/tools/test-fixtures/scaffold-no-prefix (expected one of: course.yaml, course.yml)."
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-no-title",
+    "error": "No course manifest found in <root>/tools/test-fixtures/scaffold-no-title (expected one of: course.yaml, course.yml)."
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-numeric-order",
+    "error": "No course manifest found in <root>/tools/test-fixtures/scaffold-numeric-order (expected one of: course.yaml, course.yml)."
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-readme",
+    "error": "No course manifest found in <root>/tools/test-fixtures/scaffold-readme (expected one of: course.yaml, course.yml)."
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-skip-dirs",
+    "error": "No course manifest found in <root>/tools/test-fixtures/scaffold-skip-dirs (expected one of: course.yaml, course.yml)."
+  },
+  {
+    "dir": "tools/test-fixtures/unknown-track-course",
+    "course": {
+      "slug": "unknown-track-course",
+      "title": "Unknown Track Course",
+      "tracks": [
+        {
+          "id": "cx",
+          "name": "Complexity",
+          "hue": "blue"
+        }
+      ],
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            {
+              "title": "Lesson One",
+              "blocks": [
+                {
+                  "type": "prose",
+                  "html": "<p>A lesson whose <code>track</code> is not declared in course.yaml.</p>"
+                }
+              ],
+              "kind": "lesson",
+              "track": "no-such-track",
+              "srcPath": "modules/01-intro/lesson-one.md"
+            }
+          ]
+        }
+      ],
+      "degrees": [],
+      "badges": []
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/valid-course",
+    "course": {
+      "slug": "fixture-course",
+      "title": "Fixture Course",
+      "subtitle": "a hand-written fixture, not copied from a real repo",
+      "tags": [
+        "fixture"
+      ],
+      "tracks": [
+        {
+          "id": "cx",
+          "name": "Complexity",
+          "hue": "blue"
+        },
+        {
+          "id": "cr",
+          "name": "Craft",
+          "hue": "maroon"
+        }
+      ],
+      "modules": [
+        {
+          "id": "intro",
+          "title": "Introduction",
+          "lessons": [
+            {
+              "title": "Lesson One",
+              "blocks": [
+                {
+                  "type": "prose",
+                  "html": "<p>An intro paragraph.</p>"
+                },
+                {
+                  "type": "code",
+                  "lang": "python",
+                  "source": "def review(diff):\n    for hunk in diff.hunks:\n        pass",
+                  "annotations": [
+                    {
+                      "line": 2,
+                      "track": "cx",
+                      "body": "Shallow module: interface as complex as the body"
+                    }
+                  ]
+                }
+              ],
+              "kind": "exercise",
+              "track": "cx",
+              "estimateMinutes": 10,
+              "srcPath": "modules/01-intro/lesson-one.md"
+            },
+            {
+              "title": "Lesson Two",
+              "blocks": [
+                {
+                  "type": "prose",
+                  "html": "<p>A second lesson, no frontmatter, title comes from the H1.</p>"
+                }
+              ],
+              "kind": "lesson",
+              "srcPath": "modules/01-intro/lesson-two.md"
+            }
+          ]
+        }
+      ],
+      "degrees": [],
+      "badges": []
+    }
+  }
+]

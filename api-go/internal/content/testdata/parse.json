@@ -1,0 +1,1772 @@
+[
+  {
+    "name": "fixture/tools/test-fixtures/bad-hue-course/modules/01-intro/lesson-one.md",
+    "markdown": "# Lesson One\n\nNever reached — the manifest fails validation before any lesson is read.\n",
+    "title": "Lesson One",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Never reached — the manifest fails validation before any lesson is read.</p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/bad-kind-course/modules/01-intro/bad-kind.md",
+    "markdown": "---\ntitle: Bad Kind\nkind: essay\n---\n\nA lesson whose frontmatter declares a `kind` the schema does not allow.\n",
+    "error": "Invalid lesson frontmatter \"kind\": \"essay\" — must be one of \"lesson\", \"exercise\", \"quiz\"."
+  },
+  {
+    "name": "fixture/tools/test-fixtures/chart-bad-value-course/modules/01-intro/chart.md",
+    "markdown": "---\ntitle: Chart With A Non-Numeric Value\n---\n\n```chart\nkind: bar\ncaption: Lessons completed per module\ndata:\n  - { label: MCP servers, value: five }\n  - { label: Agents, value: 6 }\n```\n",
+    "title": "Chart With A Non-Numeric Value",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "chart",
+        "kind": "bar",
+        "caption": "Lessons completed per module",
+        "data": [
+          {
+            "label": "MCP servers",
+            "value": "five"
+          },
+          {
+            "label": "Agents",
+            "value": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/chart-figure-course/modules/01-intro/chart-csv.md",
+    "markdown": "---\ntitle: Line Chart From a CSV Sidecar\ntrack: cx\n---\n\nA line chart whose data lives in a sidecar CSV instead of inline (design\n§6.3's escape hatch for a genuinely larger dataset).\n\n```chart\nkind: line\ncaption: Weekly enrollment\ndata: ./enrollment.csv\n```\n",
+    "title": "Line Chart From a CSV Sidecar",
+    "kind": "lesson",
+    "track": "cx",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>A line chart whose data lives in a sidecar CSV instead of inline (design\n§6.3's escape hatch for a genuinely larger dataset).</p>"
+      },
+      {
+        "type": "chart",
+        "kind": "line",
+        "caption": "Weekly enrollment",
+        "data": "./enrollment.csv"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/chart-figure-course/modules/01-intro/chart-inline.md",
+    "markdown": "---\ntitle: Inline Bar Chart\ntrack: cx\n---\n\nA bar chart with data written directly in the fence — the default form\n(design §6.3: \"chart data is inline by default\").\n\n```chart\nkind: bar\ncaption: Lessons completed per module\ndata:\n  - { label: MCP servers, value: 5 }\n  - { label: Agents, value: 6 }\n  - { label: Code review, value: 3 }\n```\n",
+    "title": "Inline Bar Chart",
+    "kind": "lesson",
+    "track": "cx",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>A bar chart with data written directly in the fence — the default form\n(design §6.3: \"chart data is inline by default\").</p>"
+      },
+      {
+        "type": "chart",
+        "kind": "bar",
+        "caption": "Lessons completed per module",
+        "data": [
+          {
+            "label": "MCP servers",
+            "value": 5
+          },
+          {
+            "label": "Agents",
+            "value": 6
+          },
+          {
+            "label": "Code review",
+            "value": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/chart-figure-course/modules/01-intro/figure.md",
+    "markdown": "---\ntitle: A Static Figure\n---\n\nThe one sanctioned escape hatch for bespoke visuals (design §6.3): static\nSVG only, no scripts, ever. This fixture's SVG deliberately carries a\n`<script>` tag and an `onclick` handler, to prove import strips them rather\nthan rejecting the figure outright (design §8.1).\n\n```figure\ncaption: Two overlapping circles\nsvg: |\n  <svg viewBox=\"0 0 100 60\" xmlns=\"http://www.w3.org/2000/svg\">\n    <script>alert('should never run')</script>\n    <circle cx=\"35\" cy=\"30\" r=\"25\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" onclick=\"alert('nope')\" />\n    <circle cx=\"65\" cy=\"30\" r=\"25\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\n  </svg>\n```\n",
+    "title": "A Static Figure",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>The one sanctioned escape hatch for bespoke visuals (design §6.3): static\nSVG only, no scripts, ever. This fixture's SVG deliberately carries a\n<code>&#x3C;script></code> tag and an <code>onclick</code> handler, to prove import strips them rather\nthan rejecting the figure outright (design §8.1).</p>"
+      },
+      {
+        "type": "figure",
+        "svg": "<svg viewBox=\"0 0 100 60\" xmlns=\"http://www.w3.org/2000/svg\">\n  \n  <circle cx=\"35\" cy=\"30\" r=\"25\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"></circle>\n  <circle cx=\"65\" cy=\"30\" r=\"25\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"></circle>\n</svg>\n",
+        "caption": "Two overlapping circles"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/chart-missing-csv-course/modules/01-intro/chart.md",
+    "markdown": "---\ntitle: Chart With A Missing CSV Sidecar\n---\n\n```chart\nkind: line\ncaption: Weekly enrollment\ndata: ./enrollment.csv\n```\n",
+    "title": "Chart With A Missing CSV Sidecar",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "chart",
+        "kind": "line",
+        "caption": "Weekly enrollment",
+        "data": "./enrollment.csv"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/chart-no-data-course/modules/01-intro/chart.md",
+    "markdown": "---\ntitle: Chart With No Data\n---\n\n```chart\nkind: bar\ncaption: An empty chart\ndata: []\n```\n",
+    "title": "Chart With No Data",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "chart",
+        "kind": "bar",
+        "caption": "An empty chart",
+        "data": []
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/chart-unknown-kind-course/modules/01-intro/chart.md",
+    "markdown": "---\ntitle: Chart With An Unknown Kind\n---\n\n```chart\nkind: pie\ncaption: Lessons completed per module\ndata:\n  - { label: MCP servers, value: 5 }\n  - { label: Agents, value: 6 }\n```\n",
+    "title": "Chart With An Unknown Kind",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "chart",
+        "kind": "pie",
+        "caption": "Lessons completed per module",
+        "data": [
+          {
+            "label": "MCP servers",
+            "value": 5
+          },
+          {
+            "label": "Agents",
+            "value": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/figure-no-caption-course/modules/01-intro/figure.md",
+    "markdown": "---\ntitle: Figure With No Caption\n---\n\n```figure\nsvg: |\n  <svg viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\" /></svg>\n```\n",
+    "title": "Figure With No Caption",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "figure",
+        "svg": "<svg viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\"></circle></svg>\n"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/hostile-course/escape-link.md",
+    "markdown": "schema: 1\nslug: fixture-course\ntitle: Fixture Course\nsubtitle: a hand-written fixture, not copied from a real repo\ntracks:\n  - { id: cx, name: Complexity, hue: blue }\n  - { id: cr, name: Craft, hue: maroon }\ntags: [fixture]\nmodules:\n  - id: intro\n    title: Introduction\n    lessons:\n      - modules/01-intro/lesson-one.md\n      - modules/01-intro/lesson-two.md\n",
+    "error": "Could not determine lesson title: no YAML frontmatter \"title\" field and no level-1 heading found."
+  },
+  {
+    "name": "fixture/tools/test-fixtures/hostile-course/modules/01-payloads/img-onerror.md",
+    "markdown": "---\ntitle: Img Onerror\n---\n\n<img src=\"x\" onerror=\"alert(1)\">\n\nA markdown image whose URL is a script: ![boom](javascript:alert(2))\n\nA legitimate image that must survive: ![diagram](https://example.com/diagram.png)\n",
+    "title": "Img Onerror",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>A markdown image whose URL is a script: <img alt=\"boom\"></p>\n<p>A legitimate image that must survive: <img src=\"https://example.com/diagram.png\" alt=\"diagram\"></p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/hostile-course/modules/01-payloads/js-href.md",
+    "markdown": "---\ntitle: Javascript Href\n---\n\nA raw HTML link: <a href=\"javascript:alert(1)\">raw</a>\n\nA markdown link, which needs no raw HTML at all: [markdown](javascript:alert(2))\n\nAn uppercase variant: [shouty](JaVaScRiPt:alert(3))\n\nA legitimate link that must survive: [docs](https://example.com/docs)\n",
+    "title": "Javascript Href",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>A raw HTML link: raw</p>\n<p>A markdown link, which needs no raw HTML at all: <a>markdown</a></p>\n<p>An uppercase variant: <a>shouty</a></p>\n<p>A legitimate link that must survive: <a href=\"https://example.com/docs\">docs</a></p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/hostile-course/modules/01-payloads/script-tag.md",
+    "markdown": "---\ntitle: Script Tag\n---\n\nOrdinary prose that must survive.\n\n<script>alert(1)</script>\n\n<div onmouseover=\"alert(2)\">Hover me</div>\n\n<iframe src=\"https://evil.example/x\"></iframe>\n\n<style>body { background: url(https://evil.example/beacon.png) }</style>\n",
+    "title": "Script Tag",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Ordinary prose that must survive.</p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/hostile-course/real-dir/inside.md",
+    "markdown": "---\ntitle: Inside\n---\n\nThe target of `linkdir`. Reaching this file through the `linkdir` symlink must\nbe refused even though the target itself is inside the course directory —\n\"refuse symlinks\" is not conditional on where the link happens to point today.\n",
+    "title": "Inside",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>The target of <code>linkdir</code>. Reaching this file through the <code>linkdir</code> symlink must\nbe refused even though the target itself is inside the course directory —\n\"refuse symlinks\" is not conditional on where the link happens to point today.</p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/multi-problem-course/modules/01-intro/bad-kind.md",
+    "markdown": "---\ntitle: Bad Kind\nkind: essay\n---\n\nA second broken lesson, alongside the missing one, to prove the CLI reports\nevery problem instead of stopping at the first.\n",
+    "error": "Invalid lesson frontmatter \"kind\": \"essay\" — must be one of \"lesson\", \"exercise\", \"quiz\"."
+  },
+  {
+    "name": "fixture/tools/test-fixtures/quiz-course/modules/01-intro/quiz-one.md",
+    "markdown": "---\ntitle: Quiz One\nkind: quiz\n---\n\nA short check on deep vs shallow modules.\n\n```quiz\npass: 0.7\nquestions:\n  - prompt: Which is a deep module?\n    track: cx\n    choices:\n      - text: A class with one method and a large interface\n      - text: A class with a simple interface hiding real complexity\n        correct: true\n  - prompt: What keeps twenty courses looking like one system?\n    choices:\n      - text: A fixed five-hue palette\n        correct: true\n      - text: Letting every author pick their own colors\n```\n",
+    "title": "Quiz One",
+    "kind": "quiz",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>A short check on deep vs shallow modules.</p>"
+      },
+      {
+        "type": "quiz",
+        "pass": 0.7,
+        "questions": [
+          {
+            "prompt": "Which is a deep module?",
+            "track": "cx",
+            "choices": [
+              {
+                "text": "A class with one method and a large interface"
+              },
+              {
+                "text": "A class with a simple interface hiding real complexity",
+                "correct": true
+              }
+            ]
+          },
+          {
+            "prompt": "What keeps twenty courses looking like one system?",
+            "choices": [
+              {
+                "text": "A fixed five-hue palette",
+                "correct": true
+              },
+              {
+                "text": "Letting every author pick their own colors"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/quiz-no-correct-course/modules/01-intro/quiz-one.md",
+    "markdown": "---\ntitle: Quiz One\nkind: quiz\n---\n\nA quiz whose second question has no correct choice — unpassable, and must\nfail import rather than being stored silently.\n\n```quiz\npass: 0.7\nquestions:\n  - prompt: Which is a deep module?\n    choices:\n      - text: A class with one method and a large interface\n      - text: A class with a simple interface hiding real complexity\n        correct: true\n  - prompt: This question has no correct answer at all\n    choices:\n      - text: Option A\n      - text: Option B\n```\n",
+    "title": "Quiz One",
+    "kind": "quiz",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>A quiz whose second question has no correct choice — unpassable, and must\nfail import rather than being stored silently.</p>"
+      },
+      {
+        "type": "quiz",
+        "pass": 0.7,
+        "questions": [
+          {
+            "prompt": "Which is a deep module?",
+            "choices": [
+              {
+                "text": "A class with one method and a large interface"
+              },
+              {
+                "text": "A class with a simple interface hiding real complexity",
+                "correct": true
+              }
+            ]
+          },
+          {
+            "prompt": "This question has no correct answer at all",
+            "choices": [
+              {
+                "text": "Option A"
+              },
+              {
+                "text": "Option B"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-no-prefix/alpha/alpha.md",
+    "markdown": "# Alpha\n",
+    "title": "Alpha",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-no-prefix/alpha/zeta.md",
+    "markdown": "# Zeta\n",
+    "title": "Zeta",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-no-prefix/beta/only.md",
+    "markdown": "# Only\n",
+    "title": "Only",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-no-title/mod-one/has-title.md",
+    "markdown": "# Has Title\n\nBody text.\n",
+    "title": "Has Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body text.</p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-no-title/mod-one/no-title.md",
+    "markdown": "Just some prose, no frontmatter and no level-1 heading here.\n",
+    "error": "Could not determine lesson title: no YAML frontmatter \"title\" field and no level-1 heading found."
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-numeric-order/01-intro/1-a.md",
+    "markdown": "# A\n",
+    "title": "A",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-numeric-order/01-intro/10-j.md",
+    "markdown": "# J\n",
+    "title": "J",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-numeric-order/01-intro/2-b.md",
+    "markdown": "# B\n",
+    "title": "B",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-numeric-order/01-intro/9-i.md",
+    "markdown": "# I\n",
+    "title": "I",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-numeric-order/10-tenth/only.md",
+    "markdown": "# Only\n",
+    "title": "Only",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-numeric-order/2-second/only.md",
+    "markdown": "# Only\n",
+    "title": "Only",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-numeric-order/9-ninth/only.md",
+    "markdown": "# Only\n",
+    "title": "Only",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-readme/CHANGELOG.md",
+    "markdown": "# Changelog\n\n- Initial version.\n",
+    "title": "Changelog",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<ul>\n<li>Initial version.</li>\n</ul>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-readme/README.md",
+    "markdown": "# Repo Readme\n\nThis is the repo root readme, not lesson content.\n",
+    "title": "Repo Readme",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>This is the repo root readme, not lesson content.</p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-readme/mod-one/README.md",
+    "markdown": "# Module Readme\n\nThis README lives inside a module directory, so it IS lesson content.\n",
+    "title": "Module Readme",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>This README lives inside a module directory, so it IS lesson content.</p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-readme/mod-one/lesson.md",
+    "markdown": "# Lesson\n\nSome lesson content.\n",
+    "title": "Lesson",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Some lesson content.</p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-skip-dirs/docs/generated.md",
+    "markdown": "# Generated Docs Output\n",
+    "title": "Generated Docs Output",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "fixture/tools/test-fixtures/scaffold-skip-dirs/mod-one/lesson.md",
+    "markdown": "# Lesson\n\nReal content.\n",
+    "title": "Lesson",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Real content.</p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/unknown-track-course/modules/01-intro/lesson-one.md",
+    "markdown": "---\ntitle: Lesson One\ntrack: no-such-track\n---\n\nA lesson whose `track` is not declared in course.yaml.\n",
+    "title": "Lesson One",
+    "kind": "lesson",
+    "track": "no-such-track",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>A lesson whose <code>track</code> is not declared in course.yaml.</p>"
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/valid-course/modules/01-intro/lesson-one.md",
+    "markdown": "---\ntitle: Lesson One\ntrack: cx\nkind: exercise\nestimate: 10m\n---\n\nAn intro paragraph.\n\n```python\ndef review(diff):\n    for hunk in diff.hunks:        # [!note cx] Shallow module: interface as complex as the body\n        pass\n```\n",
+    "title": "Lesson One",
+    "kind": "exercise",
+    "track": "cx",
+    "estimateMinutes": 10,
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>An intro paragraph.</p>"
+      },
+      {
+        "type": "code",
+        "lang": "python",
+        "source": "def review(diff):\n    for hunk in diff.hunks:\n        pass",
+        "annotations": [
+          {
+            "line": 2,
+            "track": "cx",
+            "body": "Shallow module: interface as complex as the body"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "fixture/tools/test-fixtures/valid-course/modules/01-intro/lesson-two.md",
+    "markdown": "# Lesson Two\n\nA second lesson, no frontmatter, title comes from the H1.\n",
+    "title": "Lesson Two",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>A second lesson, no frontmatter, title comes from the H1.</p>"
+      }
+    ]
+  },
+  {
+    "name": "corpus/bad-quiz-yaml.md",
+    "markdown": "---\ntitle: Broken Quiz\n---\n\n```quiz\npass: 0.7\nquestions:\n  - prompt: Bad indentation ahead\n   choices:\n```\n",
+    "error": "invalid quiz block YAML at line 9: Sequence item without - indicator at line 4, column 1:\n\n  - prompt: Bad indentation ahead\n   choices:\n^\n"
+  },
+  {
+    "name": "corpus/code-annotations.md",
+    "markdown": "# Code Annotations\n\n```python\ndef review(diff):\n    for hunk in diff.hunks:        # [!note cx] Shallow module: interface as complex as the body\n        pass\n```\n\n```js\nconst a = 1; // [!note cr] a note\n// [!note cx] whole-line marker\nconst b = 2; // [!note]\nconst c = 3; // not a marker, just a comment\n```\n\n```sql\nselect 1; -- [!note] sql note\n```\n\nInline mention `# [!note cx] not a real marker` stays, and so does this: [!note cr] also not a marker.\n",
+    "title": "Code Annotations",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "python",
+        "source": "def review(diff):\n    for hunk in diff.hunks:\n        pass",
+        "annotations": [
+          {
+            "line": 2,
+            "track": "cx",
+            "body": "Shallow module: interface as complex as the body"
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "lang": "js",
+        "source": "const a = 1;\n\nconst b = 2; // [!note]\nconst c = 3; // not a marker, just a comment",
+        "annotations": [
+          {
+            "line": 1,
+            "track": "cr",
+            "body": "a note"
+          },
+          {
+            "line": 2,
+            "track": "cx",
+            "body": "whole-line marker"
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "lang": "sql",
+        "source": "select 1;",
+        "annotations": [
+          {
+            "line": 1,
+            "body": "sql note"
+          }
+        ]
+      },
+      {
+        "type": "prose",
+        "html": "<p>Inline mention <code># [!note cx] not a real marker</code> stays, and so does this: [!note cr] also not a marker.</p>"
+      }
+    ]
+  },
+  {
+    "name": "corpus/crlf-lesson.md",
+    "markdown": "---\r\ntitle: CRLF Lesson\r\n---\r\n\r\n# Doesn't Matter Much\r\n\r\nA paragraph with **bold** and a list:\r\n\r\n- one\r\n- two\r\n\r\n```js\r\nconst crlf = true;\r\n```\r\n\r\nEnd.\r\n",
+    "title": "CRLF Lesson",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<h1>Doesn't Matter Much</h1>\n<p>A paragraph with <strong>bold</strong> and a list:</p>\n<ul>\n<li>one</li>\n<li>two</li>\n</ul>"
+      },
+      {
+        "type": "code",
+        "lang": "js",
+        "source": "const crlf = true;"
+      },
+      {
+        "type": "prose",
+        "html": "<p>End.</p>"
+      }
+    ]
+  },
+  {
+    "name": "corpus/description-only-frontmatter.md",
+    "markdown": "---\ndescription: No title in frontmatter, so the H1 below names the lesson.\n---\n\n# Fallback Title From Heading\n\nBody text.\n",
+    "title": "Fallback Title From Heading",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body text.</p>"
+      }
+    ]
+  },
+  {
+    "name": "corpus/empty-after-title.md",
+    "markdown": "# Only A Title\n",
+    "title": "Only A Title",
+    "kind": "lesson",
+    "blocks": []
+  },
+  {
+    "name": "corpus/empty-diagram.md",
+    "markdown": "# Empty Diagram\n\n```mermaid\n\n```\n",
+    "error": "invalid diagram block at line 3: the ```mermaid fence body is empty"
+  },
+  {
+    "name": "corpus/fence-meta-indented.md",
+    "markdown": "# Fences and Meta\n\n```js title=\"example.ts\"\nconst meta = true;\n```\n\n~~~python\ntilde_fenced()\n~~~\n\n```\nuntagged fence\n```\n\nIndented code:\n\n    four_space();\n\nA fence inside prose text: `` ``` `` is not a fence.\n",
+    "title": "Fences and Meta",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "js",
+        "source": "const meta = true;"
+      },
+      {
+        "type": "code",
+        "lang": "python",
+        "source": "tilde_fenced()"
+      },
+      {
+        "type": "code",
+        "lang": null,
+        "source": "untagged fence"
+      },
+      {
+        "type": "prose",
+        "html": "<p>Indented code:</p>"
+      },
+      {
+        "type": "code",
+        "lang": null,
+        "source": "four_space();"
+      },
+      {
+        "type": "prose",
+        "html": "<p>A fence inside prose text: <code>```</code> is not a fence.</p>"
+      }
+    ]
+  },
+  {
+    "name": "corpus/missing-title.md",
+    "markdown": "Just body text with no heading and no frontmatter at all.\n\n- a list\n- of things\n",
+    "error": "Could not determine lesson title: no YAML frontmatter \"title\" field and no level-1 heading found."
+  },
+  {
+    "name": "corpus/prose-kitchen-sink.md",
+    "markdown": "---\ntitle: Prose Kitchen Sink\n---\n\n# Heading One\n\n## Heading Two\n\n### Heading Three\n\n#### Heading Four\n\n##### Heading Five\n\n###### Heading Six\n\n**strong**, *em*, ***both***, ~~struck~~, `inline_code()`, and a [link](https://example.com \"Title\"), plus a <https://autolink.example> autolink.\n\n![Alt text](https://example.com/img.png \"Image title\")\n\nEntities: &amp; &lt; &copy; &#8212;. Ampersand in URL: [q](https://example.com/?a=1&b=2).\n\nHard break with two spaces:  \nline two. Hard break with backslash: \\\nline three.\n\n***\n\nA tight list:\n\n- one\n- two\n\nA loose list:\n\n- alpha\n\n- beta\n\nA nested list:\n\n- top\n  - inner\n    - deeper\n\nAn ordered list starting at 5:\n\n5. five\n6. six\n\n> A blockquote\n>\n> > Nested quote\n> >\n> > - with a list\n\nIndented code:\n\n    indented();\n    stays();\n\nRaw HTML is stripped by the pipeline:\n\n<div onclick=\"alert(1)\">div text</div>\n\n<script>alert(2)</script>\n\n<!-- html comment -->\n\nFinal paragraph.\n",
+    "title": "Prose Kitchen Sink",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<h1>Heading One</h1>\n<h2>Heading Two</h2>\n<h3>Heading Three</h3>\n<h4>Heading Four</h4>\n<h5>Heading Five</h5>\n<h6>Heading Six</h6>\n<p><strong>strong</strong>, <em>em</em>, <em><strong>both</strong></em>, ~~struck~~, <code>inline_code()</code>, and a <a href=\"https://example.com\" title=\"Title\">link</a>, plus a <a href=\"https://autolink.example\">https://autolink.example</a> autolink.</p>\n<p><img src=\"https://example.com/img.png\" alt=\"Alt text\" title=\"Image title\"></p>\n<p>Entities: &#x26; &#x3C; © —. Ampersand in URL: <a href=\"https://example.com/?a=1&#x26;b=2\">q</a>.</p>\n<p>Hard break with two spaces:<br>\nline two. Hard break with backslash: <br>\nline three.</p>\n<hr>\n<p>A tight list:</p>\n<ul>\n<li>one</li>\n<li>two</li>\n</ul>\n<p>A loose list:</p>\n<ul>\n<li>\n<p>alpha</p>\n</li>\n<li>\n<p>beta</p>\n</li>\n</ul>\n<p>A nested list:</p>\n<ul>\n<li>top\n<ul>\n<li>inner\n<ul>\n<li>deeper</li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>\n<p>An ordered list starting at 5:</p>\n<ol start=\"5\">\n<li>five</li>\n<li>six</li>\n</ol>\n<blockquote>\n<p>A blockquote</p>\n<blockquote>\n<p>Nested quote</p>\n<ul>\n<li>with a list</li>\n</ul>\n</blockquote>\n</blockquote>\n<p>Indented code:</p>"
+      },
+      {
+        "type": "code",
+        "lang": null,
+        "source": "indented();\nstays();"
+      },
+      {
+        "type": "prose",
+        "html": "<p>Raw HTML is stripped by the pipeline:</p>\n<p>Final paragraph.</p>"
+      }
+    ]
+  },
+  {
+    "name": "corpus/quiz-exercise.md",
+    "markdown": "---\ntitle: \"Exercise: Module Depth\"\ntrack: cr\nkind: exercise\nestimate: 25m\n---\n\nDecide which module is deeper, then answer the quiz.\n\n```quiz\npass: 0.7\nquestions:\n  - prompt: Which is a deep module?\n    track: cx\n    choices:\n      - text: A class with one method and a large interface\n      - text: A class with a simple interface hiding real complexity\n        correct: true\n```\n\nGood luck.\n",
+    "title": "Exercise: Module Depth",
+    "kind": "exercise",
+    "track": "cr",
+    "estimateMinutes": 25,
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Decide which module is deeper, then answer the quiz.</p>"
+      },
+      {
+        "type": "quiz",
+        "pass": 0.7,
+        "questions": [
+          {
+            "prompt": "Which is a deep module?",
+            "track": "cx",
+            "choices": [
+              {
+                "text": "A class with one method and a large interface"
+              },
+              {
+                "text": "A class with a simple interface hiding real complexity",
+                "correct": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "prose",
+        "html": "<p>Good luck.</p>"
+      }
+    ]
+  },
+  {
+    "name": "corpus/tagged-blocks.md",
+    "markdown": "# Tagged Blocks\n\n```rubric\ncriteria:\n  - name: Spotted the shallow module\n    max: 5\n    track: cx\n  - name: Review tone\n    max: 3\n```\n\n```chart\nkind: bar\ncaption: Lessons completed per module\ndata:\n  - { label: MCP servers, value: 5 }\n  - { label: Agents, value: 6 }\n```\n\n```chart\nkind: line\ncaption: Enrollment over time\ndata: ./enrollment.csv\n```\n\n```figure\ncaption: A diagram of the pipeline\nsvg: |\n  <svg viewBox=\"0 0 100 40\"><rect width=\"100\" height=\"40\" fill=\"currentColor\" /></svg>\n```\n\n```mermaid\n%% caption: How a lesson is imported\ngraph LR; A-->B;\n```\n\n```mermaid\n%% just a note\ngraph TD;\n  A[Start] --> B{Choice};\n  B -->|yes| C[Do it];\n```\n",
+    "title": "Tagged Blocks",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "rubric",
+        "criteria": [
+          {
+            "name": "Spotted the shallow module",
+            "max": 5,
+            "track": "cx"
+          },
+          {
+            "name": "Review tone",
+            "max": 3
+          }
+        ]
+      },
+      {
+        "type": "chart",
+        "kind": "bar",
+        "caption": "Lessons completed per module",
+        "data": [
+          {
+            "label": "MCP servers",
+            "value": 5
+          },
+          {
+            "label": "Agents",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "type": "chart",
+        "kind": "line",
+        "caption": "Enrollment over time",
+        "data": "./enrollment.csv"
+      },
+      {
+        "type": "figure",
+        "svg": "<svg viewBox=\"0 0 100 40\"><rect width=\"100\" height=\"40\" fill=\"currentColor\"></rect></svg>\n",
+        "caption": "A diagram of the pipeline"
+      },
+      {
+        "type": "diagram",
+        "format": "mermaid",
+        "source": "graph LR; A-->B;",
+        "caption": "How a lesson is imported"
+      },
+      {
+        "type": "diagram",
+        "format": "mermaid",
+        "source": "%% just a note\ngraph TD;\n  A[Start] --> B{Choice};\n  B -->|yes| C[Do it];"
+      }
+    ]
+  },
+  {
+    "name": "corpus/unicode-cjk.md",
+    "markdown": "---\ntitle: 日本語 · 한국어 · 中文 · Émojis 🚀\n---\n\n# Unicode Round-trip\n\nChinese: 深度学习模块。Japanese: ディープモジュールです. Korean: 깊은 모듈.\n\nEmoji in prose: ✅ ❌ — and a fence:\n\n```python\nprint(\"你好 🌍\")  # [!note cx] unicode survives\n```\n\nCombining accents: café, naïve (NFD forms).\n\n> 引用块 with ünïcode\n",
+    "title": "日本語 · 한국어 · 中文 · Émojis 🚀",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<h1>Unicode Round-trip</h1>\n<p>Chinese: 深度学习模块。Japanese: ディープモジュールです. Korean: 깊은 모듈.</p>\n<p>Emoji in prose: ✅ ❌ — and a fence:</p>"
+      },
+      {
+        "type": "code",
+        "lang": "python",
+        "source": "print(\"你好 🌍\")",
+        "annotations": [
+          {
+            "line": 1,
+            "track": "cx",
+            "body": "unicode survives"
+          }
+        ]
+      },
+      {
+        "type": "prose",
+        "html": "<p>Combining accents: café, naïve (NFD forms).</p>\n<blockquote>\n<p>引用块 with ünïcode</p>\n</blockquote>"
+      }
+    ]
+  },
+  {
+    "name": "inline/fm-title",
+    "markdown": "---\ntitle: Frontmatter Title\n---\n\nSome prose.\n",
+    "title": "Frontmatter Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Some prose.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/h1-fallback",
+    "markdown": "# My Lesson\n\nSome body text.\n",
+    "title": "My Lesson",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Some body text.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/no-title-throws",
+    "markdown": "Some content with no heading and no frontmatter.\n",
+    "error": "Could not determine lesson title: no YAML frontmatter \"title\" field and no level-1 heading found."
+  },
+  {
+    "name": "inline/fm-excluded-from-prose",
+    "markdown": "---\ntitle: Hidden Title\ndescription: also hidden\n---\n\nVisible paragraph.\n",
+    "title": "Hidden Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Visible paragraph.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/fence-with-lang",
+    "markdown": "# Title\n\n```js\nconst a = 1;\n```\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "js",
+        "source": "const a = 1;"
+      }
+    ]
+  },
+  {
+    "name": "inline/fence-no-lang",
+    "markdown": "---\ntitle: T\n---\n\n```\nplain fence\n```\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": null,
+        "source": "plain fence"
+      }
+    ]
+  },
+  {
+    "name": "inline/order-prose-code-prose",
+    "markdown": "---\ntitle: Ordered\n---\n\nFirst paragraph.\n\n```js\ncode here\n```\n\nSecond paragraph.\n",
+    "title": "Ordered",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>First paragraph.</p>"
+      },
+      {
+        "type": "code",
+        "lang": "js",
+        "source": "code here"
+      },
+      {
+        "type": "prose",
+        "html": "<p>Second paragraph.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/code-is-raw-unescaped",
+    "markdown": "---\ntitle: Raw\n---\n\n```html\n<div class=\"x\">&amp;</div>\n```\n",
+    "title": "Raw",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "html",
+        "source": "<div class=\"x\">&amp;</div>"
+      }
+    ]
+  },
+  {
+    "name": "inline/ann-hash-with-track",
+    "markdown": "# Title\n\n```python\ndef review(diff):\n    for hunk in diff.hunks:        # [!note cx] Shallow module: interface as complex as the body\n        pass\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "python",
+        "source": "def review(diff):\n    for hunk in diff.hunks:\n        pass",
+        "annotations": [
+          {
+            "line": 2,
+            "track": "cx",
+            "body": "Shallow module: interface as complex as the body"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline/ann-no-track",
+    "markdown": "# Title\n\n```python\nx = 1  # [!note] just a note\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "python",
+        "source": "x = 1",
+        "annotations": [
+          {
+            "line": 1,
+            "body": "just a note"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline/ann-slash-and-dash-leaders",
+    "markdown": "# Title\n\n```js\nconst a = 1; // [!note cr] a note\n```\n\n```sql\nselect 1; -- [!note] sql note\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "js",
+        "source": "const a = 1;",
+        "annotations": [
+          {
+            "line": 1,
+            "track": "cr",
+            "body": "a note"
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "lang": "sql",
+        "source": "select 1;",
+        "annotations": [
+          {
+            "line": 1,
+            "body": "sql note"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline/ann-empty-body-kept-in-source",
+    "markdown": "# Title\n\n```js\nconst a = 1; // [!note]\nconst b = 2; // [!note cr]   \n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "js",
+        "source": "const a = 1; // [!note]\nconst b = 2; // [!note cr]   "
+      }
+    ]
+  },
+  {
+    "name": "inline/ann-marker-inside-prose-untouched",
+    "markdown": "# Title\n\nSee `# [!note cx] not a real marker` inline, and this text: [!note cx] also not a marker.\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>See <code># [!note cx] not a real marker</code> inline, and this text: [!note cx] also not a marker.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/ann-nonmarker-comment-byte-identical",
+    "markdown": "# Title\n\n```python\ndef review(diff):\n    findings = []  # not a marker, just a comment\n    return findings\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "python",
+        "source": "def review(diff):\n    findings = []  # not a marker, just a comment\n    return findings"
+      }
+    ]
+  },
+  {
+    "name": "inline/fm-default-kind",
+    "markdown": "# Title\n\nBody.\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/fm-track-kind-estimate",
+    "markdown": "---\ntitle: Exercise 1\ntrack: cr\nkind: exercise\nestimate: 25m\n---\n\nBody.\n",
+    "title": "Exercise 1",
+    "kind": "exercise",
+    "track": "cr",
+    "estimateMinutes": 25,
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/fm-omits-track-and-estimate",
+    "markdown": "# Title\n\nBody.\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/fm-bad-kind-throws",
+    "markdown": "---\ntitle: Bad\nkind: essay\n---\n\nBody.\n",
+    "error": "Invalid lesson frontmatter \"kind\": \"essay\" — must be one of \"lesson\", \"exercise\", \"quiz\"."
+  },
+  {
+    "name": "inline/fm-bad-estimate-throws",
+    "markdown": "---\ntitle: Bad\nestimate: forever\n---\n\nBody.\n",
+    "error": "Invalid lesson frontmatter \"estimate\": \"forever\" — expected a duration like \"25m\"."
+  },
+  {
+    "name": "inline/fm-track-empty-throws",
+    "markdown": "---\ntitle: Bad\ntrack:\n---\n\nBody.\n",
+    "error": "Invalid lesson frontmatter \"track\": expected a non-empty string, got null."
+  },
+  {
+    "name": "inline/fm-track-empty-string-throws",
+    "markdown": "---\ntitle: Bad\ntrack: \"\"\n---\n\nBody.\n",
+    "error": "Invalid lesson frontmatter \"track\": expected a non-empty string, got \"\"."
+  },
+  {
+    "name": "inline/fm-track-spaces-throws",
+    "markdown": "---\ntitle: Bad\ntrack: \"   \"\n---\n\nBody.\n",
+    "error": "Invalid lesson frontmatter \"track\": expected a non-empty string, got \"   \"."
+  },
+  {
+    "name": "inline/fm-track-number-throws",
+    "markdown": "---\ntitle: Bad\ntrack: 3\n---\n\nBody.\n",
+    "error": "Invalid lesson frontmatter \"track\": expected a non-empty string, got 3."
+  },
+  {
+    "name": "inline/fm-track-list-throws",
+    "markdown": "---\ntitle: Bad\ntrack: [cx]\n---\n\nBody.\n",
+    "error": "Invalid lesson frontmatter \"track\": expected a non-empty string, got [\"cx\"]."
+  },
+  {
+    "name": "inline/fm-nonmapping-with-h1",
+    "markdown": "---\n- a\n- b\n---\n\n# Heading Title\n\nBody.\n",
+    "title": "Heading Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/fm-nonmapping-no-title-throws",
+    "markdown": "---\n- a\n---\n\nJust body text.\n",
+    "error": "Could not determine lesson title: no YAML frontmatter \"title\" field and no level-1 heading found."
+  },
+  {
+    "name": "inline/quiz-valid",
+    "markdown": "# Title\n\n```quiz\npass: 0.7\nquestions:\n  - prompt: Which is a deep module?\n    track: cx\n    choices:\n      - text: A class with one method and a large interface\n      - text: A class with a simple interface hiding real complexity\n        correct: true\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "quiz",
+        "pass": 0.7,
+        "questions": [
+          {
+            "prompt": "Which is a deep module?",
+            "track": "cx",
+            "choices": [
+              {
+                "text": "A class with one method and a large interface"
+              },
+              {
+                "text": "A class with a simple interface hiding real complexity",
+                "correct": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline/quiz-order-after-prose",
+    "markdown": "# Title\n\nSome prose.\n\n```quiz\npass: 0.7\nquestions:\n  - prompt: Which is a deep module?\n    track: cx\n    choices:\n      - text: A class with one method and a large interface\n      - text: A class with a simple interface hiding real complexity\n        correct: true\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Some prose.</p>"
+      },
+      {
+        "type": "quiz",
+        "pass": 0.7,
+        "questions": [
+          {
+            "prompt": "Which is a deep module?",
+            "track": "cx",
+            "choices": [
+              {
+                "text": "A class with one method and a large interface"
+              },
+              {
+                "text": "A class with a simple interface hiding real complexity",
+                "correct": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline/quiz-bad-yaml-names-file-line",
+    "markdown": "# Title\n\n```quiz\npass: 0.7\nquestions:\n  - prompt: Bad indentation ahead\n   choices:\n```\n\n",
+    "error": "invalid quiz block YAML at line 7: Sequence item without - indicator at line 4, column 1:\n\n  - prompt: Bad indentation ahead\n   choices:\n^\n"
+  },
+  {
+    "name": "inline/quiz-not-a-mapping-throws",
+    "markdown": "# Title\n\n```quiz\n- just\n- a\n- list\n```\n\n",
+    "error": "invalid quiz block at line 4: the ```quiz fence body must be a YAML mapping with \"pass\" and \"questions\" keys, got a list."
+  },
+  {
+    "name": "inline/rubric-valid",
+    "markdown": "# Title\n\n```rubric\ncriteria:\n  - name: Spotted the shallow module\n    max: 5\n    track: cx\n  - name: Review tone\n    max: 3\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "rubric",
+        "criteria": [
+          {
+            "name": "Spotted the shallow module",
+            "max": 5,
+            "track": "cx"
+          },
+          {
+            "name": "Review tone",
+            "max": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline/rubric-bad-yaml-names-file-line",
+    "markdown": "# Title\n\n```rubric\ncriteria:\n  - name: Bad indentation ahead\n   max: 5\n```\n\n",
+    "error": "invalid rubric block YAML at line 6: Sequence item without - indicator at line 3, column 1:\n\n  - name: Bad indentation ahead\n   max: 5\n^\n"
+  },
+  {
+    "name": "inline/rubric-not-a-mapping-throws",
+    "markdown": "# Title\n\n```rubric\n- just\n- a\n- list\n```\n\n",
+    "error": "invalid rubric block at line 4: the ```rubric fence body must be a YAML mapping with a \"criteria\" key, got a list."
+  },
+  {
+    "name": "inline/chart-valid-bar",
+    "markdown": "# Title\n\n```chart\nkind: bar\ncaption: Lessons completed per module\ndata:\n  - { label: MCP servers, value: 5 }\n  - { label: Agents, value: 6 }\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "chart",
+        "kind": "bar",
+        "caption": "Lessons completed per module",
+        "data": [
+          {
+            "label": "MCP servers",
+            "value": 5
+          },
+          {
+            "label": "Agents",
+            "value": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline/chart-valid-line",
+    "markdown": "# Title\n\n```chart\nkind: line\ncaption: Lessons completed per module\ndata:\n  - { label: MCP servers, value: 5 }\n  - { label: Agents, value: 6 }\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "chart",
+        "kind": "line",
+        "caption": "Lessons completed per module",
+        "data": [
+          {
+            "label": "MCP servers",
+            "value": 5
+          },
+          {
+            "label": "Agents",
+            "value": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline/chart-csv-sidecar-stays-a-string",
+    "markdown": "# Title\n\n```chart\nkind: bar\ncaption: Enrollment over time\ndata: ./enrollment.csv\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "chart",
+        "kind": "bar",
+        "caption": "Enrollment over time",
+        "data": "./enrollment.csv"
+      }
+    ]
+  },
+  {
+    "name": "inline/chart-bad-yaml-names-file-line",
+    "markdown": "# Title\n\n```chart\nkind: bar\ncaption: Bad indentation ahead\ndata:\n  - { label: a, value: 1 }\n   - { label: b, value: 2 }\n```\n\n",
+    "error": "invalid chart block YAML at line 8: All sequence items must start at the same column at line 5, column 4:\n\n  - { label: a, value: 1 }\n   - { label: b, value: 2 }\n   ^\n"
+  },
+  {
+    "name": "inline/chart-not-a-mapping-throws",
+    "markdown": "# Title\n\n```chart\n- just\n- a\n- list\n```\n\n",
+    "error": "invalid chart block at line 4: the ```chart fence body must be a YAML mapping with \"kind\", \"caption\" and \"data\" keys, got a list."
+  },
+  {
+    "name": "inline/mermaid-basic-with-prose-both-sides",
+    "markdown": "# Title\n\nBefore.\n\n```mermaid\ngraph TD;\n  A[Start] --> B{Choice};\n  B -->|yes| C[Do it];\n```\n\nAfter.\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Before.</p>"
+      },
+      {
+        "type": "diagram",
+        "format": "mermaid",
+        "source": "graph TD;\n  A[Start] --> B{Choice};\n  B -->|yes| C[Do it];"
+      },
+      {
+        "type": "prose",
+        "html": "<p>After.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/mermaid-caption-from-percent-comment-first-line",
+    "markdown": "# Title\n\n```mermaid\n%% caption: How a lesson is imported\ngraph LR; A-->B;\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "diagram",
+        "format": "mermaid",
+        "source": "graph LR; A-->B;",
+        "caption": "How a lesson is imported"
+      }
+    ]
+  },
+  {
+    "name": "inline/mermaid-plain-comment-stays-in-source",
+    "markdown": "# Title\n\n```mermaid\n%% just a note\ngraph LR; A-->B;\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "diagram",
+        "format": "mermaid",
+        "source": "%% just a note\ngraph LR; A-->B;"
+      }
+    ]
+  },
+  {
+    "name": "inline/mermaid-empty-throws",
+    "markdown": "# Title\n\n```mermaid\n\n```\n\n",
+    "error": "invalid diagram block at line 3: the ```mermaid fence body is empty"
+  },
+  {
+    "name": "inline/other-language-fences-stay-code",
+    "markdown": "# Title\n\n```ts\nconst a = 1;\n```\n\n```\nplain\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "ts",
+        "source": "const a = 1;"
+      },
+      {
+        "type": "code",
+        "lang": null,
+        "source": "plain"
+      }
+    ]
+  },
+  {
+    "name": "inline/figure-valid",
+    "markdown": "# Title\n\n```figure\ncaption: A diagram of the pipeline\nsvg: |\n  <svg viewBox=\"0 0 100 40\"><rect width=\"100\" height=\"40\" fill=\"currentColor\" /></svg>\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "figure",
+        "svg": "<svg viewBox=\"0 0 100 40\"><rect width=\"100\" height=\"40\" fill=\"currentColor\"></rect></svg>\n",
+        "caption": "A diagram of the pipeline"
+      }
+    ]
+  },
+  {
+    "name": "inline/figure-strips-script",
+    "markdown": "# Title\n\n```figure\ncaption: Hostile figure\nsvg: |\n  <svg viewBox=\"0 0 10 10\"><script>alert(1)</script><circle cx=\"5\" cy=\"5\" r=\"4\" /></svg>\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "figure",
+        "svg": "<svg viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\"></circle></svg>\n",
+        "caption": "Hostile figure"
+      }
+    ]
+  },
+  {
+    "name": "inline/figure-strips-event-handlers",
+    "markdown": "# Title\n\n```figure\ncaption: Hostile figure\nsvg: |\n  <svg onload=\"steal()\" viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\" onclick=\"steal()\" /></svg>\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "figure",
+        "svg": "<svg viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\"></circle></svg>\n",
+        "caption": "Hostile figure"
+      }
+    ]
+  },
+  {
+    "name": "inline/figure-bad-yaml-names-file-line",
+    "markdown": "# Title\n\n```figure\ncaption: Bad indentation ahead\nsvg: \"<svg></svg>\"\nbogus:\n   nested: true\n  also: true\n```\n\n",
+    "error": "invalid figure block YAML at line 8: All mapping items must start at the same column at line 5, column 1:\n\n   nested: true\n  also: true\n^\n"
+  },
+  {
+    "name": "inline/figure-not-a-mapping-throws",
+    "markdown": "# Title\n\n```figure\n- just\n- a\n- list\n```\n\n",
+    "error": "invalid figure block at line 4: the ```figure fence body must be a YAML mapping with \"svg\" and \"caption\" keys, got a list."
+  },
+  {
+    "name": "inline/link-javascript-url-stripped",
+    "markdown": "# T\n\n[click](javascript:alert(1)) and [ok](https://example.com/a)\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p><a>click</a> and <a href=\"https://example.com/a\">ok</a></p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/raw-html-in-markdown-never-survives",
+    "markdown": "# T\n\nBefore.\n\n<script>alert(1)</script>\n\n<div onclick=\"alert(2)\">x</div>\n\nAfter.\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Before.</p>\n<p>After.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/empty-document-throws",
+    "markdown": "",
+    "error": "Could not determine lesson title: no YAML frontmatter \"title\" field and no level-1 heading found."
+  },
+  {
+    "name": "inline/only-whitespace-throws",
+    "markdown": "   \n\t\n",
+    "error": "Could not determine lesson title: no YAML frontmatter \"title\" field and no level-1 heading found."
+  },
+  {
+    "name": "inline/fm-title-empty-string",
+    "markdown": "---\ntitle: \"\"\n---\n\nBody.\n",
+    "error": "Could not determine lesson title: no YAML frontmatter \"title\" field and no level-1 heading found."
+  },
+  {
+    "name": "inline/fm-unknown-keys-only-description",
+    "markdown": "---\ndescription: Just a description\nauthor: someone\n---\n\n# Heading Names It\n\nBody.\n",
+    "title": "Heading Names It",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/fm-yaml-comment-before-block",
+    "markdown": "<!-- not frontmatter -->\n\n# T\n\nBody.\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/h2-is-not-a-title-fallback",
+    "markdown": "## Only an H2\n\nBody.\n",
+    "error": "Could not determine lesson title: no YAML frontmatter \"title\" field and no level-1 heading found."
+  },
+  {
+    "name": "inline/headings-h2-through-h6",
+    "markdown": "# T\n\n## A\n\n### B\n\n#### C\n\n##### D\n\n###### E\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<h2>A</h2>\n<h3>B</h3>\n<h4>C</h4>\n<h5>D</h5>\n<h6>E</h6>"
+      }
+    ]
+  },
+  {
+    "name": "inline/entities-and-amp-url",
+    "markdown": "# T\n\nAT&T &amp; co — <https://example.com/?a=1&b=2>\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>AT&#x26;T &#x26; co — <a href=\"https://example.com/?a=1&#x26;b=2\">https://example.com/?a=1&#x26;b=2</a></p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/inline-marks-strikethrough-nested-emphasis",
+    "markdown": "# T\n\n**strong *inside*** and ~~struck~~ and `a **literal b**`.\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p><strong>strong <em>inside</em></strong> and ~~struck~~ and <code>a **literal b**</code>.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/image-alt-title-and-ref",
+    "markdown": "# T\n\n![alt](/img.png \"ti\")\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p><img src=\"/img.png\" alt=\"alt\" title=\"ti\"></p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/hard-breaks-two-spaces-and-backslash",
+    "markdown": "# T\n\nline one\\\nstill one? two spaces below:  \nafter break.\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>line one<br>\nstill one? two spaces below:<br>\nafter break.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/thematic-breaks-variants",
+    "markdown": "# T\n\na\n\n***\n\nb\n\n___\n\nc\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>a</p>\n<hr>\n<p>b</p>\n<hr>\n<p>c</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/blockquote-nested-with-list-and-code",
+    "markdown": "# T\n\n> outer\n>\n> > inner\n> >\n> > - item\n>\n> ```js\n> quoted fence?\n> ```\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<blockquote>\n<p>outer</p>\n<blockquote>\n<p>inner</p>\n<ul>\n<li>item</li>\n</ul>\n</blockquote>\n<pre><code class=\"language-js\">quoted fence?\n</code></pre>\n</blockquote>"
+      }
+    ]
+  },
+  {
+    "name": "inline/list-tight-vs-loose",
+    "markdown": "# T\n\n- a\n- b\n\n- c\n\n- d\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<ul>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n</li>\n<li>\n<p>c</p>\n</li>\n<li>\n<p>d</p>\n</li>\n</ul>"
+      }
+    ]
+  },
+  {
+    "name": "inline/ordered-list-start-offset",
+    "markdown": "# T\n\n7. seven\n8. eight\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<ol start=\"7\">\n<li>seven</li>\n<li>eight</li>\n</ol>"
+      }
+    ]
+  },
+  {
+    "name": "inline/nested-mixed-lists",
+    "markdown": "# T\n\n1. one\n   - a\n   - b\n2. two\n   1. i\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<ol>\n<li>one\n<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n</li>\n<li>two\n<ol>\n<li>i</li>\n</ol>\n</li>\n</ol>"
+      }
+    ]
+  },
+  {
+    "name": "inline/indented-code-block",
+    "markdown": "# T\n\n    four spaces stay code\n    second();\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": null,
+        "source": "four spaces stay code\nsecond();"
+      }
+    ]
+  },
+  {
+    "name": "inline/fence-with-meta-infostring",
+    "markdown": "# T\n\n```js title=\"example.ts\"\nconst a = 1;\n```\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "js",
+        "source": "const a = 1;"
+      }
+    ]
+  },
+  {
+    "name": "inline/tilde-fence",
+    "markdown": "# T\n\n~~~python\ntilde_fenced()\n~~~\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": "python",
+        "source": "tilde_fenced()"
+      }
+    ]
+  },
+  {
+    "name": "inline/unicode-title-and-content",
+    "markdown": "---\ntitle: Ünïcode — 🚀 日本語\n---\n\nCafé ☕ naïve 中文 🇯🇵.\n",
+    "title": "Ünïcode — 🚀 日本語",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Café ☕ naïve 中文 🇯🇵.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/crlf-line-endings",
+    "markdown": "# T\r\n\r\nPara **one**\r\nline two\r\n\r\n```js\r\nconst x = 1;\r\n```\r\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Para <strong>one</strong>\r\nline two</p>"
+      },
+      {
+        "type": "code",
+        "lang": "js",
+        "source": "const x = 1;"
+      }
+    ]
+  },
+  {
+    "name": "inline/tabs-in-content",
+    "markdown": "# T\n\n\ttab-indented para?\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "code",
+        "lang": null,
+        "source": "tab-indented para?"
+      }
+    ]
+  },
+  {
+    "name": "inline/quiz-two-questions-multi-correct",
+    "markdown": "# Title\n\n```quiz\npass: 0.5\nquestions:\n  - prompt: Q1?\n    choices:\n      - text: a\n        correct: true\n      - text: b\n        correct: true\n  - prompt: Q2?\n    track: cr\n    choices:\n      - text: c\n      - text: d\n        correct: true\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "quiz",
+        "pass": 0.5,
+        "questions": [
+          {
+            "prompt": "Q1?",
+            "choices": [
+              {
+                "text": "a",
+                "correct": true
+              },
+              {
+                "text": "b",
+                "correct": true
+              }
+            ]
+          },
+          {
+            "prompt": "Q2?",
+            "track": "cr",
+            "choices": [
+              {
+                "text": "c"
+              },
+              {
+                "text": "d",
+                "correct": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline/rubric-empty-criteria-list-parses",
+    "markdown": "# Title\n\n```rubric\ncriteria: []\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "rubric",
+        "criteria": []
+      }
+    ]
+  },
+  {
+    "name": "inline/mermaid-caption-not-first-line-stays-source",
+    "markdown": "# Title\n\n```mermaid\ngraph LR; A-->B;\n%% caption: too late\n```\n\n",
+    "title": "Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "diagram",
+        "format": "mermaid",
+        "source": "graph LR; A-->B;\n%% caption: too late"
+      }
+    ]
+  },
+  {
+    "name": "inline/diagram-fence-is-untouched-prose-text",
+    "markdown": "# T\n\nThe word `mermaid` and a fence mention:\n\n````\n```mermaid inside a longer fence\n```\n````\n",
+    "title": "T",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>The word <code>mermaid</code> and a fence mention:</p>"
+      },
+      {
+        "type": "code",
+        "lang": null,
+        "source": "```mermaid inside a longer fence\n```"
+      }
+    ]
+  },
+  {
+    "name": "inline/setext-heading-title",
+    "markdown": "Setext Title\n=============\n\nBody.\n",
+    "title": "Setext Title",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body.</p>"
+      }
+    ]
+  },
+  {
+    "name": "inline/html-entity-in-h1-title",
+    "markdown": "# T &amp; B\n\nBody.\n",
+    "title": "T & B",
+    "kind": "lesson",
+    "blocks": [
+      {
+        "type": "prose",
+        "html": "<p>Body.</p>"
+      }
+    ]
+  }
+]

@@ -1,0 +1,278 @@
+[
+  {
+    "name": "prose/script-with-content",
+    "fn": "prose",
+    "input": "<p>before</p><script>alert(1)</script><p>after</p>",
+    "output": "<p>before</p><p>after</p>"
+  },
+  {
+    "name": "prose/img-onerror-keeps-element",
+    "fn": "prose",
+    "input": "<img src=\"https://example.com/a.png\" alt=\"a\" onerror=\"alert(1)\">",
+    "output": "<img src=\"https://example.com/a.png\" alt=\"a\">"
+  },
+  {
+    "name": "prose/javascript-href-basic",
+    "fn": "prose",
+    "input": "<a href=\"javascript:alert(1)\">click</a>",
+    "output": "<a>click</a>"
+  },
+  {
+    "name": "prose/javascript-mixed-case",
+    "fn": "prose",
+    "input": "<a href=\"JaVaScRiPt:alert(1)\">x</a>",
+    "output": "<a>x</a>"
+  },
+  {
+    "name": "prose/javascript-leading-space",
+    "fn": "prose",
+    "input": "<a href=\" javascript:alert(1)\">x</a>",
+    "output": "<a>x</a>"
+  },
+  {
+    "name": "prose/javascript-embedded-tab",
+    "fn": "prose",
+    "input": "<a href=\"java\tscript:alert(1)\">x</a>",
+    "output": "<a>x</a>"
+  },
+  {
+    "name": "prose/javascript-entity-decimal",
+    "fn": "prose",
+    "input": "<a href=\"&#106;avascript:alert(1)\">x</a>",
+    "output": "<a>x</a>"
+  },
+  {
+    "name": "prose/javascript-entity-colon",
+    "fn": "prose",
+    "input": "<a href=\"javascript&colon;alert(1)\">x</a>",
+    "output": "<a>x</a>"
+  },
+  {
+    "name": "prose/iframe-removed-entirely",
+    "fn": "prose",
+    "input": "<iframe src=\"https://evil.example/x\"></iframe><p>ok</p>",
+    "output": "<p>ok</p>"
+  },
+  {
+    "name": "prose/object-embed-form-style-removed",
+    "fn": "prose",
+    "input": "<object data=\"x\"></object><embed src=\"x\"><form action=\"https://evil.example\"><input name=\"p\"></form><style>body{background:url(https://evil.example)}</style><p>kept</p>",
+    "output": "<p>kept</p>"
+  },
+  {
+    "name": "prose/inline-svg-removed-from-prose",
+    "fn": "prose",
+    "input": "<p>a</p><svg onload=\"alert(1)\"><script>alert(2)</script></svg>",
+    "output": "<p>a</p>"
+  },
+  {
+    "name": "prose/html-comments-dropped",
+    "fn": "prose",
+    "input": "<p>a</p><!--[if IE]><script>alert(1)</script><![endif]-->",
+    "output": "<p>a</p>"
+  },
+  {
+    "name": "prose/legit-documentation-html-kept",
+    "fn": "prose",
+    "input": "<h2 id=\"x\">Heading</h2><p><strong>bold</strong> <em>em</em> <code>inline()</code> <a href=\"https://example.com/doc\">link</a> <a href=\"/relative\">rel</a> <a href=\"#anchor\">anchor</a></p><ul><li>one</li></ul><ol><li>two</li></ol><blockquote><p>quote</p></blockquote><pre><code class=\"language-ts\">const a = 1;</code></pre><table><thead><tr><th>h</th></tr></thead><tbody><tr><td>c</td></tr></tbody></table><img src=\"https://example.com/a.png\" alt=\"alt\"><details><summary>s</summary><p>body</p></details><kbd>Ctrl</kbd><sup>1</sup><sub>2</sub><hr><br>",
+    "output": "<h2 id=\"user-content-x\">Heading</h2><p><strong>bold</strong> <em>em</em> <code>inline()</code> <a href=\"https://example.com/doc\">link</a> <a href=\"/relative\">rel</a> <a href=\"#anchor\">anchor</a></p><ul><li>one</li></ul><ol><li>two</li></ol><blockquote><p>quote</p></blockquote><pre><code class=\"language-ts\">const a = 1;</code></pre><table><thead><tr><th>h</th></tr></thead><tbody><tr><td>c</td></tr></tbody></table><img src=\"https://example.com/a.png\" alt=\"alt\"><details><summary>s</summary><p>body</p></details><kbd>Ctrl</kbd><sup>1</sup><sub>2</sub><hr><br>"
+  },
+  {
+    "name": "prose/uppercase-script-tag",
+    "fn": "prose",
+    "input": "<P>a</P><SCRIPT>alert(1)</SCRIPT>",
+    "output": "<p>a</p>"
+  },
+  {
+    "name": "prose/nested-script-breakout",
+    "fn": "prose",
+    "input": "<scr<script>ipt>alert(1)</scr</script>ipt>",
+    "output": "ipt>alert(1)ipt>"
+  },
+  {
+    "name": "prose/img-onerror-unquoted",
+    "fn": "prose",
+    "input": "<img src=x onerror=alert(1)>",
+    "output": "<img src=\"x\">"
+  },
+  {
+    "name": "prose/img-upper-attrs",
+    "fn": "prose",
+    "input": "<IMG SRC=\"x\" ONERROR=\"alert(1)\">",
+    "output": "<img src=\"x\">"
+  },
+  {
+    "name": "prose/data-url-href",
+    "fn": "prose",
+    "input": "<a href=\"data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==\">x</a>",
+    "output": "<a>x</a>"
+  },
+  {
+    "name": "prose/meta-refresh",
+    "fn": "prose",
+    "input": "<meta http-equiv=\"refresh\" content=\"0;url=https://evil.example\"><p>kept</p>",
+    "output": "<p>kept</p>"
+  },
+  {
+    "name": "prose/base-tag-hijack",
+    "fn": "prose",
+    "input": "<base href=\"https://evil.example/\"><a href=\"/x\">rel</a>",
+    "output": "<a href=\"/x\">rel</a>"
+  },
+  {
+    "name": "prose/form-button-formaction",
+    "fn": "prose",
+    "input": "<form><button formaction=\"javascript:alert(1)\">go</button></form>",
+    "output": ""
+  },
+  {
+    "name": "prose/input-autofocus-event",
+    "fn": "prose",
+    "input": "<input autofocus onfocus=\"alert(1)\">",
+    "output": "<input disabled type=\"checkbox\">"
+  },
+  {
+    "name": "prose/svg-animate-href-smuggled-into-prose",
+    "fn": "prose",
+    "input": "<svg><a><animate attributeName=\"href\" values=\"javascript:alert(1)\"/><text>go</text></a></svg>",
+    "output": ""
+  },
+  {
+    "name": "prose/math-mxss-anchor",
+    "fn": "prose",
+    "input": "<math><a href=\"javascript:alert(1)\">x</a></math>",
+    "output": ""
+  },
+  {
+    "name": "prose/textarea-raw-text-breakout",
+    "fn": "prose",
+    "input": "<textarea></textarea><script>alert(1)</script>",
+    "output": ""
+  },
+  {
+    "name": "prose/comment-close-breakout",
+    "fn": "prose",
+    "input": "<p>a</p><!-- --><img src=x onerror=alert(1)>",
+    "output": "<p>a</p><img src=\"x\">"
+  },
+  {
+    "name": "prose-template-noscript-style-link-body",
+    "fn": "prose",
+    "input": "<template><script>alert(1)</script></template><noscript><link href=\"https://evil.example\"></noscript><style>@import url(https://evil.example)</style><body onload=\"alert(2)\">text</body>",
+    "output": "text"
+  },
+  {
+    "name": "prose/quote-breakout-attribute-injection",
+    "fn": "prose",
+    "input": "<p title=\"a\"><img src=\"x\" alt=\"y\" onclick=\"alert(1)\"></p>",
+    "output": "<p title=\"a\"><img src=\"x\" alt=\"y\"></p>"
+  },
+  {
+    "name": "svg/kitchen-sink-evil",
+    "fn": "svg",
+    "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\" onload=\"alert(1)\">\n  <title>Diagram</title>\n  <script>alert(2)</script>\n  <rect x=\"1\" y=\"1\" width=\"2\" height=\"2\" fill=\"#336699\" onclick=\"alert(3)\" onmouseover=\"alert(4)\"/>\n  <a href=\"javascript:alert(5)\"><text x=\"1\" y=\"9\">label</text></a>\n  <image href=\"https://evil.example/tracker.png\"/>\n  <use href=\"https://evil.example/x.svg#a\"/>\n  <use href=\"#local\" xlink:href=\"https://evil.example/x.svg#a\"/>\n  <style>rect { fill: url(https://evil.example/p.svg#p) }</style>\n  <foreignObject width=\"5\" height=\"5\"><div xmlns=\"http://www.w3.org/1999/xhtml\"><script>alert(6)</script>text-in-fo</div></foreignObject>\n  <path d=\"M0 0L1 1\" stroke=\"red\" stroke-width=\"2\"/>\n</svg>",
+    "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\">\n  <title>Diagram</title>\n  \n  <rect x=\"1\" y=\"1\" width=\"2\" height=\"2\" fill=\"#336699\"></rect>\n  <text x=\"1\" y=\"9\">label</text>\n  \n  <use></use>\n  <use href=\"#local\"></use>\n  \n  \n  <path d=\"M0 0L1 1\" stroke=\"red\" stroke-width=\"2\"></path>\n</svg>"
+  },
+  {
+    "name": "svg/use-local-fragment-kept",
+    "fn": "svg",
+    "input": "<svg><use href=\"#local\"/></svg>",
+    "output": "<svg><use href=\"#local\"></use></svg>"
+  },
+  {
+    "name": "svg/use-external-dropped",
+    "fn": "svg",
+    "input": "<svg><use href=\"https://evil.example/x.svg#a\"/></svg>",
+    "output": "<svg><use></use></svg>"
+  },
+  {
+    "name": "svg/paint-url-local-kept",
+    "fn": "svg",
+    "input": "<svg><rect fill=\"url(#grad)\"/></svg>",
+    "output": "<svg><rect fill=\"url(#grad)\"></rect></svg>"
+  },
+  {
+    "name": "svg/paint-url-external-dropped",
+    "fn": "svg",
+    "input": "<svg><rect fill=\"url(https://evil.example/p.svg#p)\"/></svg>",
+    "output": "<svg><rect></rect></svg>"
+  },
+  {
+    "name": "svg/style-and-unknown-attrs-dropped",
+    "fn": "svg",
+    "input": "<svg><rect style=\"behavior:url(#x)\" data-x=\"1\" formaction=\"x\" ping=\"y\"/></svg>",
+    "output": "<svg><rect></rect></svg>"
+  },
+  {
+    "name": "svg/comments-doctype-pi-dropped",
+    "fn": "svg",
+    "input": "<?xml version=\"1.0\"?><!DOCTYPE svg><svg><!-- c --><rect/></svg>",
+    "output": "<svg><rect></rect></svg>"
+  },
+  {
+    "name": "svg/uppercase-tags-and-attrs",
+    "fn": "svg",
+    "input": "<SVG ONLOAD=\"alert(1)\"><RECT WIDTH=\"5\" FILL=\"RED\"/></SVG>",
+    "output": "<svg><rect width=\"5\" fill=\"RED\"></rect></svg>"
+  },
+  {
+    "name": "svg/script-with-href-data-url",
+    "fn": "svg",
+    "input": "<svg><script href=\"data:text/javascript,alert(1)\"/></svg>",
+    "output": "<svg></svg>"
+  },
+  {
+    "name": "svg/xlink-image-external",
+    "fn": "svg",
+    "input": "<svg><image xlink:href=\"https://evil.example/x.png\" width=\"5\" height=\"5\"/></svg>",
+    "output": "<svg></svg>"
+  },
+  {
+    "name": "svg/filter-attribute-external-url",
+    "fn": "svg",
+    "input": "<svg><rect filter=\"url(https://evil.example/f.svg#f)\" width=\"4\" height=\"4\"/></svg>",
+    "output": "<svg><rect width=\"4\" height=\"4\"></rect></svg>"
+  },
+  {
+    "name": "svg/animate-href-javascript-targeted-at-anchor",
+    "fn": "svg",
+    "input": "<svg><a href=\"#ok\"><animate attributeName=\"href\" values=\"javascript:alert(1)\"/><text x=\"0\" y=\"8\">go</text></a></svg>",
+    "output": "<svg><text x=\"0\" y=\"8\">go</text></svg>"
+  },
+  {
+    "name": "svg/cdata-script",
+    "fn": "svg",
+    "input": "<svg><script><![CDATA[alert(1)]]></script><circle r=\"3\"/></svg>",
+    "output": "<svg><circle r=\"3\"></circle></svg>"
+  },
+  {
+    "name": "svg/foreignobject-with-html-and-script",
+    "fn": "svg",
+    "input": "<svg><foreignObject width=\"9\" height=\"9\"><div xmlns=\"http://www.w3.org/1999/xhtml\"><img src=x onerror=alert(1)>fo-text</div></foreignObject></svg>",
+    "output": "<svg></svg>"
+  },
+  {
+    "name": "svg/nested-svg-onload",
+    "fn": "svg",
+    "input": "<svg><svg onload=\"alert(1)\"><circle r=\"2\"/></svg></svg>",
+    "output": "<svg><svg><circle r=\"2\"></circle></svg></svg>"
+  },
+  {
+    "name": "svg/doctype-with-external-system-id",
+    "fn": "svg",
+    "input": "<!DOCTYPE svg SYSTEM \"https://evil.example/x.dtd\"><svg><rect width=\"2\" height=\"2\"/></svg>",
+    "output": "<svg><rect width=\"2\" height=\"2\"></rect></svg>"
+  },
+  {
+    "name": "svg/entity-encoded-event-handler",
+    "fn": "svg",
+    "input": "<svg><rect onload=&quot;alert(1)&quot; width=\"2\" height=\"2\"/></svg>",
+    "output": "<svg><rect width=\"2\" height=\"2\"></rect></svg>"
+  },
+  {
+    "name": "svg/fixture-evil-svg",
+    "fn": "svg",
+    "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" onload=\"alert('svg-onload')\">\n  <title>Looks like a diagram</title>\n  <desc>Carries a script, handlers, smuggled HTML and external references.</desc>\n  <script type=\"text/javascript\">alert('svg-script')</script>\n  <style>rect { fill: url(https://evil.example/paint.svg#p) }</style>\n  <defs>\n    <linearGradient id=\"grad\">\n      <stop offset=\"0%\" stop-color=\"#336699\" />\n      <stop offset=\"100%\" stop-color=\"#993366\" />\n    </linearGradient>\n  </defs>\n  <rect x=\"10\" y=\"10\" width=\"80\" height=\"40\" fill=\"url(#grad)\" stroke=\"#222\" stroke-width=\"2\"\n        onclick=\"alert('svg-onclick')\" onmouseover=\"alert('svg-onmouseover')\" />\n  <image href=\"https://evil.example/tracker.png\" x=\"0\" y=\"0\" width=\"10\" height=\"10\" />\n  <use href=\"https://evil.example/sprite.svg#icon\" />\n  <use href=\"#grad\" xlink:href=\"https://evil.example/sprite.svg#icon\" />\n  <a href=\"javascript:alert('svg-href')\"><text x=\"10\" y=\"70\" font-size=\"10\">click me</text></a>\n  <foreignObject x=\"0\" y=\"80\" width=\"100\" height=\"20\">\n    <div xmlns=\"http://www.w3.org/1999/xhtml\"><script>alert('svg-foreignobject')</script>smuggled html</div>\n  </foreignObject>\n  <path d=\"M10 90 L90 90\" stroke=\"#222\" stroke-width=\"2\" />\n</svg>\n",
+    "output": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\">\n  <title>Looks like a diagram</title>\n  <desc>Carries a script, handlers, smuggled HTML and external references.</desc>\n  \n  \n  <defs>\n    <linearGradient id=\"grad\">\n      <stop offset=\"0%\" stop-color=\"#336699\"></stop>\n      <stop offset=\"100%\" stop-color=\"#993366\"></stop>\n    </linearGradient>\n  </defs>\n  <rect x=\"10\" y=\"10\" width=\"80\" height=\"40\" fill=\"url(#grad)\" stroke=\"#222\" stroke-width=\"2\"></rect>\n  \n  <use></use>\n  <use href=\"#grad\"></use>\n  <text x=\"10\" y=\"70\" font-size=\"10\">click me</text>\n  \n  <path d=\"M10 90 L90 90\" stroke=\"#222\" stroke-width=\"2\"></path>\n</svg>\n"
+  }
+]
