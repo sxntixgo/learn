@@ -23,7 +23,7 @@ COPY api-go/ ./
 # CGO off: pgx is pure-Go, so this cross-compiles cleanly and produces a binary
 # with no glibc dependency to satisfy later. tzdata is imported in main.go, not
 # read from /usr/share/zoneinfo, so the final image needs no timezone files.
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" \
+RUN CGO_ENABLED=0 GOOS=linux go build -tags nodynamic -trimpath -ldflags "-s -w" \
       -o /out/learn-api ./cmd/learn-api
 
 # static-debian12:nonroot — a filesystem with the CA certificates and nothing
