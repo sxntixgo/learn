@@ -1,0 +1,4317 @@
+{
+ "defaultSchema": {
+  "ancestors": {
+   "tbody": [
+    "table"
+   ],
+   "td": [
+    "table"
+   ],
+   "th": [
+    "table"
+   ],
+   "thead": [
+    "table"
+   ],
+   "tfoot": [
+    "table"
+   ],
+   "tr": [
+    "table"
+   ]
+  },
+  "attributes": {
+   "a": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy",
+    "dataFootnoteBackref",
+    "dataFootnoteRef",
+    [
+     "className",
+     "data-footnote-backref"
+    ],
+    "href"
+   ],
+   "blockquote": [
+    "cite"
+   ],
+   "code": [
+    [
+     "className",
+     {
+      "regexp": "^language-.",
+      "flags": ""
+     }
+    ]
+   ],
+   "del": [
+    "cite"
+   ],
+   "div": [
+    "itemScope",
+    "itemType"
+   ],
+   "dl": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy"
+   ],
+   "h2": [
+    [
+     "className",
+     "sr-only"
+    ]
+   ],
+   "img": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy",
+    "longDesc",
+    "src"
+   ],
+   "input": [
+    [
+     "disabled",
+     true
+    ],
+    [
+     "type",
+     "checkbox"
+    ]
+   ],
+   "ins": [
+    "cite"
+   ],
+   "li": [
+    [
+     "className",
+     "task-list-item"
+    ]
+   ],
+   "ol": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy",
+    [
+     "className",
+     "contains-task-list"
+    ]
+   ],
+   "q": [
+    "cite"
+   ],
+   "section": [
+    "dataFootnotes",
+    [
+     "className",
+     "footnotes"
+    ]
+   ],
+   "source": [
+    "srcSet"
+   ],
+   "summary": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy"
+   ],
+   "table": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy"
+   ],
+   "ul": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy",
+    [
+     "className",
+     "contains-task-list"
+    ]
+   ],
+   "*": [
+    "abbr",
+    "accept",
+    "acceptCharset",
+    "accessKey",
+    "action",
+    "align",
+    "alt",
+    "axis",
+    "border",
+    "cellPadding",
+    "cellSpacing",
+    "char",
+    "charOff",
+    "charSet",
+    "checked",
+    "clear",
+    "colSpan",
+    "color",
+    "cols",
+    "compact",
+    "coords",
+    "dateTime",
+    "dir",
+    "encType",
+    "frame",
+    "hSpace",
+    "headers",
+    "height",
+    "hrefLang",
+    "htmlFor",
+    "id",
+    "isMap",
+    "itemProp",
+    "label",
+    "lang",
+    "maxLength",
+    "media",
+    "method",
+    "multiple",
+    "name",
+    "noHref",
+    "noShade",
+    "noWrap",
+    "open",
+    "prompt",
+    "readOnly",
+    "rev",
+    "rowSpan",
+    "rows",
+    "rules",
+    "scope",
+    "selected",
+    "shape",
+    "size",
+    "span",
+    "start",
+    "summary",
+    "tabIndex",
+    "title",
+    "useMap",
+    "vAlign",
+    "value",
+    "width"
+   ]
+  },
+  "clobber": [
+   "ariaDescribedBy",
+   "ariaLabelledBy",
+   "id",
+   "name"
+  ],
+  "clobberPrefix": "user-content-",
+  "protocols": {
+   "cite": [
+    "http",
+    "https"
+   ],
+   "href": [
+    "http",
+    "https",
+    "irc",
+    "ircs",
+    "mailto",
+    "xmpp"
+   ],
+   "longDesc": [
+    "http",
+    "https"
+   ],
+   "src": [
+    "http",
+    "https"
+   ]
+  },
+  "required": {
+   "input": {
+    "disabled": true,
+    "type": "checkbox"
+   }
+  },
+  "strip": [
+   "script"
+  ],
+  "tagNames": [
+   "a",
+   "b",
+   "blockquote",
+   "br",
+   "code",
+   "dd",
+   "del",
+   "details",
+   "div",
+   "dl",
+   "dt",
+   "em",
+   "h1",
+   "h2",
+   "h3",
+   "h4",
+   "h5",
+   "h6",
+   "hr",
+   "i",
+   "img",
+   "input",
+   "ins",
+   "kbd",
+   "li",
+   "ol",
+   "p",
+   "picture",
+   "pre",
+   "q",
+   "rp",
+   "rt",
+   "ruby",
+   "s",
+   "samp",
+   "section",
+   "source",
+   "span",
+   "strike",
+   "strong",
+   "sub",
+   "summary",
+   "sup",
+   "table",
+   "tbody",
+   "td",
+   "tfoot",
+   "th",
+   "thead",
+   "tr",
+   "tt",
+   "ul",
+   "var"
+  ]
+ },
+ "prose": {
+  "ancestors": {
+   "tbody": [
+    "table"
+   ],
+   "td": [
+    "table"
+   ],
+   "th": [
+    "table"
+   ],
+   "thead": [
+    "table"
+   ],
+   "tfoot": [
+    "table"
+   ],
+   "tr": [
+    "table"
+   ]
+  },
+  "attributes": {
+   "a": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy",
+    "dataFootnoteBackref",
+    "dataFootnoteRef",
+    [
+     "className",
+     "data-footnote-backref"
+    ],
+    "href"
+   ],
+   "blockquote": [
+    "cite"
+   ],
+   "code": [
+    [
+     "className",
+     {
+      "regexp": "^language-.",
+      "flags": ""
+     }
+    ]
+   ],
+   "del": [
+    "cite"
+   ],
+   "div": [
+    "itemScope",
+    "itemType"
+   ],
+   "dl": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy"
+   ],
+   "h2": [
+    [
+     "className",
+     "sr-only"
+    ]
+   ],
+   "img": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy",
+    "longDesc",
+    "src"
+   ],
+   "input": [
+    [
+     "disabled",
+     true
+    ],
+    [
+     "type",
+     "checkbox"
+    ]
+   ],
+   "ins": [
+    "cite"
+   ],
+   "li": [
+    [
+     "className",
+     "task-list-item"
+    ]
+   ],
+   "ol": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy",
+    [
+     "className",
+     "contains-task-list"
+    ]
+   ],
+   "q": [
+    "cite"
+   ],
+   "section": [
+    "dataFootnotes",
+    [
+     "className",
+     "footnotes"
+    ]
+   ],
+   "source": [
+    "srcSet"
+   ],
+   "summary": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy"
+   ],
+   "table": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy"
+   ],
+   "ul": [
+    "ariaDescribedBy",
+    "ariaLabel",
+    "ariaLabelledBy",
+    [
+     "className",
+     "contains-task-list"
+    ]
+   ],
+   "*": [
+    "abbr",
+    "accept",
+    "acceptCharset",
+    "accessKey",
+    "action",
+    "align",
+    "alt",
+    "axis",
+    "border",
+    "cellPadding",
+    "cellSpacing",
+    "char",
+    "charOff",
+    "charSet",
+    "checked",
+    "clear",
+    "colSpan",
+    "color",
+    "cols",
+    "compact",
+    "coords",
+    "dateTime",
+    "dir",
+    "encType",
+    "frame",
+    "hSpace",
+    "headers",
+    "height",
+    "hrefLang",
+    "htmlFor",
+    "id",
+    "isMap",
+    "itemProp",
+    "label",
+    "lang",
+    "maxLength",
+    "media",
+    "method",
+    "multiple",
+    "name",
+    "noHref",
+    "noShade",
+    "noWrap",
+    "open",
+    "prompt",
+    "readOnly",
+    "rev",
+    "rowSpan",
+    "rows",
+    "rules",
+    "scope",
+    "selected",
+    "shape",
+    "size",
+    "span",
+    "start",
+    "summary",
+    "tabIndex",
+    "title",
+    "useMap",
+    "vAlign",
+    "value",
+    "width"
+   ]
+  },
+  "clobber": [
+   "ariaDescribedBy",
+   "ariaLabelledBy",
+   "id",
+   "name"
+  ],
+  "clobberPrefix": "user-content-",
+  "protocols": {
+   "cite": [
+    "http",
+    "https"
+   ],
+   "href": [
+    "http",
+    "https",
+    "irc",
+    "ircs",
+    "mailto",
+    "xmpp"
+   ],
+   "longDesc": [
+    "http",
+    "https"
+   ],
+   "src": [
+    "http",
+    "https"
+   ]
+  },
+  "required": {
+   "input": {
+    "disabled": true,
+    "type": "checkbox"
+   }
+  },
+  "strip": [
+   "script",
+   "style",
+   "iframe",
+   "frame",
+   "frameset",
+   "object",
+   "embed",
+   "applet",
+   "link",
+   "meta",
+   "base",
+   "form",
+   "button",
+   "textarea",
+   "select",
+   "option",
+   "template",
+   "noscript",
+   "svg",
+   "math",
+   "title",
+   "head",
+   "audio",
+   "video",
+   "canvas",
+   "dialog",
+   "portal"
+  ],
+  "tagNames": [
+   "a",
+   "b",
+   "blockquote",
+   "br",
+   "code",
+   "dd",
+   "del",
+   "details",
+   "div",
+   "dl",
+   "dt",
+   "em",
+   "h1",
+   "h2",
+   "h3",
+   "h4",
+   "h5",
+   "h6",
+   "hr",
+   "i",
+   "img",
+   "input",
+   "ins",
+   "kbd",
+   "li",
+   "ol",
+   "p",
+   "picture",
+   "pre",
+   "q",
+   "rp",
+   "rt",
+   "ruby",
+   "s",
+   "samp",
+   "section",
+   "source",
+   "span",
+   "strike",
+   "strong",
+   "sub",
+   "summary",
+   "sup",
+   "table",
+   "tbody",
+   "td",
+   "tfoot",
+   "th",
+   "thead",
+   "tr",
+   "tt",
+   "ul",
+   "var"
+  ]
+ },
+ "svg": {
+  "allowComments": false,
+  "allowDoctypes": false,
+  "ancestors": {},
+  "clobber": [],
+  "clobberPrefix": "",
+  "protocols": {},
+  "required": {},
+  "strip": [
+   "script",
+   "style",
+   "foreignObject",
+   "image",
+   "animate",
+   "animateMotion",
+   "animateTransform",
+   "set",
+   "discard",
+   "handler",
+   "filter",
+   "feImage",
+   "iframe",
+   "audio",
+   "video",
+   "canvas",
+   "metadata",
+   "switch",
+   "view"
+  ],
+  "tagNames": [
+   "svg",
+   "title",
+   "desc",
+   "defs",
+   "g",
+   "symbol",
+   "use",
+   "marker",
+   "path",
+   "rect",
+   "circle",
+   "ellipse",
+   "line",
+   "polyline",
+   "polygon",
+   "text",
+   "tspan",
+   "textPath",
+   "linearGradient",
+   "radialGradient",
+   "stop",
+   "clipPath",
+   "mask",
+   "pattern"
+  ],
+  "attributes": {
+   "use": [
+    [
+     "href",
+     {
+      "regexp": "^#[A-Za-z0-9_.:-]+$",
+      "flags": ""
+     }
+    ]
+   ],
+   "textPath": [
+    [
+     "href",
+     {
+      "regexp": "^#[A-Za-z0-9_.:-]+$",
+      "flags": ""
+     }
+    ]
+   ],
+   "*": [
+    "id",
+    "lang",
+    "role",
+    "ariaLabel",
+    "ariaHidden",
+    "xmlns",
+    "viewBox",
+    "width",
+    "height",
+    "x",
+    "y",
+    "dx",
+    "dy",
+    "x1",
+    "y1",
+    "x2",
+    "y2",
+    "cx",
+    "cy",
+    "r",
+    "rx",
+    "ry",
+    "d",
+    "points",
+    "pathLength",
+    "transform",
+    "transformOrigin",
+    "preserveAspectRatio",
+    "overflow",
+    "opacity",
+    "fillOpacity",
+    "fillRule",
+    "strokeOpacity",
+    "strokeWidth",
+    "strokeLineCap",
+    "strokeLineJoin",
+    "strokeMiterLimit",
+    "strokeDashArray",
+    "strokeDashOffset",
+    "visibility",
+    "display",
+    "pointerEvents",
+    "vectorEffect",
+    "shapeRendering",
+    "textRendering",
+    "clipRule",
+    "fontFamily",
+    "fontSize",
+    "fontStyle",
+    "fontWeight",
+    "textAnchor",
+    "dominantBaseline",
+    "alignmentBaseline",
+    "letterSpacing",
+    "wordSpacing",
+    "textDecoration",
+    "writingMode",
+    "offset",
+    "stopOpacity",
+    "gradientUnits",
+    "gradientTransform",
+    "spreadMethod",
+    "markerUnits",
+    "markerWidth",
+    "markerHeight",
+    "refX",
+    "refY",
+    "orient",
+    "patternUnits",
+    "patternContentUnits",
+    "patternTransform",
+    "clipPathUnits",
+    "maskUnits",
+    "maskContentUnits",
+    [
+     "fill",
+     {
+      "regexp": "^(?:none|transparent|currentColor|#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|hsl)a?\\([\\d\\s.,%/]+\\)|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "stroke",
+     {
+      "regexp": "^(?:none|transparent|currentColor|#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|hsl)a?\\([\\d\\s.,%/]+\\)|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "color",
+     {
+      "regexp": "^(?:none|transparent|currentColor|#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|hsl)a?\\([\\d\\s.,%/]+\\)|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "stopColor",
+     {
+      "regexp": "^(?:none|transparent|currentColor|#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|hsl)a?\\([\\d\\s.,%/]+\\)|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "floodColor",
+     {
+      "regexp": "^(?:none|transparent|currentColor|#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|hsl)a?\\([\\d\\s.,%/]+\\)|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "clipPath",
+     {
+      "regexp": "^(?:none|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "mask",
+     {
+      "regexp": "^(?:none|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "markerStart",
+     {
+      "regexp": "^(?:none|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "markerMid",
+     {
+      "regexp": "^(?:none|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "markerEnd",
+     {
+      "regexp": "^(?:none|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ],
+    [
+     "filter",
+     {
+      "regexp": "^(?:none|url\\(#[A-Za-z0-9_.:-]+\\))$",
+      "flags": ""
+     }
+    ]
+   ]
+  }
+ },
+ "properties": {
+  "abbr": {
+   "html": {
+    "attribute": "abbr",
+    "property": "abbr",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "abbr",
+    "property": "abbr",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "accept": {
+   "html": {
+    "attribute": "accept",
+    "property": "accept",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": true
+   },
+   "svg": {
+    "attribute": "accept",
+    "property": "accept",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "acceptCharset": {
+   "html": {
+    "attribute": "accept-charset",
+    "property": "acceptCharset",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "acceptCharset",
+    "property": "acceptCharset",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "accessKey": {
+   "html": {
+    "attribute": "accesskey",
+    "property": "accessKey",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "accessKey",
+    "property": "accessKey",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "action": {
+   "html": {
+    "attribute": "action",
+    "property": "action",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "action",
+    "property": "action",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "align": {
+   "html": {
+    "attribute": "align",
+    "property": "align",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "align",
+    "property": "align",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "alignmentBaseline": {
+   "html": {
+    "attribute": "alignmentBaseline",
+    "property": "alignmentBaseline",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "alignment-baseline",
+    "property": "alignmentBaseline",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "alt": {
+   "html": {
+    "attribute": "alt",
+    "property": "alt",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "alt",
+    "property": "alt",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "ariaDescribedBy": {
+   "html": {
+    "attribute": "aria-describedby",
+    "property": "ariaDescribedBy",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "aria-describedby",
+    "property": "ariaDescribedBy",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   }
+  },
+  "ariaHidden": {
+   "html": {
+    "attribute": "aria-hidden",
+    "property": "ariaHidden",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": true,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "aria-hidden",
+    "property": "ariaHidden",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": true,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "ariaLabel": {
+   "html": {
+    "attribute": "aria-label",
+    "property": "ariaLabel",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "aria-label",
+    "property": "ariaLabel",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "ariaLabelledBy": {
+   "html": {
+    "attribute": "aria-labelledby",
+    "property": "ariaLabelledBy",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "aria-labelledby",
+    "property": "ariaLabelledBy",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   }
+  },
+  "axis": {
+   "html": {
+    "attribute": "axis",
+    "property": "axis",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "axis",
+    "property": "axis",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "border": {
+   "html": {
+    "attribute": "border",
+    "property": "border",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "border",
+    "property": "border",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "cellPadding": {
+   "html": {
+    "attribute": "cellpadding",
+    "property": "cellPadding",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "cellPadding",
+    "property": "cellPadding",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "cellSpacing": {
+   "html": {
+    "attribute": "cellspacing",
+    "property": "cellSpacing",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "cellSpacing",
+    "property": "cellSpacing",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "char": {
+   "html": {
+    "attribute": "char",
+    "property": "char",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "char",
+    "property": "char",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "charOff": {
+   "html": {
+    "attribute": "charoff",
+    "property": "charOff",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "charOff",
+    "property": "charOff",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "charSet": {
+   "html": {
+    "attribute": "charset",
+    "property": "charSet",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "charSet",
+    "property": "charSet",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "checked": {
+   "html": {
+    "attribute": "checked",
+    "property": "checked",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "checked",
+    "property": "checked",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "cite": {
+   "html": {
+    "attribute": "cite",
+    "property": "cite",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "cite",
+    "property": "cite",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "className": {
+   "html": {
+    "attribute": "class",
+    "property": "className",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "class",
+    "property": "className",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   }
+  },
+  "clear": {
+   "html": {
+    "attribute": "clear",
+    "property": "clear",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "clear",
+    "property": "clear",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "clipPath": {
+   "html": {
+    "attribute": "clipPath",
+    "property": "clipPath",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "clip-path",
+    "property": "clipPath",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "clipPathUnits": {
+   "html": {
+    "attribute": "clipPathUnits",
+    "property": "clipPathUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "clipPathUnits",
+    "property": "clipPathUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "clipRule": {
+   "html": {
+    "attribute": "clipRule",
+    "property": "clipRule",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "clip-rule",
+    "property": "clipRule",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "colSpan": {
+   "html": {
+    "attribute": "colspan",
+    "property": "colSpan",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "colSpan",
+    "property": "colSpan",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "color": {
+   "html": {
+    "attribute": "color",
+    "property": "color",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "color",
+    "property": "color",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "cols": {
+   "html": {
+    "attribute": "cols",
+    "property": "cols",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "cols",
+    "property": "cols",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "compact": {
+   "html": {
+    "attribute": "compact",
+    "property": "compact",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "compact",
+    "property": "compact",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "coords": {
+   "html": {
+    "attribute": "coords",
+    "property": "coords",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": true
+   },
+   "svg": {
+    "attribute": "coords",
+    "property": "coords",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "cx": {
+   "html": {
+    "attribute": "cx",
+    "property": "cx",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "cx",
+    "property": "cx",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "cy": {
+   "html": {
+    "attribute": "cy",
+    "property": "cy",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "cy",
+    "property": "cy",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "d": {
+   "html": {
+    "attribute": "d",
+    "property": "d",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "d",
+    "property": "d",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "dataFootnoteBackref": {
+   "html": {
+    "attribute": "data-footnote-backref",
+    "property": "dataFootnoteBackref",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "data-footnote-backref",
+    "property": "dataFootnoteBackref",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "dataFootnoteRef": {
+   "html": {
+    "attribute": "data-footnote-ref",
+    "property": "dataFootnoteRef",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "data-footnote-ref",
+    "property": "dataFootnoteRef",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "dataFootnotes": {
+   "html": {
+    "attribute": "data-footnotes",
+    "property": "dataFootnotes",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "data-footnotes",
+    "property": "dataFootnotes",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "dateTime": {
+   "html": {
+    "attribute": "datetime",
+    "property": "dateTime",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "dateTime",
+    "property": "dateTime",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "dir": {
+   "html": {
+    "attribute": "dir",
+    "property": "dir",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "dir",
+    "property": "dir",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "disabled": {
+   "html": {
+    "attribute": "disabled",
+    "property": "disabled",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "disabled",
+    "property": "disabled",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "display": {
+   "html": {
+    "attribute": "display",
+    "property": "display",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "display",
+    "property": "display",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "dominantBaseline": {
+   "html": {
+    "attribute": "dominantBaseline",
+    "property": "dominantBaseline",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "dominant-baseline",
+    "property": "dominantBaseline",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "dx": {
+   "html": {
+    "attribute": "dx",
+    "property": "dx",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "dx",
+    "property": "dx",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "dy": {
+   "html": {
+    "attribute": "dy",
+    "property": "dy",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "dy",
+    "property": "dy",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "encType": {
+   "html": {
+    "attribute": "enctype",
+    "property": "encType",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "encType",
+    "property": "encType",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "fill": {
+   "html": {
+    "attribute": "fill",
+    "property": "fill",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "fill",
+    "property": "fill",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "fillOpacity": {
+   "html": {
+    "attribute": "fillOpacity",
+    "property": "fillOpacity",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "fill-opacity",
+    "property": "fillOpacity",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "fillRule": {
+   "html": {
+    "attribute": "fillRule",
+    "property": "fillRule",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "fill-rule",
+    "property": "fillRule",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "filter": {
+   "html": {
+    "attribute": "filter",
+    "property": "filter",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "filter",
+    "property": "filter",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "floodColor": {
+   "html": {
+    "attribute": "floodColor",
+    "property": "floodColor",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "flood-color",
+    "property": "floodColor",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "fontFamily": {
+   "html": {
+    "attribute": "fontFamily",
+    "property": "fontFamily",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "font-family",
+    "property": "fontFamily",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "fontSize": {
+   "html": {
+    "attribute": "fontSize",
+    "property": "fontSize",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "font-size",
+    "property": "fontSize",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "fontStyle": {
+   "html": {
+    "attribute": "fontStyle",
+    "property": "fontStyle",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "font-style",
+    "property": "fontStyle",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "fontWeight": {
+   "html": {
+    "attribute": "fontWeight",
+    "property": "fontWeight",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "font-weight",
+    "property": "fontWeight",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "frame": {
+   "html": {
+    "attribute": "frame",
+    "property": "frame",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "frame",
+    "property": "frame",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "gradientTransform": {
+   "html": {
+    "attribute": "gradientTransform",
+    "property": "gradientTransform",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "gradientTransform",
+    "property": "gradientTransform",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "gradientUnits": {
+   "html": {
+    "attribute": "gradientUnits",
+    "property": "gradientUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "gradientUnits",
+    "property": "gradientUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "hSpace": {
+   "html": {
+    "attribute": "hspace",
+    "property": "hSpace",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "hSpace",
+    "property": "hSpace",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "headers": {
+   "html": {
+    "attribute": "headers",
+    "property": "headers",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "headers",
+    "property": "headers",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "height": {
+   "html": {
+    "attribute": "height",
+    "property": "height",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "height",
+    "property": "height",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "href": {
+   "html": {
+    "attribute": "href",
+    "property": "href",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "href",
+    "property": "href",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "hrefLang": {
+   "html": {
+    "attribute": "hreflang",
+    "property": "hrefLang",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "hreflang",
+    "property": "hrefLang",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "htmlFor": {
+   "html": {
+    "attribute": "for",
+    "property": "htmlFor",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "htmlFor",
+    "property": "htmlFor",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "id": {
+   "html": {
+    "attribute": "id",
+    "property": "id",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "id",
+    "property": "id",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "isMap": {
+   "html": {
+    "attribute": "ismap",
+    "property": "isMap",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "isMap",
+    "property": "isMap",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "itemProp": {
+   "html": {
+    "attribute": "itemprop",
+    "property": "itemProp",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "itemProp",
+    "property": "itemProp",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "itemScope": {
+   "html": {
+    "attribute": "itemscope",
+    "property": "itemScope",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "itemScope",
+    "property": "itemScope",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "itemType": {
+   "html": {
+    "attribute": "itemtype",
+    "property": "itemType",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": true,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "itemType",
+    "property": "itemType",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "label": {
+   "html": {
+    "attribute": "label",
+    "property": "label",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "label",
+    "property": "label",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "lang": {
+   "html": {
+    "attribute": "lang",
+    "property": "lang",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "lang",
+    "property": "lang",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "letterSpacing": {
+   "html": {
+    "attribute": "letterSpacing",
+    "property": "letterSpacing",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "letter-spacing",
+    "property": "letterSpacing",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "longDesc": {
+   "html": {
+    "attribute": "longdesc",
+    "property": "longDesc",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "longDesc",
+    "property": "longDesc",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "markerEnd": {
+   "html": {
+    "attribute": "markerEnd",
+    "property": "markerEnd",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "marker-end",
+    "property": "markerEnd",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "markerHeight": {
+   "html": {
+    "attribute": "markerHeight",
+    "property": "markerHeight",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "markerHeight",
+    "property": "markerHeight",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "markerMid": {
+   "html": {
+    "attribute": "markerMid",
+    "property": "markerMid",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "marker-mid",
+    "property": "markerMid",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "markerStart": {
+   "html": {
+    "attribute": "markerStart",
+    "property": "markerStart",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "marker-start",
+    "property": "markerStart",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "markerUnits": {
+   "html": {
+    "attribute": "markerUnits",
+    "property": "markerUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "markerUnits",
+    "property": "markerUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "markerWidth": {
+   "html": {
+    "attribute": "markerWidth",
+    "property": "markerWidth",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "markerWidth",
+    "property": "markerWidth",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "mask": {
+   "html": {
+    "attribute": "mask",
+    "property": "mask",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "mask",
+    "property": "mask",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "maskContentUnits": {
+   "html": {
+    "attribute": "maskContentUnits",
+    "property": "maskContentUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "maskContentUnits",
+    "property": "maskContentUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "maskUnits": {
+   "html": {
+    "attribute": "maskUnits",
+    "property": "maskUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "maskUnits",
+    "property": "maskUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "maxLength": {
+   "html": {
+    "attribute": "maxlength",
+    "property": "maxLength",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "maxLength",
+    "property": "maxLength",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "media": {
+   "html": {
+    "attribute": "media",
+    "property": "media",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "media",
+    "property": "media",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "method": {
+   "html": {
+    "attribute": "method",
+    "property": "method",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "method",
+    "property": "method",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "multiple": {
+   "html": {
+    "attribute": "multiple",
+    "property": "multiple",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "multiple",
+    "property": "multiple",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "name": {
+   "html": {
+    "attribute": "name",
+    "property": "name",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "name",
+    "property": "name",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "noHref": {
+   "html": {
+    "attribute": "nohref",
+    "property": "noHref",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "noHref",
+    "property": "noHref",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "noShade": {
+   "html": {
+    "attribute": "noshade",
+    "property": "noShade",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "noShade",
+    "property": "noShade",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "noWrap": {
+   "html": {
+    "attribute": "nowrap",
+    "property": "noWrap",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "noWrap",
+    "property": "noWrap",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "offset": {
+   "html": {
+    "attribute": "offset",
+    "property": "offset",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "offset",
+    "property": "offset",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "opacity": {
+   "html": {
+    "attribute": "opacity",
+    "property": "opacity",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "opacity",
+    "property": "opacity",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "open": {
+   "html": {
+    "attribute": "open",
+    "property": "open",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "open",
+    "property": "open",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "orient": {
+   "html": {
+    "attribute": "orient",
+    "property": "orient",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "orient",
+    "property": "orient",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "overflow": {
+   "html": {
+    "attribute": "overflow",
+    "property": "overflow",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "overflow",
+    "property": "overflow",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "pathLength": {
+   "html": {
+    "attribute": "pathLength",
+    "property": "pathLength",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "pathLength",
+    "property": "pathLength",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "patternContentUnits": {
+   "html": {
+    "attribute": "patternContentUnits",
+    "property": "patternContentUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "patternContentUnits",
+    "property": "patternContentUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "patternTransform": {
+   "html": {
+    "attribute": "patternTransform",
+    "property": "patternTransform",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "patternTransform",
+    "property": "patternTransform",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "patternUnits": {
+   "html": {
+    "attribute": "patternUnits",
+    "property": "patternUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "patternUnits",
+    "property": "patternUnits",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "pointerEvents": {
+   "html": {
+    "attribute": "pointerEvents",
+    "property": "pointerEvents",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "pointer-events",
+    "property": "pointerEvents",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "points": {
+   "html": {
+    "attribute": "points",
+    "property": "points",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "points",
+    "property": "points",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "preserveAspectRatio": {
+   "html": {
+    "attribute": "preserveAspectRatio",
+    "property": "preserveAspectRatio",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "preserveAspectRatio",
+    "property": "preserveAspectRatio",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "prompt": {
+   "html": {
+    "attribute": "prompt",
+    "property": "prompt",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "prompt",
+    "property": "prompt",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "r": {
+   "html": {
+    "attribute": "r",
+    "property": "r",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "r",
+    "property": "r",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "readOnly": {
+   "html": {
+    "attribute": "readonly",
+    "property": "readOnly",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "readOnly",
+    "property": "readOnly",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "refX": {
+   "html": {
+    "attribute": "refX",
+    "property": "refX",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "refX",
+    "property": "refX",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "refY": {
+   "html": {
+    "attribute": "refY",
+    "property": "refY",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "refY",
+    "property": "refY",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "rev": {
+   "html": {
+    "attribute": "rev",
+    "property": "rev",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "rev",
+    "property": "rev",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "role": {
+   "html": {
+    "attribute": "role",
+    "property": "role",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "role",
+    "property": "role",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "rowSpan": {
+   "html": {
+    "attribute": "rowspan",
+    "property": "rowSpan",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "rowSpan",
+    "property": "rowSpan",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "rows": {
+   "html": {
+    "attribute": "rows",
+    "property": "rows",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "rows",
+    "property": "rows",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "rules": {
+   "html": {
+    "attribute": "rules",
+    "property": "rules",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "rules",
+    "property": "rules",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "rx": {
+   "html": {
+    "attribute": "rx",
+    "property": "rx",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "rx",
+    "property": "rx",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "ry": {
+   "html": {
+    "attribute": "ry",
+    "property": "ry",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "ry",
+    "property": "ry",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "scope": {
+   "html": {
+    "attribute": "scope",
+    "property": "scope",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "scope",
+    "property": "scope",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "selected": {
+   "html": {
+    "attribute": "selected",
+    "property": "selected",
+    "boolean": true,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "selected",
+    "property": "selected",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "shape": {
+   "html": {
+    "attribute": "shape",
+    "property": "shape",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "shape",
+    "property": "shape",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "shapeRendering": {
+   "html": {
+    "attribute": "shapeRendering",
+    "property": "shapeRendering",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "shape-rendering",
+    "property": "shapeRendering",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "size": {
+   "html": {
+    "attribute": "size",
+    "property": "size",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "size",
+    "property": "size",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "span": {
+   "html": {
+    "attribute": "span",
+    "property": "span",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "span",
+    "property": "span",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "spreadMethod": {
+   "html": {
+    "attribute": "spreadMethod",
+    "property": "spreadMethod",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "spreadMethod",
+    "property": "spreadMethod",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "src": {
+   "html": {
+    "attribute": "src",
+    "property": "src",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "src",
+    "property": "src",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "srcSet": {
+   "html": {
+    "attribute": "srcset",
+    "property": "srcSet",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "srcSet",
+    "property": "srcSet",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "start": {
+   "html": {
+    "attribute": "start",
+    "property": "start",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "start",
+    "property": "start",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "stopColor": {
+   "html": {
+    "attribute": "stopColor",
+    "property": "stopColor",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stop-color",
+    "property": "stopColor",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "stopOpacity": {
+   "html": {
+    "attribute": "stopOpacity",
+    "property": "stopOpacity",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stop-opacity",
+    "property": "stopOpacity",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "stroke": {
+   "html": {
+    "attribute": "stroke",
+    "property": "stroke",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stroke",
+    "property": "stroke",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "strokeDashArray": {
+   "html": {
+    "attribute": "strokeDashArray",
+    "property": "strokeDashArray",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stroke-dasharray",
+    "property": "strokeDashArray",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "strokeDashOffset": {
+   "html": {
+    "attribute": "strokeDashOffset",
+    "property": "strokeDashOffset",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stroke-dashoffset",
+    "property": "strokeDashOffset",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "strokeLineCap": {
+   "html": {
+    "attribute": "strokeLineCap",
+    "property": "strokeLineCap",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stroke-linecap",
+    "property": "strokeLineCap",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "strokeLineJoin": {
+   "html": {
+    "attribute": "strokeLineJoin",
+    "property": "strokeLineJoin",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stroke-linejoin",
+    "property": "strokeLineJoin",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "strokeMiterLimit": {
+   "html": {
+    "attribute": "strokeMiterLimit",
+    "property": "strokeMiterLimit",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stroke-miterlimit",
+    "property": "strokeMiterLimit",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "strokeOpacity": {
+   "html": {
+    "attribute": "strokeOpacity",
+    "property": "strokeOpacity",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stroke-opacity",
+    "property": "strokeOpacity",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "strokeWidth": {
+   "html": {
+    "attribute": "strokeWidth",
+    "property": "strokeWidth",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "stroke-width",
+    "property": "strokeWidth",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "summary": {
+   "html": {
+    "attribute": "summary",
+    "property": "summary",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "summary",
+    "property": "summary",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "tabIndex": {
+   "html": {
+    "attribute": "tabindex",
+    "property": "tabIndex",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "tabindex",
+    "property": "tabIndex",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "textAnchor": {
+   "html": {
+    "attribute": "textAnchor",
+    "property": "textAnchor",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "text-anchor",
+    "property": "textAnchor",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "textDecoration": {
+   "html": {
+    "attribute": "textDecoration",
+    "property": "textDecoration",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "text-decoration",
+    "property": "textDecoration",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "textRendering": {
+   "html": {
+    "attribute": "textRendering",
+    "property": "textRendering",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "text-rendering",
+    "property": "textRendering",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "title": {
+   "html": {
+    "attribute": "title",
+    "property": "title",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "title",
+    "property": "title",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "transform": {
+   "html": {
+    "attribute": "transform",
+    "property": "transform",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "transform",
+    "property": "transform",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "transformOrigin": {
+   "html": {
+    "attribute": "transformOrigin",
+    "property": "transformOrigin",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "transform-origin",
+    "property": "transformOrigin",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "type": {
+   "html": {
+    "attribute": "type",
+    "property": "type",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "type",
+    "property": "type",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "useMap": {
+   "html": {
+    "attribute": "usemap",
+    "property": "useMap",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "useMap",
+    "property": "useMap",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "vAlign": {
+   "html": {
+    "attribute": "valign",
+    "property": "vAlign",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "vAlign",
+    "property": "vAlign",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "value": {
+   "html": {
+    "attribute": "value",
+    "property": "value",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": true,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "value",
+    "property": "value",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "vectorEffect": {
+   "html": {
+    "attribute": "vectorEffect",
+    "property": "vectorEffect",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "vector-effect",
+    "property": "vectorEffect",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "viewBox": {
+   "html": {
+    "attribute": "viewBox",
+    "property": "viewBox",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "viewBox",
+    "property": "viewBox",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "visibility": {
+   "html": {
+    "attribute": "visibility",
+    "property": "visibility",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "visibility",
+    "property": "visibility",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "width": {
+   "html": {
+    "attribute": "width",
+    "property": "width",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": true,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "width",
+    "property": "width",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "wordSpacing": {
+   "html": {
+    "attribute": "wordSpacing",
+    "property": "wordSpacing",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "word-spacing",
+    "property": "wordSpacing",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "writingMode": {
+   "html": {
+    "attribute": "writingMode",
+    "property": "writingMode",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "writing-mode",
+    "property": "writingMode",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "x": {
+   "html": {
+    "attribute": "x",
+    "property": "x",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "x",
+    "property": "x",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "x1": {
+   "html": {
+    "attribute": "x1",
+    "property": "x1",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "x1",
+    "property": "x1",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "x2": {
+   "html": {
+    "attribute": "x2",
+    "property": "x2",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "x2",
+    "property": "x2",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "xmlns": {
+   "html": {
+    "attribute": "xmlns",
+    "property": "xmlns",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "xmlns",
+    "property": "xmlns",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "y": {
+   "html": {
+    "attribute": "y",
+    "property": "y",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "y",
+    "property": "y",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "y1": {
+   "html": {
+    "attribute": "y1",
+    "property": "y1",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "y1",
+    "property": "y1",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  },
+  "y2": {
+   "html": {
+    "attribute": "y2",
+    "property": "y2",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   },
+   "svg": {
+    "attribute": "y2",
+    "property": "y2",
+    "boolean": false,
+    "overloadedBoolean": false,
+    "booleanish": false,
+    "number": false,
+    "spaceSeparated": false,
+    "commaSeparated": false
+   }
+  }
+ }
+}
