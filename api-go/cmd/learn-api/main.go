@@ -19,6 +19,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/courses"
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
+	"github.com/sxntixgo/learn/api-go/internal/invites"
 	"github.com/sxntixgo/learn/api-go/internal/medata"
 	"github.com/sxntixgo/learn/api-go/internal/profiles"
 	"github.com/sxntixgo/learn/api-go/internal/progress"
@@ -84,6 +85,7 @@ func main() {
 	search.Register(rt, pool, keys)
 	profiles.Register(rt, pool, keys, profileLimiter)
 	medata.Register(rt, pool, keys)
+	invites.Register(rt, pool, keys)
 
 	// A failure here (database not up yet, migrations not run) must not stop
 	// the API from listening: /health is what an operator needs to diagnose
