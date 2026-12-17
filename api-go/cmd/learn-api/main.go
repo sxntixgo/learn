@@ -19,8 +19,10 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 	"github.com/sxntixgo/learn/api-go/internal/progress"
+	"github.com/sxntixgo/learn/api-go/internal/quiz"
 	"github.com/sxntixgo/learn/api-go/internal/search"
 	"github.com/sxntixgo/learn/api-go/internal/setup"
+	"github.com/sxntixgo/learn/api-go/internal/submissions"
 )
 
 func main() {
@@ -47,6 +49,8 @@ func main() {
 	auth.Register(rt, pool, keys)
 	courses.Register(rt, pool, keys)
 	progress.Register(rt, pool, keys)
+	quiz.Register(rt, pool, keys)
+	submissions.Register(rt, pool, keys)
 	search.Register(rt, pool, keys)
 
 	// A failure here (database not up yet, migrations not run) must not stop

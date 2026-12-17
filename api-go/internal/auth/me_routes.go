@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -136,6 +137,67 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 		}
 		httpx.WriteJSON(w, http.StatusOK, rows)
 	})
+
+	// DELETE /api/v1/me/account — self-erasure. The submissions contract's
+	// grader-deletion test drives this route, so it ships with the Go port
+	// even though its own suite (account.test.ts) is a later slice.
+	rt.DELETE("/api/v1/me/account", func(w http.ResponseWriter, r *http.Request) {
+		actor := ResolveActor(r, d.keys)
+
+		if !policy.Can(actor, "me:delete", policy.Resource{UserID: &actor.ID}) {
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+
+		// Typed confirmation, checked server-side (TS: typeof === 'string'
+		// then trim; anything else compares as '').
+		confirmHandle := ""
+		if raw, ok := bodyFields(httpx.BodyOf(r))["confirmHandle"].(string); ok {
+			confirmHandle = strings.TrimSpace(raw)
+		}
+
+		var handle *string
+		err := d.pool.QueryRow(r.Context(), `select handle from users where id = $1`, actor.ID).Scan(&handle)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) { // TS: rows[0]?.handle ?? null
+			d.fail(w, err)
+			return
+		}
+
+		if handle == nil || *handle == "" || confirmHandle != *handle {
+			httpx.WriteMessage(w, http.StatusBadRequest, "confirmHandle must match your own handle")
+			return
+		}
+
+		if err := eraseAccount(r.Context(), d.pool, actor.ID); err != nil {
+			d.fail(w, err)
+			return
+		}
+
+		// The stateless access cookie would keep resolving to the deleted id
+		// until its TTL; clear both session cookies on the way out.
+		ClearSessionCookies(w)
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+// eraseAccount is me/delete-account.ts: set_config (not interpolation — SET
+// takes no bind parameter and this value arrives from a route) marks the
+// erasure for the trigger guard, then one delete cascades everything. TS
+// ignores whether a row went; 204 answers either way.
+func eraseAccount(ctx context.Context, pool *db.Pool, userID string) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(ctx, `select set_config('app.erasing_user', $1, true)`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `delete from users where id = $1`, userID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // meCourseRow is the rail's row; declaration order IS the JSON key order.

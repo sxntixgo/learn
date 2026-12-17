@@ -46,6 +46,7 @@ func (rt *Router) GET(path string, h http.HandlerFunc) {
 }
 
 func (rt *Router) POST(path string, h http.HandlerFunc)   { rt.register(http.MethodPost, path, h) }
+func (rt *Router) PUT(path string, h http.HandlerFunc)    { rt.register(http.MethodPut, path, h) }
 func (rt *Router) PATCH(path string, h http.HandlerFunc)  { rt.register(http.MethodPatch, path, h) }
 func (rt *Router) DELETE(path string, h http.HandlerFunc) { rt.register(http.MethodDelete, path, h) }
 
