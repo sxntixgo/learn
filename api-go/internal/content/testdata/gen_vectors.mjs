@@ -16,6 +16,8 @@
 //   manifest.json  — loadCourse(dir) for every tools/test-fixtures course dir:
 //                    { dir, course } or { dir, error }. Chart CSV sidecars are
 //                    resolved by loadCourse, so chart data arrives as rows.
+//   validate-dir.json — validateCourseDir(dir) for the same dirs (it never
+//                    throws): { dir, result } with the collected problems.
 //   validate.json  — verbatim ValidationResult ({valid, errors}) from the four
 //                    validators in api/src/content/validate.ts:
 //                    { name, validator, input, result }.
@@ -44,6 +46,7 @@ import {
   validateBlocks,
   validateCourseManifest,
 } from '../../../../api/src/content/validate.ts';
+import { validateCourseDir } from '../../../../api/src/content/validate-dir.ts';
 import { parseChartCsv } from '../../../../api/src/content/csv.ts';
 import { codeLineCount, hashSnapshot, presentBlocks } from '../../../../api/src/content/present.ts';
 
@@ -476,15 +479,21 @@ async function buildSanitizeJson() {
 // manifest.json
 // ---------------------------------------------------------------------------
 
-async function buildManifestJson() {
+// The fixture course directories, sorted, symlinks skipped (a symlinked dir is
+// exactly the hostile shape resolveLessonPath refuses; walking it would test
+// nothing new and could escape).
+async function fixtureDirs() {
   const entries = await readdir(fixturesRoot, { withFileTypes: true });
   const dirs = [];
   for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
     if (!entry.isSymbolicLink() && entry.isDirectory()) dirs.push(entry.name);
   }
+  return dirs;
+}
 
+async function buildManifestJson() {
   const out = [];
-  for (const name of dirs) {
+  for (const name of await fixtureDirs()) {
     const dir = path.join(fixturesRoot, name);
     const relDir = 'tools/test-fixtures/' + name;
     try {
@@ -493,6 +502,24 @@ async function buildManifestJson() {
     } catch (err) {
       out.push({ dir: relDir, error: errMessage(err) });
     }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// validate-dir.json
+// ---------------------------------------------------------------------------
+
+async function buildValidateDirJson() {
+  const out = [];
+  for (const name of await fixtureDirs()) {
+    // validateCourseDir never throws — every failure mode is a collected
+    // problem, so there is no error branch here and nothing but the result.
+    const dir = path.join(fixturesRoot, name);
+    out.push({
+      dir: 'tools/test-fixtures/' + name,
+      result: deepStripRoot(await validateCourseDir(dir)),
+    });
   }
   return out;
 }
@@ -778,20 +805,23 @@ const presentFns = { presentBlocks, hashSnapshot, codeLineCount };
 
 // ---------------------------------------------------------------------------
 
-const [parseJson, sanitizeJson, manifestJson, validateJson, csvJson, presentJson] = await Promise.all([
-  buildParseJson(),
-  buildSanitizeJson(),
-  buildManifestJson(),
-  buildValidateJson(),
-  buildCsvJson(),
-  buildPresentJson(),
-]);
+const [parseJson, sanitizeJson, manifestJson, validateDirJson, validateJson, csvJson, presentJson] =
+  await Promise.all([
+    buildParseJson(),
+    buildSanitizeJson(),
+    buildManifestJson(),
+    buildValidateDirJson(),
+    buildValidateJson(),
+    buildCsvJson(),
+    buildPresentJson(),
+  ]);
 
 // All builds above are synchronous or CWD-independent; write sequentially so a
 // failure mid-build leaves the previous vectors untouched.
 await writeJson('parse.json', parseJson);
 await writeJson('sanitize.json', sanitizeJson);
 await writeJson('manifest.json', manifestJson);
+await writeJson('validate-dir.json', validateDirJson);
 await writeJson('validate.json', validateJson);
 await writeJson('csv.json', csvJson);
 await writeJson('present.json', presentJson);
@@ -802,6 +832,7 @@ console.log(
     `parse.json      ${parseJson.length} cases (${countErrors(parseJson)} errors)`,
     `sanitize.json   ${sanitizeJson.length} cases`,
     `manifest.json   ${manifestJson.length} course dirs (${countErrors(manifestJson)} errors)`,
+    `validate-dir.json ${validateDirJson.length} course dirs (${validateDirJson.filter((c) => !c.result.ok).length} invalid)`,
     `validate.json   ${validateJson.length} cases (${validateJson.filter((c) => !c.result.valid).length} invalid)`,
     `csv.json        ${csvJson.length} cases (${countErrors(csvJson)} errors)`,
     `present.json    ${presentJson.length} cases`,

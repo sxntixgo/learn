@@ -21,6 +21,7 @@ check.
 | `parse.json` | `api/src/content/parse.ts` (`parseLesson`) | array of `{ name, markdown }` plus either the parsed lesson fields (`title`, `kind`, `track`, `estimateMinutes`, `blocks`) or `{ error }` (the thrown message as a string) |
 | `sanitize.json` | `api/src/content/sanitize.ts` | array of `{ name, fn: "prose"\|"svg", input, output }` — prose goes through `sanitizeProseHtml`, svg through `sanitizeSvg` |
 | `manifest.json` | `api/src/content/manifest.ts` (`loadCourse`) | array of `{ dir, course }` or `{ dir, error }`, one entry per directory in `tools/test-fixtures/`. Chart CSV sidecars are resolved by `loadCourse`, so chart `data` arrives as rows. Read failures embed the `<root>`-normalized resolved path. |
+| `validate-dir.json` | `api/src/content/validate-dir.ts` (`validateCourseDir`) | array of `{ dir, result }`, same directories. `validateCourseDir` never throws — every failure is a collected problem — so there is no error shape here; `slug`/`summary` follow the TS optionality (absent when the manifest itself failed / when any problem was found). |
 | `validate.json` | `api/src/content/validate.ts` | array of `{ name, validator, input, result }` where `result` is the verbatim `{ valid, errors: [{ path, message }] }`. AJV reports the document root as `/`. |
 | `csv.json` | `api/src/content/csv.ts` (`parseChartCsv`) | array of `{ name, fn, input }` plus `{ rows }` or `{ error }` |
 | `present.json` | `api/src/content/present.ts` | array of `{ name, fn: "presentBlocks"\|"hashSnapshot"\|"codeLineCount", input, output }` |

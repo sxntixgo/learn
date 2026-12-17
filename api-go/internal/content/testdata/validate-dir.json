@@ -1,0 +1,215 @@
+[
+  {
+    "dir": "tools/test-fixtures/bad-hue-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "course.yaml:/tracks/0/hue: must be equal to one of the allowed values"
+      ]
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/bad-kind-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "modules/01-intro/bad-kind.md: Invalid lesson frontmatter \"kind\": \"essay\" — must be one of \"lesson\", \"exercise\", \"quiz\"."
+      ],
+      "slug": "bad-kind-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/chart-bad-value-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "modules/01-intro/chart.md:/0/data/0/value: must be number"
+      ],
+      "slug": "chart-bad-value-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/chart-figure-course",
+    "result": {
+      "ok": true,
+      "problems": [],
+      "slug": "chart-figure-fixture-course",
+      "summary": {
+        "slug": "chart-figure-fixture-course",
+        "moduleCount": 1,
+        "lessonCount": 3
+      }
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/chart-missing-csv-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "modules/01-intro/chart.md: ./enrollment.csv: chart data sidecar not found (resolved to modules/01-intro/enrollment.csv)."
+      ],
+      "slug": "chart-missing-csv-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/chart-no-data-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "modules/01-intro/chart.md:/0/data: must NOT have fewer than 1 items"
+      ],
+      "slug": "chart-no-data-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/chart-unknown-kind-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "modules/01-intro/chart.md:/0/kind: must be equal to one of the allowed values"
+      ],
+      "slug": "chart-unknown-kind-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/figure-no-caption-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "modules/01-intro/figure.md:/0: must have required property 'caption'"
+      ],
+      "slug": "figure-no-caption-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/hostile-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "../../etc/passwd: contains a \"..\" segment — a lesson path may not climb out of the course directory. (referenced by module \"traversal-relative\")",
+        "/etc/passwd: is an absolute path — manifest paths must be relative to the course directory. (referenced by module \"traversal-absolute\")",
+        "modules/01-payloads/../../../../etc/passwd: contains a \"..\" segment — a lesson path may not climb out of the course directory. (referenced by module \"traversal-deep\")",
+        "escape-link.md: \"escape-link.md\" is a symbolic link — symlinks are refused inside a content repo, whether they point inside it or out of it. (referenced by module \"symlinked-file\")",
+        "linkdir/inside.md: \"linkdir\" is a symbolic link — symlinks are refused inside a content repo, whether they point inside it or out of it. (referenced by module \"symlinked-dir\")"
+      ],
+      "slug": "hostile-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/missing-lesson-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "modules/01-intro/does-not-exist.md: lesson file not found (referenced by module \"intro\")"
+      ],
+      "slug": "missing-lesson-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/multi-problem-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "modules/01-intro/does-not-exist.md: lesson file not found (referenced by module \"intro\")",
+        "modules/01-intro/bad-kind.md: Invalid lesson frontmatter \"kind\": \"essay\" — must be one of \"lesson\", \"exercise\", \"quiz\"."
+      ],
+      "slug": "multi-problem-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/quiz-course",
+    "result": {
+      "ok": true,
+      "problems": [],
+      "slug": "quiz-fixture-course",
+      "summary": {
+        "slug": "quiz-fixture-course",
+        "moduleCount": 1,
+        "lessonCount": 1
+      }
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/quiz-no-correct-course",
+    "result": {
+      "ok": false,
+      "problems": [
+        "modules/01-intro/quiz-one.md:/1/questions/1/choices/0: must have required property 'correct'",
+        "modules/01-intro/quiz-one.md:/1/questions/1/choices/1: must have required property 'correct'",
+        "modules/01-intro/quiz-one.md:/1/questions/1/choices: must contain at least 1 valid item(s)"
+      ],
+      "slug": "quiz-no-correct-course"
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-no-prefix",
+    "result": {
+      "ok": false,
+      "problems": [
+        "No course manifest found in <root>/tools/test-fixtures/scaffold-no-prefix (expected one of: course.yaml, course.yml)."
+      ]
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-no-title",
+    "result": {
+      "ok": false,
+      "problems": [
+        "No course manifest found in <root>/tools/test-fixtures/scaffold-no-title (expected one of: course.yaml, course.yml)."
+      ]
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-numeric-order",
+    "result": {
+      "ok": false,
+      "problems": [
+        "No course manifest found in <root>/tools/test-fixtures/scaffold-numeric-order (expected one of: course.yaml, course.yml)."
+      ]
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-readme",
+    "result": {
+      "ok": false,
+      "problems": [
+        "No course manifest found in <root>/tools/test-fixtures/scaffold-readme (expected one of: course.yaml, course.yml)."
+      ]
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/scaffold-skip-dirs",
+    "result": {
+      "ok": false,
+      "problems": [
+        "No course manifest found in <root>/tools/test-fixtures/scaffold-skip-dirs (expected one of: course.yaml, course.yml)."
+      ]
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/unknown-track-course",
+    "result": {
+      "ok": true,
+      "problems": [],
+      "slug": "unknown-track-course",
+      "summary": {
+        "slug": "unknown-track-course",
+        "moduleCount": 1,
+        "lessonCount": 1
+      }
+    }
+  },
+  {
+    "dir": "tools/test-fixtures/valid-course",
+    "result": {
+      "ok": true,
+      "problems": [],
+      "slug": "fixture-course",
+      "summary": {
+        "slug": "fixture-course",
+        "moduleCount": 1,
+        "lessonCount": 2
+      }
+    }
+  }
+]
