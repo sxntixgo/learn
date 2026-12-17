@@ -95,9 +95,15 @@ export async function dropDatabase(url: string): Promise<void> {
   await drop(url);
 }
 
-/** Apply db/migrations by running the repo's own CLI (never imported). */
+/**
+ * Apply db/migrations by running a migrate CLI (never imported). Default: the
+ * Node runner. LEARN_MIGRATE_CMD (whitespace-split argv, run from the repo root)
+ * swaps it, e.g. `api-go/bin/learn-api migrate` once the Node API is gone.
+ */
 export function migrate(url: string): void {
-  const result = spawnSync('node', ['tools/src/migrate.ts'], {
+  const custom = process.env.LEARN_MIGRATE_CMD?.trim();
+  const [cmd, ...args] = custom ? custom.split(/\s+/) : ['node', 'tools/src/migrate.ts'];
+  const result = spawnSync(cmd as string, args, {
     cwd: REPO_ROOT,
     env: { ...process.env, DATABASE_URL: url },
     encoding: 'utf8',
