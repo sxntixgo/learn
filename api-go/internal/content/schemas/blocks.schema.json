@@ -1,0 +1,377 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://learn-app.example/schemas/blocks.schema.json",
+  "title": "Lesson block array",
+  "description": "The typed block array a lesson's `blocks` jsonb column must satisfy \u2014 design \u00a76.2/\u00a77 ('lessons.blocks is jsonb, validated against the block schema before write'). Phase 2 supported exactly two block types, `prose` and `code`; Phase 7 added `quiz`, the first tagged-fenced-YAML block type (design \u00a76.3); Phase 9 added `rubric`, following the quiz pattern exactly (design \u00a79.4). Phase 10 adds `chart` (design \u00a76.3/\u00a714.1 \u2014 server-rendered bar/line charts, never a client charting library) and `figure` (design \u00a76.3 \u2014 the one sanctioned escape hatch for bespoke static SVG). A chart's `data` is ALWAYS the resolved array form here: a CSV sidecar (`data: ./x.csv`) is a Task C authoring convenience resolved to inline rows before a lesson's blocks are validated against this schema or written to the database \u2014 see api/src/content/manifest.ts's resolveChartSidecars. Do NOT add `callout` here \u2014 it remains a later phase, and admitting an un-implemented block type early would let it silently reach the database.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/block"
+  },
+  "$defs": {
+    "block": {
+      "description": "A discriminated union on `type`. The discriminator matters for error quality (design \u00a78): without it, a malformed quiz reports every failure of every branch \u2014 that prose needs `html`, that code needs `lang` \u2014 and the one useful line is buried in eleven irrelevant ones. With it, only the branch matching `type` reports.",
+      "type": "object",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/proseBlock"
+        },
+        {
+          "$ref": "#/$defs/codeBlock"
+        },
+        {
+          "$ref": "#/$defs/quizBlock"
+        },
+        {
+          "$ref": "#/$defs/rubricBlock"
+        },
+        {
+          "$ref": "#/$defs/chartBlock"
+        },
+        {
+          "$ref": "#/$defs/figureBlock"
+        },
+        {
+          "$ref": "#/$defs/diagramBlock"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      }
+    },
+    "proseBlock": {
+      "type": "object",
+      "required": [
+        "type",
+        "html"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "prose"
+        },
+        "html": {
+          "description": "Rendered HTML for this prose group, produced by the markdown pipeline at import time.",
+          "type": "string"
+        }
+      }
+    },
+    "codeBlock": {
+      "type": "object",
+      "required": [
+        "type",
+        "lang",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "code"
+        },
+        "lang": {
+          "description": "Fence info-string language, or null when the fence declared none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Raw code source, with any [!note ...] annotation marker comments stripped.",
+          "type": "string"
+        },
+        "annotations": {
+          "description": "Author annotations pulled from in-source marker comments (design \u00a76.3). Optional \u2014 most code blocks carry none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/annotation"
+          }
+        }
+      }
+    },
+    "quizBlock": {
+      "type": "object",
+      "required": [
+        "type",
+        "pass",
+        "questions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "quiz"
+        },
+        "pass": {
+          "description": "Passing threshold as a fraction of correctly-answered questions, e.g. 0.7 for 70% (design \u00a76.3/\u00a79.1). A quiz lesson completes only by scoring at or above this threshold through the scoring endpoint \u2014 never by direct completion.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/quizQuestion"
+          }
+        }
+      }
+    },
+    "quizQuestion": {
+      "type": "object",
+      "required": [
+        "prompt",
+        "choices"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "track": {
+          "description": "Optional track id this question belongs to, e.g. \"cx\" \u2014 matches a track's `id` in course.yaml. Carried through to quiz_attempts so per-track scoring (design \u00a79.1/\u00a79.3) is a query, not a reconstruction.",
+          "type": "string",
+          "minLength": 1
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/quizChoice"
+          },
+          "contains": {
+            "$ref": "#/$defs/quizCorrectChoice"
+          },
+          "minContains": 1,
+          "description": "At least one choice must be marked `correct: true`. A question with none is unpassable, so it fails import rather than being stored silently unpassable (Task A)."
+        }
+      }
+    },
+    "quizChoice": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "correct": {
+          "description": "True only on the correct choice(s). ABSENT from every response the browser receives \u2014 routes/courses.ts strips it before a lesson's blocks are serialized, so the stored form (which DOES carry it, for scoring) never reaches client page source.",
+          "type": "boolean"
+        }
+      }
+    },
+    "quizCorrectChoice": {
+      "description": "Matched by quizQuestion.choices' `contains`, purely to require at least one choice with `correct: true` \u2014 not a block type of its own.",
+      "type": "object",
+      "required": [
+        "correct"
+      ],
+      "properties": {
+        "correct": {
+          "const": true
+        }
+      }
+    },
+    "rubricBlock": {
+      "description": "Design \u00a79.4: rubrics are declared in content, filled in by the teacher, so every student is measured against the same published bar and can read the criteria before submitting. Unlike a quiz's `correct`, nothing in a rubric is secret \u2014 present.ts passes it through unchanged.",
+      "type": "object",
+      "required": [
+        "type",
+        "criteria"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "rubric"
+        },
+        "criteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/rubricCriterion"
+          }
+        }
+      }
+    },
+    "rubricCriterion": {
+      "type": "object",
+      "required": [
+        "name",
+        "max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The criterion's display name, and its identifier when a teacher scores it (api/src/routes/submissions.ts's grade route matches rubric_scores.criterion against this).",
+          "type": "string",
+          "minLength": 1
+        },
+        "max": {
+          "description": "Maximum points this criterion is worth. A teacher's score must fall within [0, max].",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "track": {
+          "description": "Optional track id this criterion belongs to, e.g. \"cx\" \u2014 matches a track's `id` in course.yaml. Carried through to rubric_scores so per-track scoring (design \u00a79.1/\u00a79.3) is a query, not a reconstruction.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "chartBlock": {
+      "description": "A chart block (design \u00a76.3/\u00a714.1, Task A). A small, honest set of server-rendered chart kinds \u2014 never a general charting DSL, never a client-side library. `data` here is always the final inline-rows form: a CSV sidecar is resolved to this same shape before a lesson's blocks reach this schema (see the top-level description).",
+      "type": "object",
+      "required": [
+        "type",
+        "kind",
+        "caption",
+        "data"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "chart"
+        },
+        "kind": {
+          "description": "The chart kind. Deliberately a small fixed set (design \u00a75's whitelist principle) \u2014 an unrecognised kind fails import naming the problem.",
+          "enum": [
+            "bar",
+            "line"
+          ]
+        },
+        "caption": {
+          "description": "A caption naming what the chart shows. Required \u2014 it is also the chart's accessible name (an SVG <title>), not just decoration.",
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/chartDatum"
+          },
+          "description": "At least one {label, value} row. A chart with no data fails import rather than rendering an empty plot."
+        }
+      }
+    },
+    "chartDatum": {
+      "type": "object",
+      "required": [
+        "label",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "description": "Must be a number \u2014 a string value (e.g. an unquoted CSV cell that didn't parse, or an author typo like `value: five`) fails import naming the offending row.",
+          "type": "number"
+        }
+      }
+    },
+    "figureBlock": {
+      "description": "A figure block (design \u00a76.3: 'the only escape hatch for bespoke visuals is a figure block containing static SVG. No scripts, ever.'). `svg` is ALREADY SANITIZED by the time it reaches this schema \u2014 api/src/content/parse.ts runs it through sanitize.ts's sanitizeSvg (scripts, event handlers, foreignObject stripped) while building the block, so this schema only checks shape, not safety.",
+      "type": "object",
+      "required": [
+        "type",
+        "svg",
+        "caption"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "figure"
+        },
+        "svg": {
+          "type": "string",
+          "minLength": 1
+        },
+        "caption": {
+          "description": "Required \u2014 a figure without a caption fails import naming the problem (Task B).",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "annotation": {
+      "type": "object",
+      "required": [
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "description": "The single source line this annotation attaches to (1-indexed).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "lines": {
+          "description": "An inclusive [start, end] line range (1-indexed) this annotation attaches to, for annotations spanning more than one line.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "track": {
+          "description": "Optional track id this annotation belongs to, e.g. \"cx\" \u2014 matches a track's `id` in course.yaml.",
+          "type": "string",
+          "minLength": 1
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "line"
+          ]
+        },
+        {
+          "required": [
+            "lines"
+          ]
+        }
+      ]
+    },
+    "diagramBlock": {
+      "description": "A diagram written as source, drawn by the browser. Unlike `figure`, which stores sanitized SVG, this stores the notation itself: mermaid is a layout engine whose output depends on real text metrics, so a correct picture needs something that can measure text. Rendering it server-side without a browser was tried and produces a WRONG drawing rather than an error \u2014 see api/src/content/parse.ts's DiagramBlock. Nothing here is markup, so nothing here needs sanitizing; the source reaches the DOM as text inside a <pre> and the client renderer takes it from there.",
+      "type": "object",
+      "required": [
+        "type",
+        "format",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "diagram"
+        },
+        "format": {
+          "description": "The notation. A field rather than an assumption, so a second one later is a new value and not a new block type.",
+          "enum": [
+            "mermaid"
+          ]
+        },
+        "source": {
+          "description": "The fence body verbatim, minus a leading `%% caption:` line if there was one.",
+          "type": "string",
+          "minLength": 1
+        },
+        "caption": {
+          "description": "Optional, authored as mermaid's own `%% caption:` comment so the fence stays valid mermaid everywhere else it is read.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}
