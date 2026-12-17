@@ -2,6 +2,10 @@
 // contract (security headers, body parsing, error envelopes), /api/v1/health,
 // the setup pair and POST /api/v1/auth/login. Everything else still lives on
 // the Fastify side; unregistered routes answer with its 404 envelope.
+//
+// It also answers two operational subcommands before any server state exists:
+// `migrate` (the embedded db/migrations, applied like tools/src/migrate.ts)
+// and `healthcheck` (the container probe distroless has no curl for).
 package main
 
 import (
@@ -19,9 +23,11 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/config"
 	"github.com/sxntixgo/learn/api-go/internal/courses"
 	"github.com/sxntixgo/learn/api-go/internal/db"
+	"github.com/sxntixgo/learn/api-go/internal/healthcheck"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 	"github.com/sxntixgo/learn/api-go/internal/invites"
 	"github.com/sxntixgo/learn/api-go/internal/medata"
+	"github.com/sxntixgo/learn/api-go/internal/migrate"
 	"github.com/sxntixgo/learn/api-go/internal/profiles"
 	"github.com/sxntixgo/learn/api-go/internal/progress"
 	"github.com/sxntixgo/learn/api-go/internal/quiz"
@@ -31,6 +37,18 @@ import (
 )
 
 func main() {
+	// Subcommands run before config.Load: neither may refuse to work over an
+	// unrelated boot error (healthcheck.ts probes even when the API's own env
+	// would fail validation), and both must exit with their own code.
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "migrate":
+			os.Exit(migrate.Command(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
+		case "healthcheck":
+			os.Exit(healthcheck.Command(os.Getenv))
+		}
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("config: %v", err) // Fastify refuses to boot on these too
