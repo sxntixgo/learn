@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	_ "time/tzdata" // so time.LoadLocation works in scratch images without tz files
 
@@ -18,6 +19,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/courses"
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
+	"github.com/sxntixgo/learn/api-go/internal/profiles"
 	"github.com/sxntixgo/learn/api-go/internal/progress"
 	"github.com/sxntixgo/learn/api-go/internal/quiz"
 	"github.com/sxntixgo/learn/api-go/internal/search"
@@ -29,6 +31,21 @@ func main() {
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("config: %v", err) // Fastify refuses to boot on these too
+	}
+
+	// Parsed BEFORE anything can serve (index.ts parses it before Fastify even
+	// exists): a refused API_PROFILE_RATE_LIMIT must stop the process, not
+	// become a limiter that answers Retry-After: NaN.
+	profileLimit, profileWarning, err := auth.ParseProfileRateLimit(os.Getenv(auth.ProfileRateLimitEnv))
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+
+	// The limiters key on httpx.ClientIP, so what trustProxy resolved to is a
+	// security-relevant fact about the deployment. Surfaced at boot; the mode
+	// itself was validated by config.Load.
+	if err := httpx.SetTrustProxy(cfg.TrustProxy); err != nil {
+		log.Fatalf("config: %v", err)
 	}
 
 	pool := db.New(cfg.DatabaseURL)
@@ -45,6 +62,18 @@ func main() {
 	rt.GET("/api/v1/health", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+
+	// The §11 public-profile limiter: a separate LoginRateLimiter instance from
+	// the login one, silent when the variable is unset and loud in both
+	// directions once it is set (index.ts).
+	profileLimiter := auth.NewLoginRateLimiter(profileLimit)
+	if strings.TrimSpace(os.Getenv(auth.ProfileRateLimitEnv)) != "" {
+		if profileWarning != "" {
+			log.Printf("WARNING: %s", profileWarning)
+		}
+		log.Printf("Public profile reads limited to: %s", auth.DescribeProfileRateLimit(profileLimit))
+	}
+
 	setup.Register(rt, pool)
 	auth.Register(rt, pool, keys)
 	courses.Register(rt, pool, keys)
@@ -52,6 +81,7 @@ func main() {
 	quiz.Register(rt, pool, keys)
 	submissions.Register(rt, pool, keys)
 	search.Register(rt, pool, keys)
+	profiles.Register(rt, pool, keys, profileLimiter)
 
 	// A failure here (database not up yet, migrations not run) must not stop
 	// the API from listening: /health is what an operator needs to diagnose

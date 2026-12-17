@@ -237,15 +237,11 @@ func limitKeys(r *http.Request, email string) []string {
 	return keys
 }
 
-// clientIP is the socket peer without its port (G1 boots with trust proxy
-// unset, as the contract environment does; XFF resolution arrives with
-// API_TRUST_PROXY support). Bracketed IPv6 keeps its brackets off.
+// clientIP is request.ip as Fastify would see it: the socket peer when trust
+// proxy is off (the contract environment's setting), an X-Forwarded-For hop
+// resolved by httpx.ClientIP once API_TRUST_PROXY configures it.
 func clientIP(r *http.Request) string {
-	ip := r.RemoteAddr
-	if i := strings.LastIndex(ip, ":"); i != -1 && !strings.Contains(ip[i+1:], "]") {
-		ip = ip[:i]
-	}
-	return strings.TrimPrefix(strings.TrimSuffix(ip, "]"), "[")
+	return httpx.ClientIP(r)
 }
 
 // normalizeDeviceLabel: labels are echoed back in a future sessions screen;

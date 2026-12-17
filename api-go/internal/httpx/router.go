@@ -27,6 +27,9 @@ import (
 type Router struct {
 	routes map[string]http.HandlerFunc // exact paths, keyed "METHOD /path"
 	params []paramRoute                // :param patterns, in registration order
+	// rawBody holds the static "METHOD /path" keys whose requests skip the
+	// JSON parser and go through ParseImageBody instead (the avatar upload).
+	rawBody map[string]bool
 }
 
 type paramRoute struct {
@@ -36,7 +39,7 @@ type paramRoute struct {
 }
 
 func NewRouter() *Router {
-	return &Router{routes: map[string]http.HandlerFunc{}}
+	return &Router{routes: map[string]http.HandlerFunc{}, rawBody: map[string]bool{}}
 }
 
 // GET registers the GET route and its auto-exposed HEAD twin.
@@ -49,6 +52,14 @@ func (rt *Router) POST(path string, h http.HandlerFunc)   { rt.register(http.Met
 func (rt *Router) PUT(path string, h http.HandlerFunc)    { rt.register(http.MethodPut, path, h) }
 func (rt *Router) PATCH(path string, h http.HandlerFunc)  { rt.register(http.MethodPatch, path, h) }
 func (rt *Router) DELETE(path string, h http.HandlerFunc) { rt.register(http.MethodDelete, path, h) }
+
+// PUTRaw registers a PUT route whose body is an image buffer, not JSON — the
+// Fastify seam of addContentTypeParser(image/*, parseAs:'buffer'). Static paths
+// only; that is all the API has.
+func (rt *Router) PUTRaw(path string, h http.HandlerFunc) {
+	rt.register(http.MethodPut, path, h)
+	rt.rawBody[http.MethodPut+" "+path] = true
+}
 
 func (rt *Router) register(method, path string, h http.HandlerFunc) {
 	if strings.Contains(path, ":") {
@@ -142,7 +153,13 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if routesWithBody[r.Method] {
-		body, failure := ParseBody(r)
+		var body Body
+		var failure *FrameworkError
+		if rt.rawBody[r.Method+" "+path] {
+			body, failure = ParseImageBody(r)
+		} else {
+			body, failure = ParseBody(r)
+		}
 		if failure != nil {
 			WriteError(w, failure)
 			return

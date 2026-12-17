@@ -106,6 +106,9 @@ func (l *LoginRateLimiter) lockoutRemaining(key string, at time.Time) time.Durat
 // Check may an attempt carrying these keys proceed? The worst (longest)
 // lockout of any key wins.
 func (l *LoginRateLimiter) Check(keys []string) RateLimitDecision {
+	if l.opts.MaxAttempts <= 0 {
+		return RateLimitDecision{Allowed: true} // maxAttempts 0 disables, as in rate-limit.ts
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	at := l.now()
@@ -129,6 +132,9 @@ func (l *LoginRateLimiter) Check(keys []string) RateLimitDecision {
 // after the window has fully elapsed starts a fresh count rather than
 // resuming an old one.
 func (l *LoginRateLimiter) RecordFailure(keys []string) {
+	if l.opts.MaxAttempts <= 0 {
+		return // a disabled limiter never counts, so it can never lock anyone
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	at := l.now()

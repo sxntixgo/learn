@@ -26,9 +26,13 @@ var ErrorText = map[int]string{
 }
 
 // FrameworkError is the envelope Fastify serializes for errors that never
-// reach a handler — statusCode + error + message, no `validation` key.
+// reach a handler — statusCode + error + message, no `validation` key. The
+// content-type parser's refusals additionally carry its custom code (e.g.
+// FST_ERR_CTP_INVALID_MEDIA_TYPE); ordinary framework errors do not, hence
+// omitempty.
 type FrameworkError struct {
 	StatusCode int    `json:"statusCode"`
+	Code       string `json:"code,omitempty"`
 	Error      string `json:"error"`
 	Message    string `json:"message"`
 }
