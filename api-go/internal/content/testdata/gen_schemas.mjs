@@ -22,7 +22,8 @@ for (const sch of [defaultSchema, proseSanitizeSchema, svgSanitizeSchema]) {
 const info = (space, name) => {
   const i = find(space, name);
   return { attribute: i.attribute, property: i.property, boolean: !!i.boolean, overloadedBoolean: !!i.overloadedBoolean,
-    booleanish: !!i.booleanish, number: !!i.number, spaceSeparated: !!i.spaceSeparated, commaSeparated: !!i.commaSeparated };
+    booleanish: !!i.booleanish, number: !!i.number, spaceSeparated: !!i.spaceSeparated, commaSeparated: !!i.commaSeparated,
+    commaOrSpaceSeparated: !!i.commaOrSpaceSeparated };
 };
 const properties = {};
 for (const name of [...props].sort()) properties[name] = { html: info(html, name), svg: info(svg, name) };

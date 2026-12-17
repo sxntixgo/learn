@@ -846,7 +846,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "abbr",
@@ -856,7 +857,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "accept": {
@@ -868,7 +870,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": true
+    "commaSeparated": true,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "accept",
@@ -878,7 +881,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "acceptCharset": {
@@ -890,7 +894,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "acceptCharset",
@@ -900,7 +905,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "accessKey": {
@@ -912,7 +918,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "accessKey",
@@ -922,7 +929,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "action": {
@@ -934,7 +942,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "action",
@@ -944,7 +953,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "align": {
@@ -956,7 +966,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "align",
@@ -966,7 +977,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "alignmentBaseline": {
@@ -978,7 +990,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "alignment-baseline",
@@ -988,7 +1001,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "alt": {
@@ -1000,7 +1014,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "alt",
@@ -1010,7 +1025,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "ariaDescribedBy": {
@@ -1022,7 +1038,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "aria-describedby",
@@ -1032,7 +1049,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "ariaHidden": {
@@ -1044,7 +1062,8 @@
     "booleanish": true,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "aria-hidden",
@@ -1054,7 +1073,8 @@
     "booleanish": true,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "ariaLabel": {
@@ -1066,7 +1086,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "aria-label",
@@ -1076,7 +1097,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "ariaLabelledBy": {
@@ -1088,7 +1110,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "aria-labelledby",
@@ -1098,7 +1121,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "axis": {
@@ -1110,7 +1134,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "axis",
@@ -1120,7 +1145,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "border": {
@@ -1132,7 +1158,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "border",
@@ -1142,7 +1169,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "cellPadding": {
@@ -1154,7 +1182,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "cellPadding",
@@ -1164,7 +1193,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "cellSpacing": {
@@ -1176,7 +1206,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "cellSpacing",
@@ -1186,7 +1217,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "char": {
@@ -1198,7 +1230,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "char",
@@ -1208,7 +1241,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "charOff": {
@@ -1220,7 +1254,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "charOff",
@@ -1230,7 +1265,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "charSet": {
@@ -1242,7 +1278,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "charSet",
@@ -1252,7 +1289,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "checked": {
@@ -1264,7 +1302,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "checked",
@@ -1274,7 +1313,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "cite": {
@@ -1286,7 +1326,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "cite",
@@ -1296,7 +1337,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "className": {
@@ -1308,7 +1350,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "class",
@@ -1318,7 +1361,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "clear": {
@@ -1330,7 +1374,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "clear",
@@ -1340,7 +1385,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "clipPath": {
@@ -1352,7 +1398,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "clip-path",
@@ -1362,7 +1409,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "clipPathUnits": {
@@ -1374,7 +1422,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "clipPathUnits",
@@ -1384,7 +1433,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "clipRule": {
@@ -1396,7 +1446,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "clip-rule",
@@ -1406,7 +1457,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "colSpan": {
@@ -1418,7 +1470,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "colSpan",
@@ -1428,7 +1481,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "color": {
@@ -1440,7 +1494,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "color",
@@ -1450,7 +1505,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "cols": {
@@ -1462,7 +1518,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "cols",
@@ -1472,7 +1529,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "compact": {
@@ -1484,7 +1542,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "compact",
@@ -1494,7 +1553,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "coords": {
@@ -1506,7 +1566,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": true
+    "commaSeparated": true,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "coords",
@@ -1516,7 +1577,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "cx": {
@@ -1528,7 +1590,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "cx",
@@ -1538,7 +1601,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "cy": {
@@ -1550,7 +1614,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "cy",
@@ -1560,7 +1625,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "d": {
@@ -1572,7 +1638,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "d",
@@ -1582,7 +1649,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "dataFootnoteBackref": {
@@ -1594,7 +1662,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "data-footnote-backref",
@@ -1604,7 +1673,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "dataFootnoteRef": {
@@ -1616,7 +1686,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "data-footnote-ref",
@@ -1626,7 +1697,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "dataFootnotes": {
@@ -1638,7 +1710,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "data-footnotes",
@@ -1648,7 +1721,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "dateTime": {
@@ -1660,7 +1734,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "dateTime",
@@ -1670,7 +1745,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "dir": {
@@ -1682,7 +1758,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "dir",
@@ -1692,7 +1769,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "disabled": {
@@ -1704,7 +1782,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "disabled",
@@ -1714,7 +1793,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "display": {
@@ -1726,7 +1806,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "display",
@@ -1736,7 +1817,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "dominantBaseline": {
@@ -1748,7 +1830,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "dominant-baseline",
@@ -1758,7 +1841,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "dx": {
@@ -1770,7 +1854,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "dx",
@@ -1780,7 +1865,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "dy": {
@@ -1792,7 +1878,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "dy",
@@ -1802,7 +1889,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "encType": {
@@ -1814,7 +1902,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "encType",
@@ -1824,7 +1913,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "fill": {
@@ -1836,7 +1926,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "fill",
@@ -1846,7 +1937,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "fillOpacity": {
@@ -1858,7 +1950,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "fill-opacity",
@@ -1868,7 +1961,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "fillRule": {
@@ -1880,7 +1974,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "fill-rule",
@@ -1890,7 +1985,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "filter": {
@@ -1902,7 +1998,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "filter",
@@ -1912,7 +2009,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "floodColor": {
@@ -1924,7 +2022,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "flood-color",
@@ -1934,7 +2033,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "fontFamily": {
@@ -1946,7 +2046,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "font-family",
@@ -1956,7 +2057,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "fontSize": {
@@ -1968,7 +2070,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "font-size",
@@ -1978,7 +2081,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "fontStyle": {
@@ -1990,7 +2094,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "font-style",
@@ -2000,7 +2105,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "fontWeight": {
@@ -2012,7 +2118,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "font-weight",
@@ -2022,7 +2129,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "frame": {
@@ -2034,7 +2142,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "frame",
@@ -2044,7 +2153,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "gradientTransform": {
@@ -2056,7 +2166,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "gradientTransform",
@@ -2066,7 +2177,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "gradientUnits": {
@@ -2078,7 +2190,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "gradientUnits",
@@ -2088,7 +2201,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "hSpace": {
@@ -2100,7 +2214,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "hSpace",
@@ -2110,7 +2225,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "headers": {
@@ -2122,7 +2238,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "headers",
@@ -2132,7 +2249,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "height": {
@@ -2144,7 +2262,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "height",
@@ -2154,7 +2273,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "href": {
@@ -2166,7 +2286,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "href",
@@ -2176,7 +2297,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "hrefLang": {
@@ -2188,7 +2310,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "hreflang",
@@ -2198,7 +2321,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "htmlFor": {
@@ -2210,7 +2334,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "htmlFor",
@@ -2220,7 +2345,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "id": {
@@ -2232,7 +2358,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "id",
@@ -2242,7 +2369,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "isMap": {
@@ -2254,7 +2382,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "isMap",
@@ -2264,7 +2393,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "itemProp": {
@@ -2276,7 +2406,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "itemProp",
@@ -2286,7 +2417,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "itemScope": {
@@ -2298,7 +2430,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "itemScope",
@@ -2308,7 +2441,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "itemType": {
@@ -2320,7 +2454,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": true,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "itemType",
@@ -2330,7 +2465,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "label": {
@@ -2342,7 +2478,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "label",
@@ -2352,7 +2489,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "lang": {
@@ -2364,7 +2502,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "lang",
@@ -2374,7 +2513,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "letterSpacing": {
@@ -2386,7 +2526,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "letter-spacing",
@@ -2396,7 +2537,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "longDesc": {
@@ -2408,7 +2550,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "longDesc",
@@ -2418,7 +2561,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "markerEnd": {
@@ -2430,7 +2574,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "marker-end",
@@ -2440,7 +2585,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "markerHeight": {
@@ -2452,7 +2598,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "markerHeight",
@@ -2462,7 +2609,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "markerMid": {
@@ -2474,7 +2622,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "marker-mid",
@@ -2484,7 +2633,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "markerStart": {
@@ -2496,7 +2646,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "marker-start",
@@ -2506,7 +2657,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "markerUnits": {
@@ -2518,7 +2670,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "markerUnits",
@@ -2528,7 +2681,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "markerWidth": {
@@ -2540,7 +2694,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "markerWidth",
@@ -2550,7 +2705,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "mask": {
@@ -2562,7 +2718,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "mask",
@@ -2572,7 +2729,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "maskContentUnits": {
@@ -2584,7 +2742,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "maskContentUnits",
@@ -2594,7 +2753,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "maskUnits": {
@@ -2606,7 +2766,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "maskUnits",
@@ -2616,7 +2777,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "maxLength": {
@@ -2628,7 +2790,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "maxLength",
@@ -2638,7 +2801,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "media": {
@@ -2650,7 +2814,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "media",
@@ -2660,7 +2825,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "method": {
@@ -2672,7 +2838,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "method",
@@ -2682,7 +2849,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "multiple": {
@@ -2694,7 +2862,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "multiple",
@@ -2704,7 +2873,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "name": {
@@ -2716,7 +2886,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "name",
@@ -2726,7 +2897,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "noHref": {
@@ -2738,7 +2910,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "noHref",
@@ -2748,7 +2921,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "noShade": {
@@ -2760,7 +2934,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "noShade",
@@ -2770,7 +2945,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "noWrap": {
@@ -2782,7 +2958,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "noWrap",
@@ -2792,7 +2969,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "offset": {
@@ -2804,7 +2982,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "offset",
@@ -2814,7 +2993,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "opacity": {
@@ -2826,7 +3006,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "opacity",
@@ -2836,7 +3017,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "open": {
@@ -2848,7 +3030,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "open",
@@ -2858,7 +3041,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "orient": {
@@ -2870,7 +3054,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "orient",
@@ -2880,7 +3065,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "overflow": {
@@ -2892,7 +3078,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "overflow",
@@ -2902,7 +3089,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "pathLength": {
@@ -2914,7 +3102,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "pathLength",
@@ -2924,7 +3113,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "patternContentUnits": {
@@ -2936,7 +3126,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "patternContentUnits",
@@ -2946,7 +3137,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "patternTransform": {
@@ -2958,7 +3150,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "patternTransform",
@@ -2968,7 +3161,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "patternUnits": {
@@ -2980,7 +3174,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "patternUnits",
@@ -2990,7 +3185,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "pointerEvents": {
@@ -3002,7 +3198,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "pointer-events",
@@ -3012,7 +3209,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "points": {
@@ -3024,7 +3222,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "points",
@@ -3034,7 +3233,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "preserveAspectRatio": {
@@ -3046,7 +3246,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "preserveAspectRatio",
@@ -3056,7 +3257,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "prompt": {
@@ -3068,7 +3270,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "prompt",
@@ -3078,7 +3281,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "r": {
@@ -3090,7 +3294,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "r",
@@ -3100,7 +3305,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "readOnly": {
@@ -3112,7 +3318,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "readOnly",
@@ -3122,7 +3329,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "refX": {
@@ -3134,7 +3342,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "refX",
@@ -3144,7 +3353,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "refY": {
@@ -3156,7 +3366,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "refY",
@@ -3166,7 +3377,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "rev": {
@@ -3178,7 +3390,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "rev",
@@ -3188,7 +3401,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": true
    }
   },
   "role": {
@@ -3200,7 +3414,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "role",
@@ -3210,7 +3425,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "rowSpan": {
@@ -3222,7 +3438,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "rowSpan",
@@ -3232,7 +3449,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "rows": {
@@ -3244,7 +3462,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "rows",
@@ -3254,7 +3473,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "rules": {
@@ -3266,7 +3486,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "rules",
@@ -3276,7 +3497,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "rx": {
@@ -3288,7 +3510,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "rx",
@@ -3298,7 +3521,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "ry": {
@@ -3310,7 +3534,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "ry",
@@ -3320,7 +3545,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "scope": {
@@ -3332,7 +3558,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "scope",
@@ -3342,7 +3569,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "selected": {
@@ -3354,7 +3582,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "selected",
@@ -3364,7 +3593,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "shape": {
@@ -3376,7 +3606,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "shape",
@@ -3386,7 +3617,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "shapeRendering": {
@@ -3398,7 +3630,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "shape-rendering",
@@ -3408,7 +3641,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "size": {
@@ -3420,7 +3654,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "size",
@@ -3430,7 +3665,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "span": {
@@ -3442,7 +3678,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "span",
@@ -3452,7 +3689,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "spreadMethod": {
@@ -3464,7 +3702,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "spreadMethod",
@@ -3474,7 +3713,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "src": {
@@ -3486,7 +3726,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "src",
@@ -3496,7 +3737,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "srcSet": {
@@ -3508,7 +3750,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "srcSet",
@@ -3518,7 +3761,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "start": {
@@ -3530,7 +3774,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "start",
@@ -3540,7 +3785,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "stopColor": {
@@ -3552,7 +3798,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stop-color",
@@ -3562,7 +3809,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "stopOpacity": {
@@ -3574,7 +3822,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stop-opacity",
@@ -3584,7 +3833,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "stroke": {
@@ -3596,7 +3846,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stroke",
@@ -3606,7 +3857,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "strokeDashArray": {
@@ -3618,7 +3870,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stroke-dasharray",
@@ -3628,7 +3881,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": true
    }
   },
   "strokeDashOffset": {
@@ -3640,7 +3894,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stroke-dashoffset",
@@ -3650,7 +3905,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "strokeLineCap": {
@@ -3662,7 +3918,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stroke-linecap",
@@ -3672,7 +3929,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "strokeLineJoin": {
@@ -3684,7 +3942,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stroke-linejoin",
@@ -3694,7 +3953,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "strokeMiterLimit": {
@@ -3706,7 +3966,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stroke-miterlimit",
@@ -3716,7 +3977,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "strokeOpacity": {
@@ -3728,7 +3990,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stroke-opacity",
@@ -3738,7 +4001,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "strokeWidth": {
@@ -3750,7 +4014,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "stroke-width",
@@ -3760,7 +4025,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "summary": {
@@ -3772,7 +4038,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "summary",
@@ -3782,7 +4049,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "tabIndex": {
@@ -3794,7 +4062,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "tabindex",
@@ -3804,7 +4073,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "textAnchor": {
@@ -3816,7 +4086,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "text-anchor",
@@ -3826,7 +4097,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "textDecoration": {
@@ -3838,7 +4110,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "text-decoration",
@@ -3848,7 +4121,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "textRendering": {
@@ -3860,7 +4134,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "text-rendering",
@@ -3870,7 +4145,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "title": {
@@ -3882,7 +4158,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "title",
@@ -3892,7 +4169,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "transform": {
@@ -3904,7 +4182,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "transform",
@@ -3914,7 +4193,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "transformOrigin": {
@@ -3926,7 +4206,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "transform-origin",
@@ -3936,7 +4217,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "type": {
@@ -3948,7 +4230,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "type",
@@ -3958,7 +4241,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "useMap": {
@@ -3970,7 +4254,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "useMap",
@@ -3980,7 +4265,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "vAlign": {
@@ -3992,7 +4278,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "vAlign",
@@ -4002,7 +4289,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "value": {
@@ -4014,7 +4302,8 @@
     "booleanish": true,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "value",
@@ -4024,7 +4313,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "vectorEffect": {
@@ -4036,7 +4326,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "vector-effect",
@@ -4046,7 +4337,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "viewBox": {
@@ -4058,7 +4350,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "viewBox",
@@ -4068,7 +4361,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "visibility": {
@@ -4080,7 +4374,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "visibility",
@@ -4090,7 +4385,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "width": {
@@ -4102,7 +4398,8 @@
     "booleanish": false,
     "number": true,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "width",
@@ -4112,7 +4409,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "wordSpacing": {
@@ -4124,7 +4422,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "word-spacing",
@@ -4134,7 +4433,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "writingMode": {
@@ -4146,7 +4446,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "writing-mode",
@@ -4156,7 +4457,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "x": {
@@ -4168,7 +4470,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "x",
@@ -4178,7 +4481,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "x1": {
@@ -4190,7 +4494,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "x1",
@@ -4200,7 +4505,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "x2": {
@@ -4212,7 +4518,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "x2",
@@ -4222,7 +4529,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "xmlns": {
@@ -4234,7 +4542,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "xmlns",
@@ -4244,7 +4553,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "y": {
@@ -4256,7 +4566,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "y",
@@ -4266,7 +4577,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "y1": {
@@ -4278,7 +4590,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "y1",
@@ -4288,7 +4601,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   },
   "y2": {
@@ -4300,7 +4614,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    },
    "svg": {
     "attribute": "y2",
@@ -4310,7 +4625,8 @@
     "booleanish": false,
     "number": false,
     "spaceSeparated": false,
-    "commaSeparated": false
+    "commaSeparated": false,
+    "commaOrSpaceSeparated": false
    }
   }
  }
