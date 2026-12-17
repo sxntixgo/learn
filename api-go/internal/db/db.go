@@ -11,10 +11,21 @@ import (
 	"context"
 	"log"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Pool = pgxpool.Pool
+
+// Querier is the subset of *pgxpool.Pool that pgx.Tx also satisfies: anything
+// taking it runs equally on the pool or inside a caller's transaction, which
+// is how api's pg.Pool | pg.PoolClient parameter positions port.
+type Querier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
 
 // New parses the connection string without dialing. On a parse failure it
 // logs and returns nil; callers must tolerate a nil pool until their first

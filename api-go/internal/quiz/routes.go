@@ -20,6 +20,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 	"github.com/sxntixgo/learn/api-go/internal/policy"
+	"github.com/sxntixgo/learn/api-go/internal/progression"
 )
 
 // Register mounts the quiz scoring route. Declared in openapi/openapi.yaml as
@@ -32,27 +33,11 @@ func fail(w http.ResponseWriter, err error) {
 	httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
 }
 
-// awardedNotice is the OpenAPI AwardNotice: what THIS request earned. Empty on
-// the overwhelming majority of writes (progress.ts defines the same shape; a
-// third copy lands in submissions).
-type awardedNotice struct {
-	Badges  []any `json:"badges"`
-	Degrees []any `json:"degrees"`
-}
+// awardedNotice is the OpenAPI AwardNotice: what THIS request earned (the one
+// shape progress.ts, quiz.ts and submissions.ts all return).
+type awardedNotice = progression.Notice
 
-func noAwards() awardedNotice {
-	return awardedNotice{Badges: []any{}, Degrees: []any{}} // quiz.ts's noAwards()
-}
-
-// evaluateAndAward is the G5 hook: badges and degrees evaluated on the same
-// transaction as the write that earned them, after that write — so a failed
-// attempt (which still moves a track score) and a `perfect_quiz` retake can be
-// seen. Until then it answers "nothing", which is what quiz.ts's noAwards()
-// placeholder does today. Kept as a named function rather than inlined so G5
-// replaces one call site per route instead of hunting for literals.
-func evaluateAndAward(context.Context, pgx.Tx, string, string) awardedNotice {
-	return noAwards()
-}
+func noAwards() awardedNotice { return progression.NoAwards() } // quiz.ts's noAwards()
 
 type lessonRow struct {
 	ID, Slug, Kind string
@@ -267,7 +252,11 @@ func submitHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 		// scores 100 % earns a `perfect_quiz` badge without completing
 		// anything — becameComplete would miss both. The attempt row above is
 		// already written on this transaction, so the facts below include it.
-		awarded := evaluateAndAward(r.Context(), tx, actor.ID, "quiz_attempted")
+		awarded, err := progression.EvaluateAndAward(r.Context(), tx, actor.ID, progression.TriggerQuizAttempted)
+		if err != nil {
+			fail(w, err)
+			return
+		}
 
 		if err := tx.Commit(r.Context()); err != nil {
 			fail(w, err)

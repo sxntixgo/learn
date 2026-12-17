@@ -306,14 +306,14 @@ func loadHeatmap(ctx context.Context, pool *db.Pool, userId string, timezone str
 	}
 	rows.Close()
 
-	days := buildHeatmapDays(counts, heatmapWeeks, todayKey)
+	days := BuildHeatmapDays(counts, heatmapWeeks, todayKey)
 	maxCount := 0
 	for _, d := range days {
 		if d.Count > maxCount {
 			maxCount = d.Count
 		}
 	}
-	current, longest, err := loadStreaks(ctx, pool, userId, timezone, now)
+	current, longest, err := LoadStreaks(ctx, pool, userId, timezone, now)
 	if err != nil {
 		return Heatmap{}, err
 	}

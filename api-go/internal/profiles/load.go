@@ -13,7 +13,8 @@ import (
 // "YYYY-MM-DD" local dates; addDaysToKey shifts them in UTC exactly like the
 // Date.UTC + setUTCDate it ports (a DST day is still one calendar day).
 
-func localDateKey(instant time.Time, timeZone string) (string, error) {
+// LocalDateKey is api's localDateKey — exported for the me/heatmap route.
+func LocalDateKey(instant time.Time, timeZone string) (string, error) {
 	loc, err := time.LoadLocation(timeZone)
 	if err != nil {
 		return "", fmt.Errorf("unknown timezone %q: %w", timeZone, err)
@@ -29,7 +30,8 @@ func addDaysToKey(key string, deltaDays int) (string, error) {
 	return t.AddDate(0, 0, deltaDays).Format("2006-01-02"), nil
 }
 
-func buildHeatmapDays(counts map[string]int, weeks int, todayKey string) []HeatmapDay {
+// BuildHeatmapDays is api's buildHeatmapDays — exported for the me/heatmap route.
+func BuildHeatmapDays(counts map[string]int, weeks int, todayKey string) []HeatmapDay {
 	totalDays := weeks * 7
 	days := make([]HeatmapDay, 0, totalDays)
 	for i := totalDays - 1; i >= 0; i-- {
@@ -99,8 +101,8 @@ const qDayKeys = `select distinct (occurred_at at time zone $2)::date::text as d
    from activity_events
   where user_id = $1`
 
-func loadActivityDayKeys(ctx context.Context, pool *db.Pool, userId, timezone string) (map[string]bool, error) {
-	rows, err := pool.Query(ctx, qDayKeys, userId, timezone)
+func LoadActivityDayKeys(ctx context.Context, q db.Querier, userId, timezone string) (map[string]bool, error) {
+	rows, err := q.Query(ctx, qDayKeys, userId, timezone)
 	if err != nil {
 		return nil, err
 	}
@@ -116,12 +118,14 @@ func loadActivityDayKeys(ctx context.Context, pool *db.Pool, userId, timezone st
 	return keys, rows.Err()
 }
 
-func loadStreaks(ctx context.Context, pool *db.Pool, userId, timezone string, now time.Time) (int, int, error) {
-	keys, err := loadActivityDayKeys(ctx, pool, userId, timezone)
+// LoadStreaks is activity/day-keys.ts's loadStreaks: current and longest
+// streak, derived from the FULL activity history in the learner's timezone.
+func LoadStreaks(ctx context.Context, q db.Querier, userId, timezone string, now time.Time) (int, int, error) {
+	keys, err := LoadActivityDayKeys(ctx, q, userId, timezone)
 	if err != nil {
 		return 0, 0, err
 	}
-	todayKey, err := localDateKey(now, timezone)
+	todayKey, err := LocalDateKey(now, timezone)
 	if err != nil {
 		return 0, 0, err
 	}

@@ -27,6 +27,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 	"github.com/sxntixgo/learn/api-go/internal/policy"
+	"github.com/sxntixgo/learn/api-go/internal/progression"
 )
 
 // Sanity bounds on user input (submissions.ts's module constants). A
@@ -52,22 +53,11 @@ func fail(w http.ResponseWriter, err error) {
 	httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
 }
 
-// awardedNotice / noAwards / evaluateAndAward: the G5 hook, same as quiz and
-// progress define it — badges and degrees land in a later pass; until then the
-// notice is always an empty object (the OpenAPI AwardNotice shape), never
-// null. Kept named so G5 replaces one call site per route.
-type awardedNotice struct {
-	Badges  []any `json:"badges"`
-	Degrees []any `json:"degrees"`
-}
+// awardedNotice is the OpenAPI AwardNotice (the shape progress.ts, quiz.ts and
+// submissions.ts all return); noAwards is "nothing was earned".
+type awardedNotice = progression.Notice
 
-func noAwards() awardedNotice {
-	return awardedNotice{Badges: []any{}, Degrees: []any{}}
-}
-
-func evaluateAndAward(context.Context, pgx.Tx, string, string) awardedNotice {
-	return noAwards()
-}
+func noAwards() awardedNotice { return progression.NoAwards() }
 
 // querier lets the child-row loaders run on the pool (plain reads) or on a tx
 // (inside a write), exactly as submissions.ts passes Pool | PoolClient.
@@ -1186,8 +1176,12 @@ func submitHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 
 		// §9.3's synchronous evaluation applies to this progress write: same
 		// tx, after the lesson_progress row above, so the exercise just handed
-		// in counts toward exercises_passed (G5 wires the real awarding).
-		awarded := evaluateAndAward(r.Context(), tx, actor.ID, "exercise_submitted")
+		// in counts toward exercises_passed.
+		awarded, err := progression.EvaluateAndAward(r.Context(), tx, actor.ID, progression.TriggerExerciseSubmitted)
+		if err != nil {
+			fail(w, err)
+			return
+		}
 
 		stored, err := loadAnnotations(r.Context(), tx, saved.id)
 		if err != nil {
@@ -1501,8 +1495,11 @@ func gradeHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 		// A returned submission with rubric_scores is half of a track score —
 		// the submission_graded row's trigger. Evaluated for the STUDENT, never
 		// the grading teacher, and deliberately NOT reported here: an
-		// AwardNotice says what the CALLER earned (G5 wires the real awarding).
-		evaluateAndAward(r.Context(), tx, userId, "submission_graded")
+		// AwardNotice says what the CALLER earned.
+		if _, err := progression.EvaluateAndAward(r.Context(), tx, userId, progression.TriggerSubmissionGraded); err != nil {
+			fail(w, err)
+			return
+		}
 
 		stored, err := loadAnnotations(r.Context(), tx, saved.id)
 		if err != nil {

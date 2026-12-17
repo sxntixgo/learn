@@ -4,10 +4,9 @@
 // replaces, completed_at never moves once set, the activity event fires only
 // on the transition into complete).
 //
-// DEFERRED: evaluateAndAward (design §9.3) still runs only on the Node side;
-// a Go completion writes the progress row and the activity event but returns
-// an empty award notice. The contract suite pins `awarded` as `{badges:[],
-// degrees:[]}` for this database, which has nothing configured to be awarded.
+// evaluateAndAward (design §9.3) runs here too: inside the same transaction,
+// after the activity event, so a completion is evaluated against facts that
+// already include it (progression.EvaluateAndAward).
 package progress
 
 import (
@@ -24,6 +23,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 	"github.com/sxntixgo/learn/api-go/internal/policy"
+	"github.com/sxntixgo/learn/api-go/internal/progression"
 )
 
 // Register adds the progress routes to r (progress.ts's two registrations).
@@ -38,14 +38,9 @@ func fail(w http.ResponseWriter, err error) {
 
 // ── POST /api/v1/courses/{courseSlug}/lessons/{lessonSlug}/progress ─────
 
-type awardedNotice struct {
-	Badges  []any `json:"badges"`
-	Degrees []any `json:"degrees"`
-}
+type awardedNotice = progression.Notice
 
-func noAwards() awardedNotice {
-	return awardedNotice{Badges: []any{}, Degrees: []any{}} // progress.ts's noAwards()
-}
+func noAwards() awardedNotice { return progression.NoAwards() } // progress.ts's noAwards()
 
 // response key order = ProgressWriteRow (the RETURNING aliases) then awarded.
 type writeOut struct {
@@ -193,6 +188,8 @@ func writeHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 			return
 		}
 
+		out.Awarded = noAwards()
+
 		if newState == "complete" && !wasComplete {
 			if _, err := tx.Exec(r.Context(),
 				`insert into activity_events (user_id, type, course_id, lesson_id, meta)
@@ -201,8 +198,14 @@ func writeHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 				fail(w, err)
 				return
 			}
-			// evaluateAndAward stays on the Node side until the award engine
-			// is ported (see package doc): out.Awarded is already noAwards().
+			// §9.3: same tx, after the event — the evaluation's facts see this
+			// completion (progress.ts's evaluateAndAward).
+			notice, err := progression.EvaluateAndAward(r.Context(), tx, actor.ID, progression.TriggerLessonCompleted)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out.Awarded = notice
 		}
 
 		if err := tx.Commit(r.Context()); err != nil {
@@ -210,7 +213,6 @@ func writeHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 			return
 		}
 
-		out.Awarded = noAwards()
 		httpx.WriteJSON(w, http.StatusOK, out)
 	}
 }
