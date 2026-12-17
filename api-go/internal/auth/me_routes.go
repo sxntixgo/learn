@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"time"
 
@@ -115,6 +116,72 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 		}
 		httpx.WriteJSON(w, http.StatusOK, row.toMe(budget, hasStudentRole(actor.Roles)))
 	})
+
+	// GET /api/v1/me/courses — the nav rail's one-request rollup. The policy
+	// question is course:progress:read on the actor themselves (no new action),
+	// and an operator is refused rather than served []: "you may not ask" is a
+	// different answer from "you have none".
+	rt.GET("/api/v1/me/courses", func(w http.ResponseWriter, r *http.Request) {
+		actor := ResolveActor(r, d.keys)
+
+		if !policy.Can(actor, "course:progress:read", policy.Resource{UserID: &actor.ID}) {
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+
+		rows, err := enrolledCourses(r.Context(), d.pool, actor.ID)
+		if err != nil {
+			d.fail(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, rows)
+	})
+}
+
+// meCourseRow is the rail's row; declaration order IS the JSON key order.
+type meCourseRow struct {
+	Slug             string `json:"slug"`
+	Title            string `json:"title"`
+	TotalLessons     int    `json:"totalLessons"`
+	CompletedLessons int    `json:"completedLessons"`
+	Percent          int    `json:"percent"`
+}
+
+// enrolledCourses is me.ts's query verbatim — profile/load.ts's loadCourses
+// without its completed/in-progress partition, same archived exclusions.
+func enrolledCourses(ctx context.Context, pool *db.Pool, userID string) ([]meCourseRow, error) {
+	rows, err := pool.Query(ctx, `select c.slug,
+        c.title,
+        count(l.id)::int                                   as total_lessons,
+        count(*) filter (where lp.state = 'complete')::int  as completed_lessons
+   from enrollments e
+   join courses c on c.id = e.course_id
+   left join modules m on m.course_id = c.id and m.archived_at is null
+   left join lessons l on l.module_id = m.id and l.archived_at is null
+   left join lesson_progress lp on lp.lesson_id = l.id and lp.user_id = $1
+  where e.user_id = $1 and e.status = 'active'
+  group by c.slug, c.title
+  order by c.title`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []meCourseRow{}
+	for rows.Next() {
+		var row meCourseRow
+		if err := rows.Scan(&row.Slug, &row.Title, &row.TotalLessons, &row.CompletedLessons); err != nil {
+			return nil, err
+		}
+		// Same rounding as /courses/:courseSlug/progress and the same 0-of-0
+		// guard: a course with no live lessons is 0%, never NaN. (The progress
+		// package's helper cannot be reused here — it imports auth.)
+		if row.TotalLessons > 0 {
+			row.Percent = int(math.Round(float64(row.CompletedLessons) / float64(row.TotalLessons) * 100))
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
 }
 
 // toMe is toMeResponse: the §15 UTC fallback fills a null zone, and having a

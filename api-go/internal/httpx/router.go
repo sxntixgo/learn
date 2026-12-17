@@ -1,8 +1,10 @@
 package httpx
 
 import (
+	"context"
 	"fmt"
 	"net/http"
+	"strings"
 )
 
 // Router reproduces find-my-way's observable behavior, which differs from
@@ -12,11 +14,25 @@ import (
 //     (exposeHeadRoute); net/http discards the body itself.
 //   - There is no automatic 405. A known path with an unknown method is just
 //     another 404 with Fastify's default JSON envelope naming METHOD:path.
-//     http.ServeMux answers 405 here, which is exactly why this is not one.
 //   - Unknown routes get {"statusCode":404,"error":"Not Found","message":
 //     "Route GET:/x not found"} — never HTML, never a bare {"message":...}.
+//
+// Paths may carry `:name` segments (find-my-way's params). Matching is per
+// segment with static-over-param priority at the same position — so
+// /courses/manage wins over /courses/:courseSlug regardless of registration
+// order — and among competing param patterns, first registered wins. The API
+// has no two shapes that compete beyond that; find-my-way's full radix tree
+// is not worth reproducing for a closed route table. Params are read with
+// Param(r, "name").
 type Router struct {
-	routes map[string]http.HandlerFunc
+	routes map[string]http.HandlerFunc // exact paths, keyed "METHOD /path"
+	params []paramRoute                // :param patterns, in registration order
+}
+
+type paramRoute struct {
+	method   string
+	segments []string // split on "/", params stored as ":name"
+	handler  http.HandlerFunc
 }
 
 func NewRouter() *Router {
@@ -25,18 +41,87 @@ func NewRouter() *Router {
 
 // GET registers the GET route and its auto-exposed HEAD twin.
 func (rt *Router) GET(path string, h http.HandlerFunc) {
-	rt.routes["GET "+path] = h
-	rt.routes["HEAD "+path] = h
+	rt.register(http.MethodGet, path, h)
+	rt.register(http.MethodHead, path, h)
 }
 
-func (rt *Router) POST(path string, h http.HandlerFunc) {
-	rt.routes["POST "+path] = h
+func (rt *Router) POST(path string, h http.HandlerFunc)   { rt.register(http.MethodPost, path, h) }
+func (rt *Router) PATCH(path string, h http.HandlerFunc)  { rt.register(http.MethodPatch, path, h) }
+func (rt *Router) DELETE(path string, h http.HandlerFunc) { rt.register(http.MethodDelete, path, h) }
+
+func (rt *Router) register(method, path string, h http.HandlerFunc) {
+	if strings.Contains(path, ":") {
+		rt.params = append(rt.params, paramRoute{method: method, segments: splitPath(path), handler: h})
+		return
+	}
+	rt.routes[method+" "+path] = h
 }
 
-// PATCH has no body-parsing surprise here (routesWithBody already lists it);
-// Fastify parses for writes, and /me is the first PATCH route.
-func (rt *Router) PATCH(path string, h http.HandlerFunc) {
-	rt.routes["PATCH "+path] = h
+// lookup resolves method+path the way find-my-way does: exact paths first,
+// then param patterns with static segments beating `:param` at the same
+// position. Returns nil when nothing matches.
+func (rt *Router) lookup(method, path string) (http.HandlerFunc, map[string]string) {
+	if h, ok := rt.routes[method+" "+path]; ok {
+		return h, nil
+	}
+
+	segs := splitPath(path)
+	var best *paramRoute
+	bestStatic := -1
+	for i := range rt.params {
+		cand := &rt.params[i]
+		if cand.method != method || len(cand.segments) != len(segs) {
+			continue
+		}
+		match := true
+		staticCount := 0
+		for j, s := range cand.segments {
+			if strings.HasPrefix(s, ":") {
+				continue
+			}
+			if s != segs[j] {
+				match = false
+				break
+			}
+			staticCount++
+		}
+		if !match {
+			continue
+		}
+		// More static segments = more specific; a tie keeps the earlier
+		// registration (find-my-way's order among equals).
+		if best == nil || staticCount > bestStatic {
+			best, bestStatic = cand, staticCount
+		}
+	}
+	if best == nil {
+		return nil, nil
+	}
+
+	var params map[string]string
+	for j, s := range best.segments {
+		if strings.HasPrefix(s, ":") {
+			if params == nil {
+				params = map[string]string{}
+			}
+			params[s[1:]] = segs[j]
+		}
+	}
+	return best.handler, params
+}
+
+func splitPath(path string) []string {
+	return strings.Split(strings.Trim(path, "/"), "/")
+}
+
+// ctxKeyParams keys the route params carried on the request context.
+type ctxKeyParams struct{}
+
+// Param returns the named `:param` captured for this request, or "" when the
+// route has no such param (mirrors Fastify's request.params being per-route).
+func Param(r *http.Request, name string) string {
+	params, _ := r.Context().Value(ctxKeyParams{}).(map[string]string)
+	return params[name]
 }
 
 // routesWithBody lists the methods whose requests run through the content-type
@@ -45,10 +130,14 @@ var routesWithBody = map[string]bool{"POST": true, "PUT": true, "PATCH": true, "
 
 func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
-	h, ok := rt.routes[r.Method+" "+path]
-	if !ok {
+	h, params := rt.lookup(r.Method, path)
+	if h == nil {
 		WriteError(w, NewFrameworkError(http.StatusNotFound, fmt.Sprintf("Route %s:%s not found", r.Method, path)))
 		return
+	}
+
+	if params != nil {
+		r = r.WithContext(context.WithValue(r.Context(), ctxKeyParams{}, params))
 	}
 
 	if routesWithBody[r.Method] {
