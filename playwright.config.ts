@@ -70,7 +70,8 @@ export default defineConfig({
   use: {
     baseURL: WEB_BASE_URL,
     trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
+    // E2E_SCREENSHOTS=0: no failure PNGs (text-only agents read them and fail).
+    screenshot: process.env.E2E_SCREENSHOTS === '0' ? 'off' : 'only-on-failure',
   },
   projects: [
     // Chromium only — task 1's explicit decision. Firefox/WebKit are not
