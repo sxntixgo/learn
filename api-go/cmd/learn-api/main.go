@@ -38,6 +38,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/search"
 	"github.com/sxntixgo/learn/api-go/internal/setup"
 	"github.com/sxntixgo/learn/api-go/internal/submissions"
+	"github.com/sxntixgo/learn/api-go/internal/webui"
 )
 
 func main() {
@@ -126,7 +127,17 @@ func main() {
 
 	addr := fmt.Sprintf("0.0.0.0:%d", cfg.Port)
 	log.Printf("Server listening at http://%s", addr)
-	if err := http.ListenAndServe(addr, httpx.SecurityHeaders(rt)); err != nil {
+
+	// With LEARN_WEB_DIR pointing at a built SPA (spa/dist), this origin also
+	// serves the frontend: static assets, the index.html fallback and the six
+	// formerly server-only web routes. Without it, nothing changes — webui
+	// keeps SecurityHeaders(rt) for everything under /api/ itself.
+	var handler http.Handler = httpx.SecurityHeaders(rt)
+	if webDir := os.Getenv("LEARN_WEB_DIR"); webDir != "" {
+		handler = webui.New(webDir, rt)
+	}
+
+	if err := http.ListenAndServe(addr, handler); err != nil {
 		log.Fatal(err)
 	}
 }
