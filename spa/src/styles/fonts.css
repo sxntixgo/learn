@@ -1,0 +1,14 @@
+/* Self-hosted fonts (next/font/google did this in web/app/layout.tsx); same families and weights. */
+@import '@fontsource/plus-jakarta-sans/latin-500.css';
+@import '@fontsource/plus-jakarta-sans/latin-700.css';
+@import '@fontsource/plus-jakarta-sans/latin-800.css';
+@import '@fontsource/source-serif-4/latin-400.css';
+@import '@fontsource/source-serif-4/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+
+:root {
+  --font-sans: 'Plus Jakarta Sans';
+  --font-serif: 'Source Serif 4';
+  --font-mono: 'IBM Plex Mono';
+}

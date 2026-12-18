@@ -9,7 +9,8 @@
   "workspaces": [
     "api",
     "web",
-    "tools"
+    "tools",
+    "spa"
   ],
   "scripts": {
     "test": "vitest run",
