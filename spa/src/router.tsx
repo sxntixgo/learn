@@ -17,6 +17,12 @@ import ProfileSettingsPage, { profileSettingsLoader } from './pages/settings-pro
 import SettingsAccountPage, { accountSettingsLoader } from './pages/settings-account';
 import InvitesPage, { invitesLoader } from './pages/invites';
 import InvitePage, { inviteLoader } from './pages/invite';
+import AdminImportsPage, { adminImportsLoader } from './pages/admin-imports';
+import AdminCoursesPage, { adminCoursesLoader } from './pages/admin-courses';
+import AdminPeoplePage, { peopleLoader } from './pages/admin-people';
+import AdminAuditPage, { adminAuditLoader } from './pages/admin-audit';
+import GradingQueuePage, { gradingLoader } from './pages/grading';
+import KitchenSinkPage from './pages/kitchen-sink/page';
 
 /*
  * The route table — one entry per page of web/app (see
@@ -102,6 +108,16 @@ export const router = createBrowserRouter([
       { path: 'settings/account', element: <SettingsAccountPage />, loader: accountSettingsLoader },
       { path: 'invites', element: <InvitesPage />, loader: invitesLoader },
       { path: 'invite', element: <InvitePage />, loader: inviteLoader },
+      // web/app/admin/* and web/app/grading — the role-restricted screens.
+      // Each page's own guard is withAuthRedirect over its loader; no route-
+      // level role checks here (CLAUDE.md rule 2). /kitchen-sink is the token
+      // proof sheet (Gate 1), open like web served it.
+      { path: 'admin/imports', element: <AdminImportsPage />, loader: adminImportsLoader },
+      { path: 'admin/courses', element: <AdminCoursesPage />, loader: adminCoursesLoader },
+      { path: 'admin/people', element: <AdminPeoplePage />, loader: peopleLoader },
+      { path: 'admin/audit', element: <AdminAuditPage />, loader: adminAuditLoader },
+      { path: 'grading', element: <GradingQueuePage />, loader: gradingLoader },
+      { path: 'kitchen-sink', element: <KitchenSinkPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

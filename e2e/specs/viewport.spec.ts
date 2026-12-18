@@ -83,6 +83,15 @@ test.beforeAll(async ({ browser, baseURL }) => {
 });
 
 /** A fresh context/page carrying the one captured signed-in session — no per-test login. */
+/**
+ * The SPA paints the shell after its first fetches (Next sent it in the HTML),
+ * so `goto` resolving at `load` does not yet mean there is a <main> to
+ * measure. Raw `page.evaluate` measurements wait for it first.
+ */
+async function shellPainted(page: Page): Promise<void> {
+  await page.locator('main').first().waitFor();
+}
+
 async function withAuthedPage<T>(
   browser: Browser,
   baseURL: string | undefined,
@@ -123,6 +132,7 @@ test.describe('the app shell switches shape at the shell breakpoint', () => {
     test(`${width}x${height} renders the ${shape}`, async ({ browser, baseURL }) => {
       await withAuthedPage(browser, baseURL, { width, height }, async (page) => {
         await page.goto(HEATMAP_PAGE);
+        await shellPainted(page);
 
         const nav = page.getByRole('navigation', { name: 'Primary' });
         // The sidebar's collapse control (nav.module.css: `.collapseToggle
@@ -228,6 +238,7 @@ test.describe('the narrow-tier nav drawer', () => {
     test(`${viewport.width}: opens over the content without taking width from it`, async ({ browser, baseURL }) => {
       await withAuthedPage(browser, baseURL, viewport, async (page) => {
         await page.goto(HEATMAP_PAGE);
+        await shellPainted(page);
 
         // `.content` is the full viewport width minus its own padding at
         // this tier: the nav is out of flow, so it cannot take a column out
@@ -270,6 +281,7 @@ test.describe('the narrow-tier nav drawer', () => {
     test(`${viewport.width}: traps focus, and the page behind it is inert`, async ({ browser, baseURL }) => {
       await withAuthedPage(browser, baseURL, viewport, async (page) => {
         await page.goto(HEATMAP_PAGE);
+        await shellPainted(page);
         await page.getByRole('button', { name: 'Open navigation' }).click();
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
 
@@ -313,6 +325,7 @@ test.describe('the narrow-tier nav drawer', () => {
     test(`${viewport.width}: closes on Escape and hands focus back to the hamburger`, async ({ browser, baseURL }) => {
       await withAuthedPage(browser, baseURL, viewport, async (page) => {
         await page.goto(HEATMAP_PAGE);
+        await shellPainted(page);
         const hamburger = page.getByRole('button', { name: 'Open navigation' });
         await hamburger.click();
         const nav = page.getByRole('navigation', { name: 'Primary' });
@@ -340,6 +353,7 @@ test.describe('the narrow-tier nav drawer', () => {
     }) => {
       await withAuthedPage(browser, baseURL, viewport, async (page) => {
         await page.goto(HEATMAP_PAGE);
+        await shellPainted(page);
         await page.getByRole('button', { name: 'Open navigation' }).click();
         const nav = page.getByRole('navigation', { name: 'Primary' });
         await nav.getByRole('link', { name: 'Search' }).click();
@@ -393,6 +407,7 @@ test.describe('the contribution heatmap window (design §10)', () => {
   test('genuinely shows more weeks without scrolling as the viewport widens', async ({ browser, baseURL }) => {
     await withAuthedPage(browser, baseURL, PHONE, async (page) => {
       await page.goto(HEATMAP_PAGE);
+      await shellPainted(page);
       const phone = await visibleWeekColumns(page);
 
       await page.setViewportSize(TABLET);
@@ -430,6 +445,7 @@ test.describe('the contribution heatmap window (design §10)', () => {
     // real browser.
     await withAuthedPage(browser, baseURL, PHONE, async (page) => {
       await page.goto(HEATMAP_PAGE);
+      await shellPainted(page);
 
       for (const step of HEATMAP_WINDOW_STEPS) {
         const width = Math.max(step.minViewportWidth, 375);
@@ -564,6 +580,7 @@ test.describe('the nav rail colour: explicit theme vs. OS preference', () => {
     try {
       const page = await context.newPage();
       await page.goto(HEATMAP_PAGE);
+      await shellPainted(page);
       return await page.evaluate((theme) => {
         if (theme !== 'system') {
           document.documentElement.setAttribute('data-theme', theme);
