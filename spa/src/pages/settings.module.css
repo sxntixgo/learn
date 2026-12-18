@@ -1,0 +1,330 @@
+/*
+ * Profile & visibility (PL10 wide, P10 narrow —
+ * docs/design/2026-09-02-artboard-spec.md §4). This screen DOES have an
+ * artboard, unlike most of Phase 5 — but the extraction in that spec only
+ * carries it in the §4 screen-inventory row ("Profile & visibility"); §6's
+ * per-screen layout deltas describe only Home and the lesson reader in any
+ * detail, the same gap Search's own header comment records for PL7/P8. So
+ * structure below is a JUDGEMENT CALL following the precedent set by the
+ * screens that DO have a described structure — course.module.css and
+ * search.module.css both read as a single, un-gridded column at every
+ * width, widening at the 1024px tier rather than reflowing — while colour
+ * is NOT a judgement call: §5.2's token roles are already load-bearing
+ * here (see the yellow-retirement note below).
+ *
+ * 375px-first, one column, no hover-only affordances, and every control at
+ * least 44px tall — a <select> that is 30px high is not usable with a thumb.
+ *
+ * THE TIER BOUNDARY IS 1024px — one documented literal, repeated here
+ * because CSS custom properties do not work in `@media` conditions. Its one
+ * documented home is app/_shell/nav.module.css's header; see that file for
+ * why 1024 and not the old 768. This file used to read 48rem (768px), the
+ * exact stale-literal shape CLAUDE.md's Phase 1 carried-forward item warns
+ * about — a hardcoded width describing a tier boundary that moved.
+ *
+ * `--measure-full` (76ch → 100ch across the density steps) is for wide,
+ * full-bleed content — the footer, the lesson shell, an admin table. This
+ * page is forms and toggles, not prose or a grid, so it follows Course/
+ * Search's `60ch` instead: one of §5.4's own observed panel widths (600px)
+ * at this page's body size, and never so wide that a label and its <select>
+ * drift apart on a 1440px screen.
+ */
+
+.page {
+  max-width: 60ch;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-3) var(--space-7);
+  color: var(--color-text);
+}
+
+.title {
+  font-size: clamp(1.5rem, 4vw + 0.5rem, 2.25rem);
+  margin: 0 0 var(--space-4);
+}
+
+.identity {
+  margin-bottom: var(--space-5);
+}
+
+.identityRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.name {
+  margin: 0 0 var(--space-0);
+  font-weight: 600;
+}
+
+.profileLink {
+  color: var(--color-link);
+  text-decoration: underline;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.noHandle {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.9375rem;
+  max-width: var(--measure-prose);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* The way out to ../account (export/delete) — same treatment as
+   .profileLink above, reused rather than duplicated. */
+.accountLinkRow {
+  margin: var(--space-5) 0 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  font-size: 1.125rem;
+  margin: 0;
+  padding-bottom: var(--space-0);
+  border-bottom: var(--border-hairline) solid var(--color-border-hairline);
+}
+
+.groupNote,
+.bioLabel {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.9375rem;
+  max-width: var(--measure-prose);
+}
+
+.sectionList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sectionRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  padding: var(--space-2);
+  border: var(--border-hairline) solid var(--color-border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.sectionLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.sectionReveals {
+  font-weight: 400;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.select {
+  min-height: 44px;
+  width: 100%;
+  padding: var(--space-0) var(--space-1);
+  border: var(--border-hairline) solid var(--color-border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.checkboxRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  min-height: 44px;
+  border: var(--border-hairline) solid var(--color-border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  max-width: var(--measure-prose);
+}
+
+.checkbox {
+  /* 24px box inside a 44px row: the row itself is the label, so the whole
+     strip is the target, not just the box. */
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  flex: none;
+}
+
+.checkboxNote {
+  display: block;
+  margin-top: var(--space-0);
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: var(--space-1);
+  border: var(--border-hairline) solid var(--color-border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+.save {
+  min-height: 44px;
+  padding: var(--space-1) var(--space-4);
+  border: var(--border-regular) solid var(--color-link);
+  border-radius: var(--radius-md);
+  background: var(--color-link);
+  color: var(--color-page);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.save:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/*
+ * A save/upload failure is an error, not an indicator — `--color-error`,
+ * not the deprecated `--color-accent-yellow` alias this used to read
+ * (CLAUDE.md's Phase 1 carried-forward item; invites.module.css's header
+ * and grading-view.module.css's `.rubricInput` comment made the same split
+ * first: the alias's own definition in tokens.css says it is aliased to
+ * `--color-accent-gold`, the "pay attention" indicator, which a failed
+ * request is not).
+ */
+.error {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 600;
+  border-left: var(--border-thick) solid var(--color-error);
+  padding-left: var(--space-1);
+}
+
+.saved {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+/* ---- avatar (§11.1) ------------------------------------------------------ */
+
+.avatarForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.avatarRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* Matches the identicon's frame so a swap between the two does not shift the
+   layout by a hairline. */
+.avatarPreview {
+  display: block;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  border: var(--border-hairline) solid var(--color-border-hairline);
+  object-fit: cover;
+}
+
+.avatarControls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  /* Keeps the hint text from stretching the row past the page measure on a
+     wide viewport, and lets it wrap under the picture at 375px. */
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.avatarLabel {
+  font-weight: 600;
+}
+
+.avatarInput {
+  font: inherit;
+  color: var(--color-text);
+  /* A file input's button is drawn by the browser; this is the hit area
+     around it, kept at the 44px target the rest of the app uses. */
+  min-height: 44px;
+}
+
+.avatarHint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.avatarButtons {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.secondary {
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-regular) solid var(--color-border-hairline);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (min-width: 1024px) {
+  .page {
+    padding-inline: var(--space-4);
+  }
+
+  .sectionRow {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .select {
+    width: auto;
+    min-width: 14rem;
+  }
+}

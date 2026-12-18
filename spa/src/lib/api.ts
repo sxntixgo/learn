@@ -775,6 +775,37 @@ export async function acceptInvite(body: InviteAcceptRequest): Promise<AcceptInv
   return { ok: true, result: (await res.json()) as InviteAcceptResult };
 }
 
+/**
+ * The invitation behind this browser's claim cookie (learn_invite, HttpOnly,
+ * Path=/invite). Page script cannot read the claim, so the Go server attaches
+ * it: api-go/internal/webui/invite_claim.go. null = no invitation in progress.
+ */
+export async function previewInviteClaim(): Promise<InvitePreview | null> {
+  const res = await rawFetch(`/invite/claim/lookup`, { cache: 'no-store' });
+  if (res.status === 410 || res.status === 400) return null;
+  if (!res.ok) throw new Error(`Failed to look up the invitation: ${res.status}`);
+  return (await res.json()) as InvitePreview;
+}
+
+/** Accepts the invitation behind the claim cookie; the server supplies the claim and clears it on success. */
+export async function acceptInviteClaim(
+  body: Omit<InviteAcceptRequest, 'token' | 'claimToken'>
+): Promise<AcceptInviteResult> {
+  const res = await rawFetch(`/invite/claim/accept`, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      message: await errorMessage(res, `Could not accept that invitation: ${res.status}`),
+    };
+  }
+  return { ok: true, result: (await res.json()) as InviteAcceptResult };
+}
+
 /** The audit log, newest first (design §12), optionally filtered to one action. */
 export async function fetchAuditLog(
   options: { limit?: number; action?: string } = {}

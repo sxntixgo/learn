@@ -12,6 +12,11 @@ import HomePage, { homeLoader } from './home/Home';
 import LoginPage, { loginLoader } from './pages/login';
 import NoAccessPage, { noAccessLoader } from './pages/no-access';
 import NotFoundPage from './pages/not-found';
+import ProfilePage, { profileLoader } from './pages/profile';
+import ProfileSettingsPage, { profileSettingsLoader } from './pages/settings-profile';
+import SettingsAccountPage, { accountSettingsLoader } from './pages/settings-account';
+import InvitesPage, { invitesLoader } from './pages/invites';
+import InvitePage, { inviteLoader } from './pages/invite';
 
 /*
  * The route table — one entry per page of web/app (see
@@ -92,6 +97,11 @@ export const router = createBrowserRouter([
       // each page fetches only what cannot 401/403 on them).
       { path: 'login', element: <LoginPage />, loader: loginLoader },
       { path: 'no-access', element: <NoAccessPage />, loader: noAccessLoader },
+      { path: 'u/:handle', element: <ProfilePage />, loader: profileLoader },
+      { path: 'settings/profile', element: <ProfileSettingsPage />, loader: profileSettingsLoader },
+      { path: 'settings/account', element: <SettingsAccountPage />, loader: accountSettingsLoader },
+      { path: 'invites', element: <InvitesPage />, loader: invitesLoader },
+      { path: 'invite', element: <InvitePage />, loader: inviteLoader },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

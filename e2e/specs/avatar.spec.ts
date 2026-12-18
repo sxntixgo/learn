@@ -116,7 +116,14 @@ test.describe('uploading a profile picture', () => {
         });
       });
 
-      await page.goto('/settings/profile', { waitUntil: 'networkidle' });
+      // Wait for the avatar itself, not `networkidle`: the SPA's own API calls
+      // keep that from settling reliably, and the image is the thing whose
+      // loading must not trip the policy.
+      await page.goto('/settings/profile');
+      const avatar = page.locator(`img[src^="/avatars/${fixtures.avatarUser.handle}"]`).first();
+      await expect
+        .poll(async () => avatar.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0);
       // Serving this from the API's own origin would trip `img-src 'self'`
       // here; app/avatars/[handle]/route.ts is what keeps it same-origin.
       expect(violations).toEqual([]);

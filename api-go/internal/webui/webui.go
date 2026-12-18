@@ -61,6 +61,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "/settings/account/export":
 			h.accountExport(w, r)
 			return
+		case "/invite/claim/lookup":
+			h.inviteClaimLookup(w, r)
+			return
 		}
 		if handle, ok := singleSegment(p, "/avatars/"); ok {
 			h.avatar(w, r, handle)
@@ -75,6 +78,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		if p == "/admin/imports/stream" {
 			h.importStream(w, r)
+			return
+		}
+		if p == "/invite/claim/accept" {
+			h.inviteClaimAccept(w, r)
 			return
 		}
 	}
