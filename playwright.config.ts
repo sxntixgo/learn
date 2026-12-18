@@ -34,6 +34,26 @@ const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3100);
 const API_BASE_URL = `http://127.0.0.1:${API_PORT}`;
 const WEB_BASE_URL = `http://127.0.0.1:${WEB_PORT}`;
 
+// E2E_WEB=spa: the React SPA (spa/, docs/plans/2026-12-18-web-spa-plan.md) served by the Go binary on ONE
+// origin — no Next server, no separate API port. Builds spa/ and expects api-go/bin/learn-api to be built.
+const SPA = process.env.E2E_WEB === 'spa';
+const spaServer = {
+  command:
+    'npm run build --workspace spa && npm run migrate && node tools/src/e2e-seed.ts && ' +
+    `${process.env.E2E_API_CMD ?? 'api-go/bin/learn-api'}`,
+  url: `${WEB_BASE_URL}/api/v1/health`,
+  env: {
+    DATABASE_URL: TEST_DATABASE_URL,
+    API_PORT: String(WEB_PORT),
+    API_PROFILE_RATE_LIMIT: '5000',
+    LEARN_WEB_DIR: 'spa/dist',
+  },
+  reuseExistingServer: false,
+  timeout: 180_000,
+  stdout: 'pipe' as const,
+  stderr: 'pipe' as const,
+};
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
@@ -57,7 +77,7 @@ export default defineConfig({
     // installed; installing three browser engines is out of scope here.
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
   ],
-  webServer: [
+  webServer: SPA ? [spaServer] : [
     {
       // The API: migrations, then fixture seeding, then listen. Both run
       // against TEST_DATABASE_URL only — tools/src/e2e-seed.ts's own safety
