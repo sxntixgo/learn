@@ -33,6 +33,7 @@ import { fromGradedAnnotations, toGradeAnnotationInputs } from '../../lib/annota
 import { findRubricCriteria, parseRubricInputs, seedRubricInputs } from '../../lib/rubric';
 import type { RubricScoreInputs } from '../../lib/rubric';
 import AnnotatableCode from './AnnotatableCode';
+import { ProseHtml } from './prose-html';
 import styles from './grading-view.module.css';
 
 type Block = components['schemas']['Block'];
@@ -155,7 +156,7 @@ export default function GradingForm({
         <div className={styles.body}>
           {blocks.map((block, index) => {
             if (block.type === 'prose') {
-              return <div key={index} className={styles.prose} dangerouslySetInnerHTML={{ __html: block.html }} />;
+              return <ProseHtml key={index} className={styles.prose} html={block.html} />;
             }
             if (block.type === 'code') {
               const codeBlock = block as AnnotatedCodeBlock;

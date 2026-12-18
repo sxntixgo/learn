@@ -45,6 +45,7 @@ import Figure from './Figure';
 import Quiz from './Quiz';
 import RubricDisplay from './RubricDisplay';
 import AwardAnnouncement from './AwardAnnouncement';
+import { ProseHtml } from './prose-html';
 import styles from './lesson.module.css';
 
 type Block = components['schemas']['Block'];
@@ -192,7 +193,7 @@ export default function ExercisePanel({
       <div className={styles.body}>
         {blocks.map((block, index) => {
           if (block.type === 'prose') {
-            return <div key={index} className={styles.prose} dangerouslySetInnerHTML={{ __html: block.html }} />;
+            return <ProseHtml key={index} className={styles.prose} html={block.html} />;
           }
           if (block.type === 'code') {
             const codeBlock = block as AnnotatedCodeBlock;

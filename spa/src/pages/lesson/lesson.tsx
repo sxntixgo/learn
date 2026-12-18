@@ -15,6 +15,7 @@ import Figure from './Figure';
 import MarkCompleteButton from './MarkCompleteButton';
 import Quiz from './Quiz';
 import NotFoundPage from '../not-found';
+import { ProseHtml } from './prose-html';
 import { NO_BLOCKS, useHighlightedCodeBlocks } from './use-highlighted';
 import styles from './lesson.module.css';
 
@@ -225,7 +226,7 @@ export default function LessonPage() {
                   if (block.type === 'prose') {
                     // The API hands us HTML it parsed from our own markdown source.
                     return (
-                      <div key={index} className={styles.prose} dangerouslySetInnerHTML={{ __html: block.html }} />
+                      <ProseHtml key={index} className={styles.prose} html={block.html} />
                     );
                   }
                   if (block.type === 'code') {

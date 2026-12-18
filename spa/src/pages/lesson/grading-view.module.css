@@ -298,7 +298,16 @@
   font-weight: 700;
   font-size: 0.95rem;
   cursor: pointer;
-  transition: background-color 120ms ease-out;
+  /* No background-color transition here, unlike web's copy of this rule.
+   * On the SPA a theme change is an attribute swap on a live document, so
+   * `data-theme` animates this button through every blend between the light
+   * and dark surface for 120ms — and axe samples computed color at an
+   * arbitrary point inside that window. Mid-blend (`#6f7372` under dark
+   * text) is 4.15:1, below the 4.5 floor a11y.spec enforces; it reproduced
+   * on every parallel run of the theme sweep and never when the file ran
+   * alone, i.e. it is a race with the animation, not a token defect (both
+   * end states pass). Hover feedback keeps working — it just lands on one
+   * frame instead of four. */
 }
 
 .returnButton:hover:not(:disabled) {
