@@ -131,6 +131,10 @@ async function postRefresh(): Promise<boolean> {
     cache: 'no-store',
     credentials: 'same-origin',
   });
+  // Consume the body on every outcome, success included: this returns a
+  // boolean, so nobody downstream will ever read it — and an unread fetch
+  // response stays open in Chromium forever (see apiFetch's drain).
+  await res.text().catch(() => undefined);
   return res.ok;
 }
 
@@ -163,16 +167,25 @@ async function apiFetch(path: string, init: RequestInit = {}): Promise<Response>
     const refreshed = await refreshSession();
     if (!refreshed) {
       noteSignedIn(false);
+      await res.text().catch(() => undefined); // same drain contract as below
       throw new AuthRequiredError();
     }
     renewedAt = Date.now();
     res = await rawFetch(path, init);
   }
   const outcome = classifyStatus(res.status);
-  if (outcome === 'auth-required') throw new AuthRequiredError();
-  // ForbiddenError extends AuthRequiredError, so every `instanceof
-  // AuthRequiredError` probe below still catches it.
-  if (outcome === 'forbidden') throw new ForbiddenError();
+  if (outcome === 'auth-required' || outcome === 'forbidden') {
+    // Drain before throwing: the thrown error carries no Response, so this is
+    // the last chance anyone gets to read this body — and an unread fetch
+    // response stays open in Chromium forever. The role probes behind Nav hit
+    // 403 on every student page load; with the body left unread those
+    // requests never finish and Playwright's `waitUntil: 'networkidle'`
+    // (diagram.spec.ts) hangs for the life of the page.
+    await res.text().catch(() => undefined);
+    // ForbiddenError extends AuthRequiredError, so every `instanceof
+    // AuthRequiredError` probe below still catches it.
+    throw outcome === 'auth-required' ? new AuthRequiredError() : new ForbiddenError();
+  }
   return res;
 }
 

@@ -7,6 +7,8 @@ import { applyTheme, readThemePreference } from './lib/browser-theme';
 import Shell from './shell/Shell';
 import CatalogPage, { catalogLoader } from './pages/catalog';
 import CoursePage, { courseLoader } from './pages/course';
+import LessonPage, { lessonLoader } from './pages/lesson/lesson';
+import GradingViewPage, { gradingViewLoader } from './pages/lesson/grading';
 import SearchPage, { searchLoader } from './pages/search';
 import HomePage, { homeLoader } from './home/Home';
 import LoginPage, { loginLoader } from './pages/login';
@@ -93,10 +95,16 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <CatalogPage />, loader: catalogLoader },
       { path: 'me', element: <HomePage />, loader: homeLoader },
-      // web/app/courses/[courseSlug] and web/app/search. The lesson routes
-      // under /courses/:courseSlug/lessons/* belong to a later task; until
-      // they register, those URLs land on the catch-all below.
+      // web/app/courses/[courseSlug]. The lesson routes below are web's
+      // /courses/[courseSlug]/lessons/*; the grading view ranks on its own
+      // segment count and neither competes with the catch-all.
       { path: 'courses/:courseSlug', element: <CoursePage />, loader: courseLoader },
+      { path: 'courses/:courseSlug/lessons/:lessonSlug', element: <LessonPage />, loader: lessonLoader },
+      {
+        path: 'courses/:courseSlug/lessons/:lessonSlug/submissions/:userId',
+        element: <GradingViewPage />,
+        loader: gradingViewLoader,
+      },
       { path: 'search', element: <SearchPage />, loader: searchLoader },
       // /login and /no-access must never participate in the auth redirect —
       // they ARE its destinations (web/app/layout.tsx had no say here either;

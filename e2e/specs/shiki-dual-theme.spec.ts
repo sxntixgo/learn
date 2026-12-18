@@ -65,6 +65,9 @@ async function getShikiBackgroundColor(
   try {
     const page = await context.newPage();
     await page.goto(LESSON);
+    // The SPA highlights after its content fetch and a lazy shiki chunk (Next
+    // sent highlighted HTML); measure once the dual-theme section exists.
+    await page.locator('section[style*="--shiki-light-bg"]').first().waitFor();
 
     // Set explicit theme choice
     await page.evaluate((theme) => {
@@ -119,6 +122,7 @@ async function getShikiTokens(browser: Browser, baseURL: string | undefined): Pr
   try {
     const page = await context.newPage();
     await page.goto(LESSON);
+    await page.locator('section[style*="--shiki-light-bg"]').first().waitFor();
 
     // Get the CSS custom properties and their computed RGB values
     const tokens = await page.evaluate(() => {

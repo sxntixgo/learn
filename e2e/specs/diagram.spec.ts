@@ -102,6 +102,11 @@ test('the caption is rendered, and the diagram is one figure', async ({ page }) 
 });
 
 test('the server sends the source, so a reader without JavaScript still has the diagram', async ({ browser }) => {
+  // The SPA (E2E_WEB=spa) renders everything in the browser: a reader without
+  // JavaScript gets no lesson at all, diagram or not. A deliberate trade of
+  // the web port (docs/plans/2026-12-18-web-spa-plan.md), not a regression
+  // this test can catch.
+  test.skip(process.env.E2E_WEB === 'spa', 'the SPA has no server-rendered document');
   // The fallback is not decoration: it is the whole of what the server sends,
   // and it was the entire feature before mermaid was added. Asserting on the
   // DOCUMENT the server returned — not on the page after hydration — is the
