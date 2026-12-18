@@ -5,10 +5,11 @@ package content
 // CommonMark structure from goldmark (the TS side runs remark-parse with NO GFM
 // extensions, so ~~strikethrough~~ and pipe tables stay literal), and prose
 // HTML produced under the same double guarantee as parse.ts: raw HTML written
-// in a lesson is discarded rather than rendered (goldmark's safe renderer turns
-// it into comments, which the sanitizer then drops — remark-rehype WITHOUT
-// allowDangerousHtml), and whatever markdown itself can emit goes through
-// SanitizeProseHTML (the rehype-sanitize half).
+// in a lesson is discarded rather than rendered — our node renderers emit
+// NOTHING for it, exactly like remark-rehype WITHOUT allowDangerousHtml drops
+// mdast `html` nodes without a trace (not even their line break) — and whatever
+// markdown itself can emit goes through SanitizeProseHTML (the rehype-sanitize
+// half).
 
 import (
 	"bytes"
@@ -48,13 +49,22 @@ type ParsedLesson struct {
 // pipeline (hast-util `allowDangerousHtml` + a sanitizer that never saw \r):
 //
 //   - Unsafe rendering, so raw-HTML nodes reach children instead of being
-//     blanked — but only through our own renderer func, which replaces them
-//     with hast-util-to-html's "<!-- raw HTML omitted -->" comment the way
-//     disallowDangerousHtml did. goldmark's *safe* mode would also empty
-//     javascript: URLs (src=""); TS instead drops the attribute and lets the
-//     sanitizer decide, which Unsafe rendering reproduces.
+//     blanked — but only through our own renderer funcs, which drop them with
+//     no output at all the way mdast-util-to-hast WITHOUT allowDangerousHtml
+//     drops an `html` node to undefined: not even a line break survives, or a
+//     "<!-- raw HTML omitted -->" comment and its newline would leak as stray
+//     blank lines inside a <li> or <blockquote>. goldmark's *safe* mode would
+//     also empty javascript: URLs (src=""); TS instead drops the attribute and
+//     lets the sanitizer decide, which Unsafe rendering reproduces.
 //   - A text renderer that emits a soft line break as the source's own \r\n
 //     when the document used CRLF endings; hast serializes what remark kept.
+//
+// One parse-level deviation is knowingly NOT reproduced: micromark lets only a
+// 1-starting ordered list start after an indented code block — "    c\n\n3) a"
+// becomes a paragraph there, while goldmark (and cmark) yield <ol start="3">.
+// That is remark's unfinished interruption logic (micromark-core-commonmark
+// code-indented.js, after(): "To do: allow interrupting like markdown-rs"), so
+// the Go side follows CommonMark instead; fuzz vector md/776 pins the gap.
 var lessonMarkdown = goldmark.New(
 	goldmark.WithRenderer(renderer.NewRenderer(
 		renderer.WithNodeRenderers(
@@ -67,27 +77,82 @@ var lessonMarkdown = goldmark.New(
 type lessonNodeRenderer struct{}
 
 func (lessonNodeRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
-	reg.Register(gmast.KindRawHTML, renderRawHTMLComment)
-	reg.Register(gmast.KindHTMLBlock, renderHTMLBlockComment)
+	reg.Register(gmast.KindRawHTML, renderRawHTMLDropped)
+	reg.Register(gmast.KindHTMLBlock, renderHTMLBlockDropped)
+	reg.Register(gmast.KindListItem, renderLessonListItem)
+	reg.Register(gmast.KindTextBlock, renderLessonTextBlock)
 	reg.Register(gmast.KindText, renderLessonText)
 }
 
-const rawHTMLPlaceholder = "<!-- raw HTML omitted -->"
-
-func renderRawHTMLComment(w util.BufWriter, source []byte, node gmast.Node, entering bool) (gmast.WalkStatus, error) {
-	_, _ = w.WriteString(rawHTMLPlaceholder)
+// renderRawHTMLDropped and renderHTMLBlockDropped emit nothing: mdast-util-to-
+// hast (disallowDangerousHtml) turns an `html` node into undefined and the
+// serializer then has no reason to leave its line break behind either. The
+// placeholder-and-newline goldmark's safe mode writes would survive sanitizing
+// as blank lines inside a <li> ("<li>\n\n</li>") or around a sibling block
+// ("</p>\n\n</blockquote>"). Unsafe rendering routes both node kinds here;
+// javascript: URLs stay untouched for the sanitizer to judge, as in TS.
+func renderRawHTMLDropped(w util.BufWriter, source []byte, node gmast.Node, entering bool) (gmast.WalkStatus, error) {
 	return gmast.WalkSkipChildren, nil
 }
 
-// renderHTMLBlockComment is goldmark's safe-mode HTML block rendering — the
-// placeholder plus newline on entry, and a second placeholder when the block
-// has its closure line separated. Unsafe mode (which we need for URLs) would
-// instead pass the raw markup through.
-func renderHTMLBlockComment(w util.BufWriter, source []byte, node gmast.Node, entering bool) (gmast.WalkStatus, error) {
+func renderHTMLBlockDropped(w util.BufWriter, source []byte, node gmast.Node, entering bool) (gmast.WalkStatus, error) {
+	return gmast.WalkContinue, nil
+}
+
+// firstNonDroppedChild / nextNonDroppedSibling look past the HTML blocks that
+// renderHTMLBlockDropped renders to nothing. goldmark's own list-item and
+// text-block renderers place their \n by asking whether a NEXT sibling exists
+// at all — with the raw-HTML node still occupying that spot they leave "<li>\n
+// </li>" or "text\n</li>", while hast, having no child left to separate,
+// writes "<li></li>" and "text</li>".
+
+func firstNonDroppedChild(n gmast.Node) gmast.Node {
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		if _, html := c.(*gmast.HTMLBlock); !html {
+			return c
+		}
+	}
+	return nil
+}
+
+func nextNonDroppedSibling(n gmast.Node) gmast.Node {
+	for s := n.NextSibling(); s != nil; s = s.NextSibling() {
+		if _, html := s.(*gmast.HTMLBlock); !html {
+			return s
+		}
+	}
+	return nil
+}
+
+// renderLessonListItem is goldmark's renderListItem with the \n after <li>
+// decided by the first NON-dropped child (see firstNonDroppedChild).
+func renderLessonListItem(w util.BufWriter, source []byte, node gmast.Node, entering bool) (gmast.WalkStatus, error) {
 	if entering {
-		_, _ = w.WriteString(rawHTMLPlaceholder + "\n")
-	} else if node.(*gmast.HTMLBlock).HasClosure() {
-		_, _ = w.WriteString(rawHTMLPlaceholder + "\n")
+		n := node.(*gmast.ListItem)
+		if n.Attributes() != nil {
+			_, _ = w.WriteString("<li")
+			htmlrenderer.RenderAttributes(w, n, htmlrenderer.ListItemAttributeFilter)
+			_ = w.WriteByte('>')
+		} else {
+			_, _ = w.WriteString("<li>")
+		}
+		if fc := firstNonDroppedChild(n); fc != nil {
+			if _, ok := fc.(*gmast.TextBlock); !ok {
+				_ = w.WriteByte('\n')
+			}
+		}
+	} else {
+		_, _ = w.WriteString("</li>\n")
+	}
+	return gmast.WalkContinue, nil
+}
+
+// renderLessonTextBlock is goldmark's renderTextBlock: the \n closing a tight
+// item's content exists to separate it from the block that follows, so an
+// all-dropped tail of HTML blocks must not trigger one.
+func renderLessonTextBlock(w util.BufWriter, source []byte, node gmast.Node, entering bool) (gmast.WalkStatus, error) {
+	if !entering && node.FirstChild() != nil && nextNonDroppedSibling(node) != nil {
+		_ = w.WriteByte('\n')
 	}
 	return gmast.WalkContinue, nil
 }
@@ -255,12 +320,13 @@ func extractYamlFrontmatter(src string) (fmBody *string, body string, offsetLine
 	return nil, src, 0
 }
 
-// codeNodeValue extracts a code node's content. remark normalized \r\n to \n
-// across the whole document before parsing; goldmark kept them inside fenced
-// content, so undo that one difference here.
+// codeNodeValue extracts a code node's content. remark keeps the document's
+// line endings verbatim inside fenced and indented code ("graph TD\r\n%% cap"),
+// trimming only the ONE final line break — its \r included — so take the bytes
+// as written and clip that break, nothing else.
 func codeNodeValue(n gmast.Node, src []byte) string {
-	v := strings.ReplaceAll(string(n.Lines().Value(src)), "\r\n", "\n")
-	return strings.TrimSuffix(v, "\n")
+	v := strings.TrimSuffix(string(n.Lines().Value(src)), "\n")
+	return strings.TrimSuffix(v, "\r")
 }
 
 func isFenceLine(line string) bool {
@@ -432,10 +498,10 @@ func langOrNil(lang string) any {
 }
 
 // renderProse renders one prose group to sanitized HTML: each top-level node
-// on its own (goldmark's safe renderer turns raw-HTML blocks into the comment
-// placeholder, which — like parse.ts dropping mdast `html` nodes entirely —
-// contributes nothing), groups joined by the "\n" the expected vectors show,
-// then SanitizeProseHTML and trimmed.
+// on its own (raw-HTML nodes render to nothing, so an html-only piece is empty
+// and skipped — exactly what parse.ts's buildBlocks sees when mdast `html`
+// nodes are gone), groups joined by the "\n" the expected vectors show, then
+// SanitizeProseHTML and trimmed.
 func renderProse(nodes []gmast.Node, src []byte) (string, error) {
 	parts := make([]string, 0, len(nodes))
 	for _, n := range nodes {
@@ -444,7 +510,7 @@ func renderProse(nodes []gmast.Node, src []byte) (string, error) {
 			return "", err
 		}
 		piece := strings.TrimSpace(buf.String())
-		if piece == "" || piece == rawHTMLPlaceholder {
+		if piece == "" {
 			continue
 		}
 		parts = append(parts, piece)
@@ -474,9 +540,9 @@ func renderProse(nodes []gmast.Node, src []byte) (string, error) {
 const crlfMark = "\uE000"
 
 // renderedText mirrors mdast-util-to-string for a heading: text with entities
-// decoded and markup gone. Rendering through the SAME safe renderer and then
+// decoded and markup gone. Rendering through the SAME renderer and then
 // collecting only text nodes gets both halves of that from one pass — inline
-// raw HTML becomes a comment there, and comments are not text.
+// raw HTML renders to nothing there, so it contributes no text either way.
 func renderedText(doc gmast.Node, src []byte, node gmast.Node, h *gmast.Heading) string {
 	var buf bytes.Buffer
 	if err := lessonMarkdown.Renderer().Render(&buf, src, node); err != nil {
@@ -627,7 +693,11 @@ func jsTypeOf(v any) string {
 // byte-identical-when-no-markers guarantee as parse.ts's extractAnnotations.
 // ---------------------------------------------------------------------------
 
-var annotationMarkerRE = regexp.MustCompile(`[ \t]*(?:#|//|--)[ \t]*\[!note(?:[ \t]+([A-Za-z0-9][\w-]*))?\][ \t]*(.*)$`)
+// The body class is JS's `.` minus line terminators: \r, \u2028 and \u2029 end
+// it without being consumed, so a marker on a CRLF document's interior line
+// (which still carries its \r) fails to match here exactly as the TS regex
+// fails there — annotation line numbers count lines split on "\n" in both.
+var annotationMarkerRE = regexp.MustCompile(`[ \t]*(?:#|//|--)[ \t]*\[!note(?:[ \t]+([A-Za-z0-9][\w-]*))?\][ \t]*([^\r\x{2028}\x{2029}]*)$`)
 
 func extractAnnotations(source string) (string, []map[string]any) {
 	lines := strings.Split(source, "\n")
