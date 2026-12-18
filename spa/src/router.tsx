@@ -6,6 +6,8 @@ import type { ThemePreference } from './lib/theme';
 import { applyTheme, readThemePreference } from './lib/browser-theme';
 import Shell from './shell/Shell';
 import CatalogPage, { catalogLoader } from './pages/catalog';
+import CoursePage, { courseLoader } from './pages/course';
+import SearchPage, { searchLoader } from './pages/search';
 import HomePage, { homeLoader } from './home/Home';
 import LoginPage, { loginLoader } from './pages/login';
 import NoAccessPage, { noAccessLoader } from './pages/no-access';
@@ -80,6 +82,11 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <CatalogPage />, loader: catalogLoader },
       { path: 'me', element: <HomePage />, loader: homeLoader },
+      // web/app/courses/[courseSlug] and web/app/search. The lesson routes
+      // under /courses/:courseSlug/lessons/* belong to a later task; until
+      // they register, those URLs land on the catch-all below.
+      { path: 'courses/:courseSlug', element: <CoursePage />, loader: courseLoader },
+      { path: 'search', element: <SearchPage />, loader: searchLoader },
       // /login and /no-access must never participate in the auth redirect —
       // they ARE its destinations (web/app/layout.tsx had no say here either;
       // each page fetches only what cannot 401/403 on them).
