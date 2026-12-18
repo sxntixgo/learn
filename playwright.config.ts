@@ -63,7 +63,8 @@ export default defineConfig({
       // against TEST_DATABASE_URL only — tools/src/e2e-seed.ts's own safety
       // guard independently refuses to run against any database whose name
       // doesn't say "test", since it deletes rows to stay idempotent.
-      command: 'npm run migrate && node tools/src/e2e-seed.ts && node api/src/index.ts',
+      // E2E_API_CMD swaps the API server (e.g. the Go binary, api-go/bin/learn-api); migrate and seed stay as they are.
+      command: `npm run migrate && node tools/src/e2e-seed.ts && ${process.env.E2E_API_CMD ?? 'node api/src/index.ts'}`,
       url: `${API_BASE_URL}/api/v1/health`,
       env: {
         DATABASE_URL: TEST_DATABASE_URL,
