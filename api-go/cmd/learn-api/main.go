@@ -20,6 +20,7 @@ import (
 	_ "time/tzdata" // so time.LoadLocation works in scratch images without tz files
 
 	"github.com/sxntixgo/learn/api-go/internal/adminbadges"
+	"github.com/sxntixgo/learn/api-go/internal/adminimports"
 	"github.com/sxntixgo/learn/api-go/internal/adminpeople"
 	"github.com/sxntixgo/learn/api-go/internal/auth"
 	"github.com/sxntixgo/learn/api-go/internal/config"
@@ -112,6 +113,7 @@ func main() {
 	invites.Register(rt, pool, keys)
 	adminpeople.Register(rt, pool, keys)
 	adminbadges.Register(rt, pool, keys)
+	adminimports.Register(rt, pool, keys)
 
 	// A failure here (database not up yet, migrations not run) must not stop
 	// the API from listening: /health is what an operator needs to diagnose

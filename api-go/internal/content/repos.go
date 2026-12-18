@@ -25,13 +25,13 @@ type ContentRepo struct {
 // its URL — which is unique enough that two checkouts of one repo share a row.
 // The ON CONFLICT update sets url to its own value: a no-op whose only purpose
 // is to make `returning id` return on both branches (repos.ts).
-func UpsertContentRepo(ctx context.Context, conn *pgx.Conn, url string) (string, error) {
+func UpsertContentRepo(ctx context.Context, conn *pgx.Conn, url, defaultRef string) (string, error) {
 	var id string
 	err := conn.QueryRow(ctx,
-		`insert into content_repos (url) values ($1)
+		`insert into content_repos (url, default_ref) values ($1, $2)
    on conflict (url) do update set url = excluded.url
    returning id`,
-		url,
+		url, defaultRef,
 	).Scan(&id)
 	return id, err
 }
