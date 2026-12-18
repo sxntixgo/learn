@@ -1,5 +1,6 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import globals from 'globals';
 
 export default [
   {
@@ -12,6 +13,7 @@ export default [
       '**/dist',
       '**/*.tsbuildinfo',
       '**/next-env.d.ts',
+      '.worktrees',
     ],
   },
   js.configs.recommended,
@@ -25,5 +27,10 @@ export default [
         sourceType: 'module',
       },
     },
+  },
+  {
+    // Node scripts that record golden vectors for the Go port (api-go/**/gen_*.mjs).
+    files: ['api-go/**/*.mjs'],
+    languageOptions: { globals: globals.node },
   },
 ];

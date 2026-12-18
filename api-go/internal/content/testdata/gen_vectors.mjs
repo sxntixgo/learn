@@ -33,7 +33,7 @@
 // Errors are recorded as message strings — a Go port reproduces the text, not
 // an Error object. See README.md for per-file details.
 // ---------------------------------------------------------------------------
-import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
