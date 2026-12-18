@@ -56,7 +56,9 @@ async function collectViolations(page: Page): Promise<Violation[]> {
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (event) => {
       const e = event as SecurityPolicyViolationEvent;
-      void (window as unknown as { __reportCspViolation: (v: Violation) => void }).__reportCspViolation({
+      void (
+        window as unknown as { __reportCspViolation: (v: Violation) => void }
+      ).__reportCspViolation({
         directive: e.effectiveDirective || e.violatedDirective,
         blocked: e.blockedURI,
       });
@@ -65,15 +67,26 @@ async function collectViolations(page: Page): Promise<Violation[]> {
   return violations;
 }
 
-/** True once Next's own bootstrap scripts have run — i.e. the nonce worked. */
+const SPA = process.env.E2E_WEB === 'spa';
+
+/**
+ * True once the app's own scripts have run. Next: its bootstrap array exists
+ * (the nonce worked). SPA: React rendered into #root (script-src 'self' let
+ * the bundle run; there is no inline script and no nonce to hand out).
+ */
 async function hydrated(page: Page): Promise<boolean> {
   return page
-    .waitForFunction(() => Array.isArray((window as unknown as { __next_f?: unknown }).__next_f), null, {
-      timeout: 10_000,
-    })
+    .waitForFunction(
+      (spa) =>
+        spa
+          ? (document.getElementById('root')?.childElementCount ?? 0) > 0
+          : Array.isArray((window as unknown as { __next_f?: unknown }).__next_f),
+      SPA,
+      { timeout: 10_000 }
+    )
     .then(
       () => true,
-      () => false,
+      () => false
     );
 }
 
@@ -86,7 +99,7 @@ test.describe('the CSP, as a browser actually applies it', () => {
     test(`${route} loads and runs with zero CSP violations`, async ({ page }) => {
       const violations = await collectViolations(page);
 
-      const response = await page.goto(route, { waitUntil: 'networkidle' });
+      const response = await page.goto(route);
       expect(response, `no response for ${route}`).not.toBeNull();
       expect(response!.status(), `${route} should render, not error`).toBeLessThan(400);
 
@@ -96,14 +109,30 @@ test.describe('the CSP, as a browser actually applies it', () => {
       expect(
         await hydrated(page),
         `${route}: Next's bootstrap scripts never ran. The nonce handshake in web/proxy.ts is broken — ` +
-          `script-src blocked the framework's own inline scripts.`,
+          `script-src blocked the framework's own inline scripts.`
       ).toBe(true);
 
       expect(violations, `${route} reported CSP violations`).toEqual([]);
     });
   }
 
+  test('the SPA policy allows no inline or foreign script at all', async ({ page }) => {
+    test.skip(!SPA, 'Next authorises its inline bootstrap with a nonce instead (tests below)');
+    const response = await page.goto('/');
+    const csp = response!.headers()['content-security-policy']!;
+    const scriptSrc = csp
+      .split(';')
+      .map((d) => d.trim())
+      .find((d) => d.startsWith('script-src'));
+    expect(scriptSrc).toBe("script-src 'self'");
+    const inline = await page.evaluate(
+      () => [...document.querySelectorAll('script:not([src])')].length
+    );
+    expect(inline, 'the served document carries an inline script').toBe(0);
+  });
+
   test('the nonce in the header is the nonce on the scripts', async ({ page }) => {
+    test.skip(SPA, 'the SPA has no nonce: script-src is exactly self');
     const response = await page.goto('/');
     const csp = response!.headers()['content-security-policy']!;
     const headerNonce = nonceFromHeader(csp);
@@ -113,7 +142,7 @@ test.describe('the CSP, as a browser actually applies it', () => {
     // content attribute after parsing precisely so that a script cannot
     // exfiltrate it by reading the DOM.
     const domNonces = await page.evaluate(() =>
-      [...document.querySelectorAll('script')].map((s) => s.nonce).filter((n): n is string => !!n),
+      [...document.querySelectorAll('script')].map((s) => s.nonce).filter((n): n is string => !!n)
     );
 
     expect(domNonces.length, 'Next stamped the nonce onto none of its scripts').toBeGreaterThan(0);
@@ -121,6 +150,7 @@ test.describe('the CSP, as a browser actually applies it', () => {
   });
 
   test('every request gets a fresh nonce', async ({ page }) => {
+    test.skip(SPA, 'the SPA has no nonce: script-src is exactly self');
     const seen = new Set<string>();
     for (let i = 0; i < 3; i += 1) {
       const response = await page.goto('/login', { waitUntil: 'commit' });
@@ -131,7 +161,10 @@ test.describe('the CSP, as a browser actually applies it', () => {
     expect(seen.size, 'the same nonce was reused across requests').toBe(3);
   });
 
-  test('the web app manifest is fetchable under the policy (Phase 14)', async ({ page, context }) => {
+  test('the web app manifest is fetchable under the policy (Phase 14)', async ({
+    page,
+    context,
+  }) => {
     // The regression this guards: without `manifest-src 'self'` the browser's
     // fetch of the manifest falls through to `default-src 'none'` and is
     // blocked even though the server 200s it — so Add to Home Screen silently
@@ -164,7 +197,9 @@ test.describe('the CSP, as a browser actually applies it', () => {
     expect(JSON.parse(result.data!)).toMatchObject({ display: 'standalone' });
   });
 
-  test('the other security headers are on the response, and HSTS is not (plain HTTP)', async ({ page }) => {
+  test('the other security headers are on the response, and HSTS is not (plain HTTP)', async ({
+    page,
+  }) => {
     const headers = (await page.goto('/'))!.headers();
 
     expect(headers['x-content-type-options']).toBe('nosniff');

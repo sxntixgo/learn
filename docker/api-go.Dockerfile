@@ -9,6 +9,17 @@
 # the binary is static and db/migrations are EMBEDDED in it (internal/migrate's
 # go:embed copy), so no other file of ours belongs in this image.
 
+# The SPA (spa/, docs/plans/2026-12-18-web-spa-plan.md): built here, served by
+# the binary from /web (LEARN_WEB_DIR) on the API's own origin. Dev
+# dependencies are needed (vite, typescript: `npm run build` type-checks).
+FROM node:22-slim AS web
+WORKDIR /src
+COPY package.json package-lock.json ./
+COPY spa/package.json spa/
+RUN npm ci --workspace=spa
+COPY spa/ ./spa/
+RUN npm run build --workspace=spa
+
 FROM golang:1.27 AS builder
 
 WORKDIR /src
@@ -41,6 +52,8 @@ RUN apk add --no-cache git ca-certificates
 # was chowned for volumes still matches — and the import pipeline only ever
 # writes to its own mkdtemp directory anyway (design §4: nothing left on disk).
 COPY --from=builder /out/learn-api /learn-api
+COPY --from=web /src/spa/dist /web
+ENV LEARN_WEB_DIR=/web
 
 EXPOSE 3001
 
