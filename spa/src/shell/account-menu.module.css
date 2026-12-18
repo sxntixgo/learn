@@ -1,0 +1,165 @@
+/*
+ * WHERE THIS OPENS FROM MOVED WITH THE CONTROL. The account menu used to sit
+ * at the right of the banner and drop DOWN; the artboards pin it to the
+ * bottom of the 224px rail instead ("Santiago ▾", artboard M1), and at
+ * narrow tier to the bottom of the nav drawer, where P11 puts "Sign out".
+ * Both of those are at the bottom of the screen, so the panel opens UPWARD
+ * at every width — a downward panel from the bottom of the viewport is a
+ * panel nobody can see.
+ */
+.menu {
+  position: relative;
+}
+
+/*
+ * The default disclosure triangle is removed in favour of the chevron in the
+ * markup, which sits after the name rather than before it.
+ */
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0);
+  min-height: 44px;
+  padding: var(--space-0) var(--space-1);
+  border: var(--border-hairline) solid transparent;
+  border-radius: var(--radius-sm);
+  /*
+   * RAIL TOKENS AT BOTH TIERS NOW. This control used to live in the teal
+   * banner and borrowed its colours, then moved into the nav (Shell hands it
+   * to Nav) — which was the raised surface of the bottom tab bar at narrow
+   * and the teal rail at wide, so the base was the page's text colour and
+   * the wide block swapped in the rail's. The tab bar is gone: at narrow the
+   * nav is the drawer, whose ground is `--color-rail-bg`, the same teal as
+   * the rail. One ground, one pairing (6.40:1 light, 6.27:1 dark), and no
+   * tier override to keep in step.
+   */
+  color: var(--color-rail-text);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+/* On teal at both tiers, so the affordance is the underline rather than a
+   hairline in a page-surface colour that the rail's ground swallows. */
+.summary:hover,
+.menu[open] > .summary {
+  text-decoration: underline;
+}
+
+/* Never remove the focus ring — this is the only keyboard affordance here. */
+.summary:focus-visible {
+  outline: var(--border-regular) solid var(--color-rail-text);
+  outline-offset: 2px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.chevron {
+  font-size: 0.7em;
+  transition: transform 120ms ease-out;
+}
+
+.menu[open] .chevron {
+  transform: rotate(180deg);
+}
+
+.panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-0));
+  z-index: 50;
+  min-width: 15rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  padding: var(--space-1);
+  background: var(--color-surface-raised);
+  border: var(--border-hairline) solid var(--color-border-hairline);
+  border-radius: var(--radius-md);
+  /*
+   * No drop shadow. The first version had one and check-css-tokens refused
+   * it — correctly: there is no shadow colour in the palette, and inventing
+   * a translucent black would be the sixth accent this codebase spends a
+   * lint rule avoiding. The raised surface against the page, plus the
+   * hairline border, already separate the panel; §14 spends delight
+   * elsewhere.
+   */
+}
+
+.item {
+  display: block;
+  min-height: 44px;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.item:hover {
+  background: var(--color-page);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  padding: var(--space-1);
+  border-top: var(--border-hairline) solid var(--color-border-hairline);
+}
+
+.sectionLabel {
+  font-family: var(--font-mono), 'IBM Plex Mono', monospace;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
+}
+
+.signOutForm {
+  border-top: var(--border-hairline) solid var(--color-border-hairline);
+  padding-top: var(--space-0);
+}
+
+.signOut {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1);
+  border: var(--border-hairline) solid var(--color-border-hairline);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.signOut:hover {
+  background: var(--color-page);
+}
+
+/* Tier breakpoint — 1024px; nav.module.css's header is its documented home. */
+@media (min-width: 1024px) {
+  /*
+   * Anchored to the rail's LEFT edge, not its right: the panel's 15rem
+   * minimum is wider than the 224px rail, so `right: 0` would push it off
+   * the left of the screen. `.summary` also fills the rail's width here, so
+   * the name and chevron sit where M1 draws them rather than hugging the
+   * chevron.
+   */
+  .panel {
+    left: 0;
+    right: auto;
+  }
+
+  .summary {
+    width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}

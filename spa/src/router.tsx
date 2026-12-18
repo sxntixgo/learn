@@ -1,6 +1,91 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Outlet, useRouteLoaderData } from 'react-router';
+import { fetchCanInvite, fetchCanSearch, fetchIsAdmin, fetchIsTeacher, fetchMeOrNull, fetchMyCourses } from './lib/api';
+import type { EnrolledCourse, Me } from './lib/api';
+import type { NavAudience } from './lib/nav';
+import type { ThemePreference } from './lib/theme';
+import { applyTheme, readThemePreference } from './lib/browser-theme';
+import Shell from './shell/Shell';
+import CatalogPage, { catalogLoader } from './pages/catalog';
+import HomePage, { homeLoader } from './home/Home';
+import LoginPage, { loginLoader } from './pages/login';
+import NoAccessPage, { noAccessLoader } from './pages/no-access';
+import NotFoundPage from './pages/not-found';
 
-// One entry per page of web/app (ported task by task; see docs/plans/2026-12-18-web-spa-plan.md).
+/*
+ * The route table — one entry per page of web/app (see
+ * docs/plans/2026-12-18-web-spa-plan.md). The root route IS web's layout.tsx:
+ * the same shell on every screen, fetched the same way (session first, then
+ * four audience probes + the rail's enrolled list in parallel), with the
+ * same rule that all of it is skipped while signed out because Nav renders
+ * nothing for that visitor. It also applies the `theme` cookie to <html> —
+ * layout did that from the server on every byte; a loader at document start
+ * is the earliest this side can do it (see lib/browser-theme.ts).
+ */
+
+interface RootData {
+  theme: ThemePreference;
+  user: Me | null;
+  audience: NavAudience;
+  enrolledCourses: EnrolledCourse[];
+}
+
+async function rootLoader(): Promise<RootData> {
+  const theme = readThemePreference();
+  applyTheme(theme);
+
+  // fetchMeOrNull turns "no session" — including a failed refresh inside the
+  // api client — into null rather than throwing, so the shell renders for
+  // every visitor (Task D). Pages that REQUIRE a session say so themselves
+  // via withAuthRedirect.
+  const user = await fetchMeOrNull();
+  const signedIn = user !== null;
+
+  const [audience, enrolledCourses] = await Promise.all([navAudience(signedIn), myCourses(signedIn)]);
+  return { theme, user, audience, enrolledCourses };
+}
+
+/** The rail's ENROLLED list (artboard-spec §6) — one request, skipped when signed out. */
+async function myCourses(signedIn: boolean): Promise<EnrolledCourse[]> {
+  if (!signedIn) return [];
+  return fetchMyCourses();
+}
+
+/** The four role probes behind Nav's restricted destinations (§9.4, §12, §5.1, §16). */
+async function navAudience(signedIn: boolean): Promise<NavAudience> {
+  if (!signedIn) return { isTeacher: false, canInvite: false, isAdmin: false, canSearch: false };
+  const [isTeacher, canInvite, isAdmin, canSearch] = await Promise.all([
+    fetchIsTeacher(),
+    fetchCanInvite(),
+    fetchIsAdmin(),
+    fetchCanSearch(),
+  ]);
+  return { isTeacher, canInvite, isAdmin, canSearch };
+}
+
+function Root() {
+  const data = useRouteLoaderData('root') as RootData;
+  return (
+    <Shell theme={data.theme} user={data.user} audience={data.audience} enrolledCourses={data.enrolledCourses}>
+      <Outlet />
+    </Shell>
+  );
+}
+
 export const router = createBrowserRouter([
-  { path: '*', element: <p>Learn App</p> },
+  {
+    id: 'root',
+    path: '/',
+    element: <Root />,
+    loader: rootLoader,
+    children: [
+      { index: true, element: <CatalogPage />, loader: catalogLoader },
+      { path: 'me', element: <HomePage />, loader: homeLoader },
+      // /login and /no-access must never participate in the auth redirect —
+      // they ARE its destinations (web/app/layout.tsx had no say here either;
+      // each page fetches only what cannot 401/403 on them).
+      { path: 'login', element: <LoginPage />, loader: loginLoader },
+      { path: 'no-access', element: <NoAccessPage />, loader: noAccessLoader },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
 ]);

@@ -2,7 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- viewport-fit=cover is required for env(safe-area-inset-bottom) (the bottom tab bar,
+         design §14.2) to resolve to anything but 0 on iOS. The two theme-color entries are
+         web's generateViewport() "system" case verbatim (#bee9ef/#17444b, CHOSEN-PALETTE 9a/9b);
+         an explicit light/dark override repaints <html> without swapping these metas. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#bee9ef" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17444b" />
     <meta name="description" content="A self-hosted learning platform" />
     <title>Learn App</title>
     <link rel="manifest" href="/manifest.webmanifest" />

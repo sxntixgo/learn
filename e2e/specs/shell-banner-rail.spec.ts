@@ -53,6 +53,10 @@ async function wide<T>(
   try {
     const page = await context.newPage();
     await signIn(page, credentials.email, credentials.password);
+    // The SPA paints the shell after its first fetches (Next sent it in the
+    // HTML); measure only once the banner and the rail exist.
+    await page.locator('header').first().waitFor();
+    await page.locator('nav').first().waitFor();
     return await run(page);
   } finally {
     await context.close();
