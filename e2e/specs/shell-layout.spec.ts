@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import type { E2eFixtures } from '../../tools/src/e2e-seed.ts';
+import type { E2eFixtures } from '../fixtures.ts';
 
 /*
  * Layout properties of the shell that only a browser can check, each one

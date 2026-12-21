@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext } from '@playwright/test';
-import type { E2eFixtures } from '../../tools/src/e2e-seed.ts';
+import type { E2eFixtures } from '../fixtures.ts';
 
 /*
  * SHIKI DUAL-THEME PARITY — explicit data-theme choice beats OS preference.

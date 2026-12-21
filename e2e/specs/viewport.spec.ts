@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import type { E2eFixtures } from '../../tools/src/e2e-seed.ts';
-import { E2E_VIEWPORT_HANDLE } from '../../tools/src/e2e-seed.ts';
+import type { E2eFixtures } from '../fixtures.ts';
+import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
 import { HEATMAP_WINDOW_STEPS, visibleWeeksForWidth } from '../../web/src/lib/heatmap.ts';
 
 // Phase 15 task 3: viewport specs at 375 / 834 / 1440 (plan's Phase 15,

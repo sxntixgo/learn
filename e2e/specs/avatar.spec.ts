@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import type { E2eFixtures } from '../../tools/src/e2e-seed.ts';
+import type { E2eFixtures } from '../fixtures.ts';
 
 // Avatar uploads in a real browser (plan, Phase 12: "Avatars — generated
 // identicon plus upload pipeline").

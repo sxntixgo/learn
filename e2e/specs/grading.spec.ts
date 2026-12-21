@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import type { E2eFixtures } from '../../tools/src/e2e-seed.ts';
+import type { E2eFixtures } from '../fixtures.ts';
 import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
 
 /*

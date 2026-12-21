@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import type { E2eFixtures } from '../../tools/src/e2e-seed.ts';
+import type { E2eFixtures } from '../fixtures.ts';
 
 // Web UI for account data export and account deletion (plan: "Account
 // deletion and data export"). Same shape as search.spec.ts: `mode: 'serial'`,

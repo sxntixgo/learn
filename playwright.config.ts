@@ -39,7 +39,11 @@ const WEB_BASE_URL = `http://127.0.0.1:${WEB_PORT}`;
 const SPA = process.env.E2E_WEB === 'spa';
 const spaServer = {
   command:
-    'npm run build --workspace spa && npm run migrate && node tools/src/e2e-seed.ts && ' +
+    // The seed step is the GO seeder on this path — that is the point of the
+    // E2E_WEB=spa matrix entry (same fixtures.json, ported to Go); the
+    // default path below keeps the Node CLI. api-go/bin/learn-api must be
+    // built, exactly like it must be for E2E_API_CMD on the default path.
+    'npm run build --workspace spa && npm run migrate && api-go/bin/learn-api e2e-seed && ' +
     `${process.env.E2E_API_CMD ?? 'api-go/bin/learn-api'}`,
   url: `${WEB_BASE_URL}/api/v1/health`,
   env: {

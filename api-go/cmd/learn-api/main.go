@@ -3,12 +3,12 @@
 // the setup pair and POST /api/v1/auth/login. Everything else still lives on
 // the Fastify side; unregistered routes answer with its 404 envelope.
 //
-// It also answers eight operational subcommands before any server state exists:
+// It also answers nine operational subcommands before any server state exists:
 // `migrate` (the embedded db/migrations, applied like tools/src/migrate.ts),
 // `healthcheck` (the container probe distroless has no curl for), `import`
-// (course directories, ported from tools/src/import.ts), `validate` (a content
-// directory), `scaffold` (a draft course.yaml) and the dev/ops trio `seed`,
-// `backup` and `restore` (all ported from the same-named tools/src CLIs).
+// (course directories), `validate` (a content directory), `scaffold` (a draft
+// course.yaml), the dev/ops trio `seed`, `backup` and `restore`, and `e2e-seed`
+// (the Playwright fixture data) — all ported from the same-named tools/src CLIs.
 package main
 
 import (
@@ -30,6 +30,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/content"
 	"github.com/sxntixgo/learn/api-go/internal/courses"
 	"github.com/sxntixgo/learn/api-go/internal/db"
+	"github.com/sxntixgo/learn/api-go/internal/e2eseed"
 	"github.com/sxntixgo/learn/api-go/internal/healthcheck"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 	"github.com/sxntixgo/learn/api-go/internal/invites"
@@ -47,9 +48,9 @@ import (
 )
 
 func main() {
-	// Subcommands run before config.Load: neither may refuse to work over an
+	// Subcommands run before config.Load: none may refuse to work over an
 	// unrelated boot error (healthcheck.ts probes even when the API's own env
-	// would fail validation), and both must exit with their own code.
+	// would fail validation), and each must exit with its own code.
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "migrate":
@@ -68,6 +69,8 @@ func main() {
 			os.Exit(backup.Command(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
 		case "restore":
 			os.Exit(restore.Command(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
+		case "e2e-seed":
+			os.Exit(e2eseed.Command(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
 		}
 	}
 

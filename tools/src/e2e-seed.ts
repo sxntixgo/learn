@@ -12,440 +12,71 @@ import { parseConnectionString } from './pg-conn.ts';
 
 const { Pool } = pg;
 
-// Phase 15 task 1: fixture data for the Playwright harness (root
-// playwright.config.ts / e2e/). Task 2's journeys read the identifiers
-// exported below rather than re-deriving them, so this is the one place
-// that defines what "the seeded course" and "the invite" mean.
-//
-// Modeled on tools/src/seed.ts's "scratch course" idiom (direct SQL,
-// idempotent upserts) rather than on the real importer (@learn/api/content/import)
-// or the app's own bootstrap/invite HTTP routes: those exist to enforce
-// policy and budgets for real users, and none of that applies to a fixture
-// this script owns end to end. Where the row shape matters for a later
-// journey to work (invite token hashing, lesson blocks), this reuses the
-// exact production code that produces it — @learn/api/content/parse for
-// blocks, @learn/api/invites/token for the token hash — rather than a
-// second, possibly-drifting implementation of either.
+// Fixture identifiers live in e2e/fixtures.json, typed and loaded by
+// e2e/fixtures.ts — the one place that defines what "the seeded course" and
+// "the invite" mean for every consumer: this seeder, the Go seeder
+// (`learn-api e2e-seed`, api-go/internal/e2eseed) and the Playwright specs.
+// The per-fixture WHY comments moved there with the values; that file's
+// header explains why JSON is the single source. Modeled on tools/src/seed.ts's
+// "scratch course" idiom (direct SQL, idempotent upserts): where the row shape
+// matters for a later journey to work (invite token hashing, lesson blocks),
+// this reuses the exact production code that produces it —
+// @learn/api/content/parse for blocks, @learn/api/invites/token for the token
+// hash — rather than a second, possibly-drifting implementation of either.
+import {
+  FIXTURES,
+  E2E_ADMIN_PASSWORD,
+  E2E_AVATAR_EMAIL,
+  E2E_AVATAR_HANDLE,
+  E2E_AVATAR_PASSWORD,
+  E2E_COURSE_SLUG,
+  E2E_COURSE_TAG,
+  E2E_DEGREE_SLUG,
+  E2E_DEGREE_TITLE,
+  E2E_DELETABLE_EMAIL,
+  E2E_DELETABLE_HANDLE,
+  E2E_DELETABLE_PASSWORD,
+  E2E_FEED_EMAIL,
+  E2E_FEED_HANDLE,
+  E2E_FEED_PASSWORD,
+  E2E_HOME_EMAIL,
+  E2E_HOME_HANDLE,
+  E2E_HOME_PASSWORD,
+  E2E_INVITE_EMAIL,
+  E2E_ISSUER_EMAIL,
+  E2E_PASSWORD_ADMIN_EMAIL,
+  E2E_PASSWORD_ADMIN_HANDLE,
+  E2E_PASSWORD_ADMIN_PASSWORD,
+  E2E_PASSWORD_EMAIL,
+  E2E_PASSWORD_HANDLE,
+  E2E_PASSWORD_PASSWORD,
+  E2E_SESSION_EMAIL,
+  E2E_SESSION_HANDLE,
+  E2E_SESSION_PASSWORD,
+  E2E_TEACHER_EMAIL,
+  E2E_TEACHER_HANDLE,
+  E2E_TEACHER_PASSWORD,
+  E2E_UNOWNED_COURSE_SLUG,
+  E2E_VIEWPORT_EMAIL,
+  E2E_VIEWPORT_HANDLE,
+  E2E_VIEWPORT_PASSWORD,
+  type E2eFixtures,
+} from '../../e2e/fixtures.ts';
 
-export const E2E_COURSE_SLUG = 'e2e-course';
-/** Phase 3 (catalog.spec.ts): the one tag the seeded course carries. */
-export const E2E_COURSE_TAG = 'sample';
-const E2E_MODULE_KEY = 'e2e-module';
-const E2E_LESSON_KEY = 'e2e-lesson';
+// Identifiers only this seeder consumes — named bindings onto the same file.
+const E2E_MODULE_KEY = FIXTURES.course.moduleKey;
+const E2E_LESSON_KEY = FIXTURES.course.lessonKey;
+const E2E_EXERCISE_MODULE_KEY = FIXTURES.exerciseModule.key;
+const E2E_EXERCISE_LESSON_KEY = FIXTURES.exerciseLessonKey;
+const E2E_ISSUER_HANDLE = FIXTURES.issuer.handle;
+const E2E_A11Y_INVITE_EMAIL = FIXTURES.a11yInviteEmail;
+const E2E_BURN_INVITE_EMAIL = FIXTURES.burnInviteEmail;
+const INVITE_TTL_DAYS = FIXTURES.inviteTtlDays;
+const LESSON_MARKDOWN = FIXTURES.lessonMarkdown;
+const LESSON_SOURCE_PATH = FIXTURES.lessonSourcePath;
+const EXERCISE_MARKDOWN = FIXTURES.exerciseMarkdown;
+const EXERCISE_SOURCE_PATH = FIXTURES.exerciseSourcePath;
 
-/**
- * The admin course-management spec's fixture: a course exactly as a fresh
- * import leaves it — `visibility` at its column default 'hidden' (migration
- * 0008) and `owner_id` at its default null (migration 0007) — because
- * nothing else in this seed produces that combination. `ensureCourseModuleLesson`
- * below deliberately forces `E2E_COURSE_SLUG` to 'open' so the catalog spec
- * can see it, and `ensureTeacherUser` gives it an owner; this is the one
- * course meant to stay hidden and unowned between runs, which is the whole
- * state admin-courses.spec.ts exists to publish out of.
- */
-export const E2E_UNOWNED_COURSE_SLUG = 'e2e-unowned-course';
-/**
- * Phase 15 task 4: a second module/lesson, kind 'exercise', under the SAME
- * course rather than a new one — E2E_COURSE_SLUG already has a teacher
- * owner (ensureTeacherUser) and E2E_VIEWPORT_* already has a student
- * session, so this only needs to add the one thing neither existing lesson
- * is: something with a real submission to grade. Reaches the last
- * previously-unreachable route, the grading view
- * (/courses/.../submissions/[userId]), which is also the other place
- * AnnotatableCode's `grade` mode lives.
- */
-const E2E_EXERCISE_MODULE_KEY = 'e2e-exercise-module';
-const E2E_EXERCISE_LESSON_KEY = 'e2e-exercise-lesson';
-
-export const E2E_ISSUER_EMAIL = 'e2e-issuer@example.test';
-const E2E_ISSUER_HANDLE = 'e2e-issuer';
-/**
- * Phase 15 task 4 (accessibility pass): the issuer account already exists
- * as an admin (see ensureIssuer) purely to issue the platform invite below.
- * Giving it a password too means task 4 can sign in as an admin to reach
- * /admin/* and the admin half of /invites without inventing a second admin
- * identity — there is nothing role-specific left to model once it can log
- * in, it already carries the 'admin' row.
- */
-export const E2E_ADMIN_PASSWORD = 'a-long-enough-admin-password';
-
-/** The address Phase 15 task 2's "register via invite" journey registers as. */
-export const E2E_INVITE_EMAIL = 'e2e-student@example.test';
-
-/**
- * Phase 15 task 3 (viewport specs): an already-registered account with a
- * known password, distinct from E2E_INVITE_EMAIL.
- *
- * The invite above is single-use (invites are single-use by design, §13)
- * and task 2's core-journeys spec is the one thing allowed to consume it —
- * two specs racing to accept the same token would mean whichever runs
- * second gets a 410 and no session. Viewport specs need a session too (the
- * heatmap and feed are behind auth, design §10/§13) but have no need to
- * exercise registration itself — that is task 2's job — so this fixture
- * skips straight to a signed-in state via the login form instead of
- * spending the invite.
- */
-export const E2E_VIEWPORT_EMAIL = 'e2e-viewport@example.test';
-export const E2E_VIEWPORT_HANDLE = 'e2e-viewport';
-export const E2E_VIEWPORT_PASSWORD = 'a-long-enough-password-too';
-
-/**
- * Phase 15 task 4: an already-registered teacher, same idiom as
- * E2E_VIEWPORT_* — signs in through the login form, never through an
- * invite. Made the owner of E2E_COURSE_SLUG (see ensureTeacherUser) so
- * task 4 can reach /grading and the teacher half of /invites, and so the
- * course page's owner-only controls have a real owner session to render
- * for. Course READ access is unconditional on ownership for 'open'
- * visibility (api/src/policy/can.ts) — handing this course an owner cannot
- * change what task 2/3's specs already see as an anonymous/student viewer.
- */
-export const E2E_TEACHER_EMAIL = 'e2e-a11y-teacher@example.test';
-export const E2E_TEACHER_HANDLE = 'e2e-a11y-teacher';
-export const E2E_TEACHER_PASSWORD = 'a-long-enough-teacher-password';
-
-/**
- * A disposable account, seeded ONLY so the account-deletion e2e spec has
- * something real to actually delete. Every other fixture user in this file
- * (`viewportUser`, `teacherUser`, the issuer) is depended on by other specs
- * — viewport.spec.ts and a11y.spec.ts both sign in as `viewportUser`, for
- * instance — so deleting one of those mid-suite would break every spec that
- * runs after it in the same worker. This account has no such dependents:
- * nothing else in e2e/ ever signs in as it, enrols it, or reads its data.
- *
- * Re-created (not merely upserted-and-left) on every seed run via
- * `ensureDeletableUser`'s call to `resetInvitedAccount`, the same helper
- * `issueFreshPlatformInvite` uses to reset E2E_INVITE_EMAIL — because
- * `playwright.config.ts` sets `reuseExistingServer: false`, every `npm run
- * e2e` invocation re-seeds from scratch, so "the account the previous run's
- * deletion spec deleted" and "the account this run's deletion spec expects
- * to find" are the same identity across runs only because this reset makes
- * it so.
- */
-export const E2E_DELETABLE_EMAIL = 'e2e-deletable@example.test';
-export const E2E_DELETABLE_HANDLE = 'e2e-deletable';
-export const E2E_DELETABLE_PASSWORD = 'a-long-enough-deletable-password';
-
-/**
- * Phase 12 (§11.1): a student who exists only to have their avatar changed.
- *
- * A DEDICATED account rather than reusing `viewportUser`, for the same
- * reason `deletableUser` is one: the avatar spec MUTATES the account it signs
- * in as, and `viewportUser` is depended on, live, by viewport.spec.ts and
- * a11y.spec.ts running in other workers at the same moment
- * (`fullyParallel: true`). Swapping that account's face mid-scan is the kind
- * of cross-file coupling that produces a failure in a spec that never
- * mentioned avatars.
- *
- * Reset on every seed run so a leftover upload from a previous run does not
- * make "starts on the identicon" false.
- */
-export const E2E_AVATAR_EMAIL = 'e2e-avatar@example.test';
-export const E2E_AVATAR_HANDLE = 'e2e-avatar';
-export const E2E_AVATAR_PASSWORD = 'a-long-enough-avatar-password';
-
-/**
- * A student who has read nothing yet, for the stale-dashboard spec.
- *
- * Dedicated and RESET every run for one reason: the spec's whole subject is
- * what the dashboard shows immediately after a lesson is completed for the
- * FIRST time. An account that already completed it in a previous run would
- * make the assertion pass without the write under test happening at all.
- */
-/**
- * A student whose SESSION is the subject, for the refresh spec.
- *
- * Dedicated for a reason specific to auth: `login` calls
- * `revokeDeviceSessions` (api/src/routes/auth.ts) to kill the same device's
- * previous session rather than leave a second live family behind. Six specs
- * sign in as `viewportUser`, so any of them running concurrently revokes the
- * refresh-token family another one is mid-way through testing — the refresh
- * then correctly returns 401 and the spec fails for a reason that has
- * nothing to do with refresh.
- */
-/**
- * Two accounts whose CREDENTIAL is the subject, for the password spec.
- *
- * Dedicated, and for a blunter reason than the other fixtures: that spec
- * changes the password. Pointing it at a shared account would leave every
- * other spec unable to sign in, and the failure would look like a broken
- * login rather than a fixture collision.
- *
- * Two of them because the bug that prompted the feature was an ADMIN having
- * no way to change their password — the account screen returned early for
- * admins with a single sentence — so the admin path needs its own coverage.
- */
-export const E2E_PASSWORD_EMAIL = 'e2e-password@example.test';
-export const E2E_PASSWORD_HANDLE = 'e2e-password';
-export const E2E_PASSWORD_PASSWORD = 'a-long-enough-password-user';
-
-export const E2E_PASSWORD_ADMIN_EMAIL = 'e2e-password-admin@example.test';
-export const E2E_PASSWORD_ADMIN_HANDLE = 'e2e-password-admin';
-export const E2E_PASSWORD_ADMIN_PASSWORD = 'a-long-enough-admin-password';
-
-export const E2E_SESSION_EMAIL = 'e2e-session@example.test';
-export const E2E_SESSION_HANDLE = 'e2e-session';
-export const E2E_SESSION_PASSWORD = 'a-long-enough-session-password';
-
-export const E2E_FEED_EMAIL = 'e2e-feed@example.test';
-export const E2E_FEED_HANDLE = 'e2e-feed';
-export const E2E_FEED_PASSWORD = 'a-long-enough-feed-password';
-
-/**
- * The account HOME is measured against, for home.spec.ts.
- *
- * Dedicated, and for the reason every other dedicated fixture in this file
- * is: home.spec.ts asserts on a WHOLE SCREEN — resume banner, streak, this
- * week, feed rows, two numbered Up next rows, one course row at 0/2 — and
- * every one of those numbers moves the moment another spec completes a
- * lesson for the account. `feedUser` is the closest existing fit and is
- * exactly the wrong one: stale-dashboard.spec.ts marks a lesson complete as
- * it, in another worker, under `fullyParallel`.
- *
- * SEEDED WITH ONE ACTIVITY EVENT, not zero. The M1 artboard's Home is a
- * populated screen and four of its blocks are empty without history: the
- * feed has no rows, `currentStreak` is 0, "this week" is 0, and
- * `pickCurrentCourse` has no recency signal to read. A `course_enrolled`
- * event is the one the enrolment below would really have written, so this
- * is the state a reader reaches by joining a course — not a state the app
- * cannot produce.
- *
- * NO LESSON IS COMPLETED. Leaving both lessons unfinished is what gives Up
- * next its two rows (UP_NEXT_COUNT in web/app/me/page.tsx) and the course
- * row its 0/2 — the artboard draws two Up next rows, and this fixture is
- * the only place in the suite that can show them.
- */
-export const E2E_HOME_EMAIL = 'e2e-home@example.test';
-export const E2E_HOME_HANDLE = 'e2e-home';
-export const E2E_HOME_PASSWORD = 'a-long-enough-home-password';
-
-/**
- * Phase 4 (design import): the one degree the suite seeds, naming
- * E2E_COURSE_SLUG as its sole requirement and no electives.
- *
- * WHY THIS COURSE. `listDegreeProgress` (api/src/progression/views.ts)
- * joins EVERY row of `degrees` against whichever user asks — degrees are
- * instance-wide curriculum objects, not enrolments, so there is no per-user
- * scoping to lean on. Naming E2E_COURSE_SLUG means `homeUser` — already
- * enrolled in it, already dedicated, already documented above as having
- * finished nothing — gets a real, honest "0 of 1 courses complete" for
- * home.spec.ts's degree-card assertion, without a second course fixture.
- *
- * THE BLAST RADIUS THIS FIXTURE DOES NOT SOLVE ON ITS OWN: naming a course
- * does not stop `/me/degrees` from answering non-empty for every OTHER
- * account too — `avatarUser`, `viewportUser`, anyone — since the query
- * above has no enrolment filter at all. The owner-view profile
- * (web/app/u/[handle]/page.tsx) calls that same endpoint for whichever
- * account is looking at its own profile, so left unfiltered this would put
- * a "0% complete" Degrees section on profile-empty.spec.ts's `avatarUser`
- * and viewport.spec.ts / a11y.spec.ts's `viewportUser` — exactly the
- * collision this phase owns. See DegreesSection.tsx's `hasRealProgress` for
- * the fix: a degree only counts as OWNER content once there is something
- * real to show toward it.
- */
-export const E2E_DEGREE_SLUG = 'e2e-degree';
-export const E2E_DEGREE_TITLE = 'E2E Degree';
-
-/**
- * Phase 15 task 4: a second, dedicated platform invite, distinct from
- * `invite` (task 2's, single-use and consumed by core-journeys.spec.ts).
- * The accessibility pass only needs to LOAD /invite/[token] and axe-scan
- * the real "you are invited" form — it never accepts it — so this token
- * stays valid for the lifetime of a seeded database and never races task 2
- * for the one it owns.
- */
-const E2E_A11Y_INVITE_EMAIL = 'e2e-a11y-invite@example.test';
-
-/**
- * A THIRD platform invite, for invite-link.spec.ts.
- *
- * Its own, and not a share of either of the two above, for the reason that
- * spec exists to prove: an invite link is spent by being OPENED (migration
- * 0020). Playwright runs `fullyParallel`, so a spec that opens a link another
- * worker is about to open would consume it out from under them — the same
- * cross-file coupling `avatarUser` and `passwordUser` are separate for.
- */
-const E2E_BURN_INVITE_EMAIL = 'e2e-burn-invite@example.test';
-
-const INVITE_TTL_DAYS = 14;
-
-// Real markdown through the real parser (seed.ts does the same), so the
-// stored `blocks` are exactly what a real import would produce rather than
-// a hand-built JSON array that only happens to look right.
-const LESSON_MARKDOWN = [
-  '# Getting started',
-  '',
-  'This lesson is seeded fixture data for the Playwright harness (Phase 15) — it exists so an',
-  'end-to-end spec has something real to read, not because anyone authored it.',
-  '',
-  '```text',
-  // Phase 15 task 4 (accessibility pass): a real in-source `[!note]` marker
-  // (design §6.3, api/src/content/parse.ts's `extractAnnotations`), parsed
-  // through the same real importer code every other fixture line here goes
-  // through. Without at least one annotation, AnnotatableCode's own
-  // `interactive` check (AnnotatableCode.tsx) is false in `read` mode and
-  // the block renders as plain code with nothing to tab through — task 4
-  // needs a genuinely interactive, annotated block reachable from a lesson
-  // a session already has (no new course/role fixtures required), not a
-  // synthetic one built only for the accessibility spec to look at.
-  //
-  // 2026-09-03 (design import Phase 3, the annotation overlay): the fence
-  // grew from that ONE line to twelve, because a one-line block cannot
-  // fail the geometry it is supposed to prove. The overlay's alignment is
-  // only wrong in ways a single row hides, and each line below is here for
-  // a measurable reason — see e2e/specs/annotation-geometry.spec.ts:
-  //   - line 1 keeps its original text and marker verbatim, so
-  //     core-journeys.spec.ts's `getByText('hello, e2e')` is untouched;
-  //   - lines 1 / 4 / 11 carry annotations, so the block renders more than
-  //     one card and one of them hangs off a TWO-DIGIT line number — the
-  //     gutter is at its widest there, which is precisely where a
-  //     hardcoded card inset drifts furthest from the code column;
-  //   - line 4 is annotated and line 5 is not, so a spec can compare an
-  //     annotated row's code column against an unannotated one's (they
-  //     used to differ by 3.6px, the width a count badge adds to a gutter);
-  //   - line 11 is long enough to overflow the block at 375 and NOWHERE
-  //     else, which gives the sticky gutter and the sticky card a real
-  //     horizontal scroll to survive at the phone width while leaving
-  //     viewport.spec.ts's "a code block is wider at 1440 than at 375"
-  //     comparison (which reads a ROW, and a row is as wide as the widest
-  //     line) still true by a comfortable margin.
-  'hello, e2e  # [!note] Seeded so the annotatable code block has something to tab to.',
-  'a second line, so the block is taller',
-  'a third line',
-  'the fourth line is annotated  # [!note] A second card, so more than one anchor is measured.',
-  'the fifth line is not annotated',
-  'a sixth line',
-  'a seventh line',
-  'an eighth line',
-  'a ninth line',
-  'a tenth line',
-  'an eleventh line, long enough to scroll sideways at 375  # [!note] Two-digit gutter.',
-  'a twelfth line',
-  '```',
-  '',
-  // A real ```mermaid fence, so the diagram block has something to draw. The
-  // corpus this app imports already contains these; before the diagram block
-  // existed they rendered as a wall of unhighlighted source.
-  '```mermaid',
-  '%% caption: How a lesson reaches a reader',
-  'graph LR;',
-  '  Repo[Content repo] --> Import[Import];',
-  '  Import --> Blocks[Typed blocks];',
-  '  Blocks --> Reader[Reader];',
-  '```',
-  '',
-  'A closing paragraph, so the lesson renders more than one block.',
-  '',
-].join('\n');
-const LESSON_SOURCE_PATH = 'e2e/fixtures/getting-started.md';
-
-// A minimal exercise (design §9.4: code + rubric), parsed through the same
-// real `parseLesson` as LESSON_MARKDOWN. The author annotation gives the
-// grading view's AnnotatableCode (`grade` mode) something anchored to read
-// alongside the student's own submission, same reasoning as LESSON_MARKDOWN's.
-const EXERCISE_MARKDOWN = [
-  '# Add two numbers',
-  '',
-  'An exercise lesson seeded for the accessibility pass (Phase 15 task 4) — a real submission for a',
-  'teacher to grade, not a lesson to read.',
-  '',
-  '```python',
-  'def add(a, b):  # [!note] Confirm this handles negative numbers too.',
-  '    return a + b',
-  '```',
-  '',
-  '```rubric',
-  'criteria:',
-  '  - name: Correctness',
-  '    max: 5',
-  '```',
-  '',
-].join('\n');
-const EXERCISE_SOURCE_PATH = 'e2e/fixtures/add-two-numbers.md';
-
-export interface E2eFixtures {
-  courseSlug: string;
-  lessonSlug: string;
-  /** admin-courses.spec.ts: a hidden, unowned course — see E2E_UNOWNED_COURSE_SLUG. */
-  unownedCourseSlug: string;
-  invite: {
-    email: string;
-    /** Plaintext, valid exactly once per seed run — see issueFreshPlatformInvite. */
-    token: string;
-    acceptPath: string;
-  };
-  /** Phase 15 task 3: sign in with these rather than consuming `invite`. */
-  viewportUser: {
-    email: string;
-    password: string;
-  };
-  /** Phase 15 task 4: sign in as the admin who issued `invite`, to reach /admin/* and /invites. */
-  adminUser: {
-    email: string;
-    password: string;
-  };
-  /** Phase 15 task 4: sign in as the teacher who owns `courseSlug`, to reach /grading and /invites. */
-  teacherUser: {
-    email: string;
-    password: string;
-  };
-  /** Phase 15 task 4: a live, never-consumed invite distinct from `invite` — see E2E_A11Y_INVITE_EMAIL. */
-  a11yInvite: {
-    acceptPath: string;
-  };
-  /**
-   * Phase 17: the invite link invite-link.spec.ts spends. Single-use by
-   * design, so nothing else may touch it.
-   */
-  burnInvite: {
-    email: string;
-    token: string;
-    acceptPath: string;
-  };
-  /** Phase 15 task 4: the grading view — a real submitted exercise, owned by `teacherUser`, submitted by `viewportUser`. */
-  exerciseSubmission: {
-    courseSlug: string;
-    lessonSlug: string;
-    studentUserId: string;
-  };
-  /**
-   * A disposable account for the account-deletion spec to actually delete
-   * — see E2E_DELETABLE_EMAIL's own comment for why this one, uniquely, has
-   * no other spec depending on it.
-   */
-  /** A student whose password the password spec changes. Nothing else may sign in as it. */
-  passwordUser: { email: string; password: string; handle: string };
-  /** An ADMIN whose password the password spec changes — the role the bug was reported for. */
-  passwordAdmin: { email: string; password: string; handle: string };
-  /** A student nothing else signs in as, so the refresh spec's token family is undisturbed. */
-  sessionUser: {
-    email: string;
-    password: string;
-    handle: string;
-  };
-  /** A student enrolled but with nothing completed, for the stale-dashboard spec. */
-  feedUser: {
-    email: string;
-    password: string;
-    handle: string;
-  };
-  /** A student enrolled, with one activity event and nothing finished, for the Home spec. */
-  homeUser: {
-    email: string;
-    password: string;
-    handle: string;
-  };
-  /** Phase 12 (§11.1): a student dedicated to the avatar spec's mutations. */
-  avatarUser: {
-    email: string;
-    password: string;
-    handle: string;
-  };
-  deletableUser: {
-    email: string;
-    password: string;
-    handle: string;
-  };
-}
 
 /**
  * Creates/resets the fixture course admin-courses.spec.ts publishes: hidden,
@@ -465,8 +96,8 @@ async function ensureUnownedHiddenCourse(client: pg.PoolClient): Promise<void> {
        owner_id = null`,
     [
       E2E_UNOWNED_COURSE_SLUG,
-      'E2E Unowned Course',
-      'Seeded hidden and ownerless, as a freshly-imported course lands',
+      FIXTURES.unownedCourse.title,
+      FIXTURES.unownedCourse.subtitle,
       [],
     ],
   );
@@ -497,7 +128,7 @@ async function ensureCourseModuleLesson(
       visibility = 'open'
     returning id, slug
     `,
-    [E2E_COURSE_SLUG, 'E2E Course', 'Seeded fixture data for the Playwright harness', [E2E_COURSE_TAG]],
+    [E2E_COURSE_SLUG, FIXTURES.course.title, FIXTURES.course.subtitle, [E2E_COURSE_TAG]],
   );
   const courseId = course.rows[0]!.id;
 
@@ -508,7 +139,7 @@ async function ensureCourseModuleLesson(
     on conflict (course_id, key) do update set title = excluded.title
     returning id
     `,
-    [courseId, E2E_MODULE_KEY, 'E2E Module'],
+    [courseId, E2E_MODULE_KEY, FIXTURES.course.moduleTitle],
   );
   const moduleId = module.rows[0]!.id;
 
@@ -551,7 +182,7 @@ async function ensureDegree(client: pg.PoolClient, courseSlug: string): Promise<
     [
       E2E_DEGREE_SLUG,
       E2E_DEGREE_TITLE,
-      'Seeded fixture data for the Playwright harness (Home degree card).',
+      FIXTURES.degree.description,
       [courseSlug],
     ],
   );
@@ -573,7 +204,7 @@ async function ensureIssuer(client: pg.PoolClient): Promise<string> {
     on conflict (email) do update set handle = excluded.handle, password_hash = excluded.password_hash
     returning id
     `,
-    [E2E_ISSUER_EMAIL, E2E_ISSUER_HANDLE, 'E2E Issuer', passwordHash],
+    [E2E_ISSUER_EMAIL, E2E_ISSUER_HANDLE, FIXTURES.issuer.displayName, passwordHash],
   );
   const issuerId = user.rows[0]!.id;
   await client.query(
@@ -596,7 +227,7 @@ async function ensureTeacherUser(client: pg.PoolClient, courseSlug: string): Pro
     on conflict (email) do update set handle = excluded.handle, password_hash = excluded.password_hash
     returning id
     `,
-    [E2E_TEACHER_EMAIL, E2E_TEACHER_HANDLE, passwordHash, 'E2E Teacher'],
+    [E2E_TEACHER_EMAIL, E2E_TEACHER_HANDLE, passwordHash, FIXTURES.teacherUser.displayName],
   );
   const teacherId = user.rows[0]!.id;
   await client.query(
@@ -677,7 +308,7 @@ async function ensureViewportUser(client: pg.PoolClient): Promise<string> {
     on conflict (email) do update set handle = excluded.handle, password_hash = excluded.password_hash
     returning id
     `,
-    [E2E_VIEWPORT_EMAIL, E2E_VIEWPORT_HANDLE, passwordHash, 'E2E Viewport'],
+    [E2E_VIEWPORT_EMAIL, E2E_VIEWPORT_HANDLE, passwordHash, FIXTURES.viewportUser.displayName],
   );
   const userId = user.rows[0]!.id;
   await client.query(
@@ -704,7 +335,7 @@ async function ensureDeletableUser(client: pg.PoolClient): Promise<void> {
   const passwordHash = await hashPassword(E2E_DELETABLE_PASSWORD);
   const user = await client.query<{ id: string }>(
     `insert into users (email, handle, password_hash, display_name) values ($1, $2, $3, $4) returning id`,
-    [E2E_DELETABLE_EMAIL, E2E_DELETABLE_HANDLE, passwordHash, 'E2E Deletable'],
+    [E2E_DELETABLE_EMAIL, E2E_DELETABLE_HANDLE, passwordHash, FIXTURES.deletableUser.displayName],
   );
   const userId = user.rows[0]!.id;
   await client.query(`insert into user_roles (user_id, role) values ($1, 'student')`, [userId]);
@@ -713,8 +344,8 @@ async function ensureDeletableUser(client: pg.PoolClient): Promise<void> {
 /** The password spec's two accounts, reset each run so the starting password is known. */
 async function ensurePasswordUsers(client: pg.PoolClient): Promise<void> {
   for (const [address, handle, password, role, label] of [
-    [E2E_PASSWORD_EMAIL, E2E_PASSWORD_HANDLE, E2E_PASSWORD_PASSWORD, 'student', 'E2E Password'],
-    [E2E_PASSWORD_ADMIN_EMAIL, E2E_PASSWORD_ADMIN_HANDLE, E2E_PASSWORD_ADMIN_PASSWORD, 'admin', 'E2E Password Admin'],
+    [E2E_PASSWORD_EMAIL, E2E_PASSWORD_HANDLE, E2E_PASSWORD_PASSWORD, 'student', FIXTURES.passwordUser.displayName],
+    [E2E_PASSWORD_ADMIN_EMAIL, E2E_PASSWORD_ADMIN_HANDLE, E2E_PASSWORD_ADMIN_PASSWORD, 'admin', FIXTURES.passwordAdmin.displayName],
   ] as const) {
     await resetInvitedAccount(client, address);
     const user = await client.query<{ id: string }>(
@@ -731,7 +362,7 @@ async function ensureSessionUser(client: pg.PoolClient, courseId: string): Promi
   const passwordHash = await hashPassword(E2E_SESSION_PASSWORD);
   const user = await client.query<{ id: string }>(
     `insert into users (email, handle, password_hash, display_name) values ($1, $2, $3, $4) returning id`,
-    [E2E_SESSION_EMAIL, E2E_SESSION_HANDLE, passwordHash, 'E2E Session'],
+    [E2E_SESSION_EMAIL, E2E_SESSION_HANDLE, passwordHash, FIXTURES.sessionUser.displayName],
   );
   const userId = user.rows[0]!.id;
   await client.query(`insert into user_roles (user_id, role) values ($1, 'student')`, [userId]);
@@ -751,7 +382,7 @@ async function ensureFeedUser(client: pg.PoolClient, courseId: string): Promise<
   const passwordHash = await hashPassword(E2E_FEED_PASSWORD);
   const user = await client.query<{ id: string }>(
     `insert into users (email, handle, password_hash, display_name) values ($1, $2, $3, $4) returning id`,
-    [E2E_FEED_EMAIL, E2E_FEED_HANDLE, passwordHash, 'E2E Feed'],
+    [E2E_FEED_EMAIL, E2E_FEED_HANDLE, passwordHash, FIXTURES.feedUser.displayName],
   );
   const userId = user.rows[0]!.id;
   await client.query(`insert into user_roles (user_id, role) values ($1, 'student')`, [userId]);
@@ -782,7 +413,7 @@ async function ensureHomeUser(client: pg.PoolClient, courseId: string): Promise<
   const passwordHash = await hashPassword(E2E_HOME_PASSWORD);
   const user = await client.query<{ id: string }>(
     `insert into users (email, handle, password_hash, display_name) values ($1, $2, $3, $4) returning id`,
-    [E2E_HOME_EMAIL, E2E_HOME_HANDLE, passwordHash, 'E2E Home'],
+    [E2E_HOME_EMAIL, E2E_HOME_HANDLE, passwordHash, FIXTURES.homeUser.displayName],
   );
   const userId = user.rows[0]!.id;
   await client.query(`insert into user_roles (user_id, role) values ($1, 'student')`, [userId]);
@@ -808,7 +439,7 @@ async function ensureAvatarUser(client: pg.PoolClient): Promise<void> {
   const passwordHash = await hashPassword(E2E_AVATAR_PASSWORD);
   const user = await client.query<{ id: string }>(
     `insert into users (email, handle, password_hash, display_name) values ($1, $2, $3, $4) returning id`,
-    [E2E_AVATAR_EMAIL, E2E_AVATAR_HANDLE, passwordHash, 'E2E Avatar'],
+    [E2E_AVATAR_EMAIL, E2E_AVATAR_HANDLE, passwordHash, FIXTURES.avatarUser.displayName],
   );
   const userId = user.rows[0]!.id;
   await client.query(`insert into user_roles (user_id, role) values ($1, 'student')`, [userId]);
@@ -852,7 +483,7 @@ async function ensureExerciseSubmission(
     on conflict (course_id, key) do update set title = excluded.title
     returning id
     `,
-    [courseId, E2E_EXERCISE_MODULE_KEY, 'E2E Exercise Module'],
+    [courseId, E2E_EXERCISE_MODULE_KEY, FIXTURES.exerciseModule.title],
   );
   const moduleId = module.rows[0]!.id;
 

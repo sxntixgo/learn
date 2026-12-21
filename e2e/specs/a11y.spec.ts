@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { AxeResults, Result as AxeViolation } from 'axe-core';
-import type { E2eFixtures } from '../../tools/src/e2e-seed.ts';
-import { E2E_VIEWPORT_HANDLE } from '../../tools/src/e2e-seed.ts';
+import type { E2eFixtures } from '../fixtures.ts';
+import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
 
 // Phase 15 task 4: the accessibility pass — axe against every route, plus
 // keyboard-only traversal of the heatmap and the annotatable code block

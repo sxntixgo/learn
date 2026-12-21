@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import type { E2eFixtures } from '../../tools/src/e2e-seed.ts';
+import type { E2eFixtures } from '../fixtures.ts';
 
 // Phase 15 task 2: the core journeys named in the plan — register via
 // invite, browse the catalog, enrol, read a lesson, mark it complete, see

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import type { E2eFixtures } from '../../tools/src/e2e-seed.ts';
+import type { E2eFixtures } from '../fixtures.ts';
 
 // The `diagram` block — a ```mermaid fence, drawn (the Phase 1 finding:
 // "existing content uses ```mermaid fences, currently rendered as plain

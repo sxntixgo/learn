@@ -23,7 +23,7 @@ import {
   E2E_VIEWPORT_EMAIL,
   E2E_VIEWPORT_HANDLE,
   E2E_VIEWPORT_PASSWORD,
-} from '../../tools/src/e2e-seed.ts';
+} from '../fixtures.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCREENSHOTS_DIR = path.join(__dirname, '../../docs/design/screenshots');
