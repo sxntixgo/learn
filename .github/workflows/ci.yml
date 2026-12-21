@@ -54,6 +54,16 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
+      # The API is a Go binary now, and the npm scripts that touch the database
+      # (`migrate`, the Playwright harness) build and run it through
+      # tools/learn-api.sh. No setup-go here meant migrate died with
+      # "go: command not found".
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: api-go/go.mod
+          cache-dependency-path: api-go/go.sum
+
       - name: Install dependencies
         run: npm ci
 
@@ -69,13 +79,27 @@ jobs:
       - name: Tests
         run: npm test
 
-      # `npm run typecheck` does NOT cover web/: Next generates its own
-      # tsconfig, which is not in the root project's references. So `next build`
-      # is the only thing that type-checks the web app — and until now CI never
-      # ran it, meaning web type errors could reach main undetected. Two real
-      # bugs were found this way in Phase 9 alone.
-      - name: Build web
-        run: npm run build --workspace web
+      # The SPA's tsc runs inside `npm run build --workspace spa` (`tsc --noEmit
+      # && vite build`); its tsconfig is standalone, not in the root project's
+      # references, so `npm run typecheck` alone would let spa type errors
+      # reach main undetected — the reason CI has built the front end here
+      # since Phase 9.
+      # The backend: format, vet and the Go tests (DB tests use TEST_DATABASE_URL).
+      # -p 1 because several packages create and drop scratch databases on the
+      # one server. `-tags nodynamic` is required by the build.
+      - name: Go (gofmt, vet, test)
+        working-directory: api-go
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet -tags nodynamic ./...
+          go test -tags nodynamic -p 1 ./...
+
+      # The black-box HTTP contract suite against the real binary.
+      - name: API contract suite
+        run: npm run build:api && npm run test:contract
+
+      - name: Build the SPA
+        run: npm run build --workspace spa
 
       - name: Check generated API types are up-to-date
         run: npm run gen:api:check
@@ -86,9 +110,10 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      # playwright.config.ts's webServer entries do their own `npm run
-      # migrate` + `node tools/src/e2e-seed.ts` + build/start of both the API
-      # and the web app against TEST_DATABASE_URL (already set at job level,
-      # above) — this step needs nothing beyond the browser install above.
+      # playwright.config.ts's webServer entry does its own `npm run migrate` +
+      # e2e-seed + build of the SPA, then starts the Go binary (which serves
+      # both the API and that SPA) against TEST_DATABASE_URL (already set at
+      # job level, above) — this step needs nothing beyond the browser install
+      # above.
       - name: E2E tests (Playwright)
         run: npx playwright test

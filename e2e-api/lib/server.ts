@@ -5,8 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Booting the API under test. This talks to it the way an operator does —
-// `node api/src/index.ts` with environment variables — never by importing its
-// modules, which is what lets this suite outlive the Go port of api/.
+// the `learn-api` binary with environment variables — never by importing its
+// modules, which is what lets this suite stay independent of the server's
+// implementation language.
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -59,10 +60,10 @@ function signingKeyEnv(): Record<string, string> {
 
 const BOOT_TIMEOUT_MS = 30_000;
 
-/** The command line the harness spawns, overridable for the Go binary. */
+/** The command line the harness spawns. LEARN_API_CMD overrides it. */
 function apiArgv(): string[] {
   const raw = process.env.LEARN_API_CMD?.trim();
-  if (!raw) return ['node', 'api/src/index.ts'];
+  if (!raw) return ['api-go/bin/learn-api'];
   // Shell-ish split on whitespace; quoted forms are deliberately unsupported
   // — paths with spaces do not belong in this variable.
   return raw.split(/\s+/);

@@ -7,7 +7,7 @@
  * `DegreeList` component — full per-requirement detail (`required`,
  * `electives`, `satisfiable`), including a degree at 0% with every
  * prerequisite pill still unchecked. That is the one thing the public
- * payload cannot show: `api/src/profile/serialize.ts` documents that the
+ * payload cannot show: `api-go/internal/profiles/serialize.go` documents that the
  * per-requirement breakdown is "instance curriculum detail rather than
  * something the account holder opted to publish about themselves", so
  * `ProfileDegree` carries only `earned`/`percent`, never `required`.
@@ -18,7 +18,7 @@
  * word) minus the requirement pills the data does not carry.
  *
  * WHY `ownerDegrees` IS FILTERED BEFORE IT IS TREATED AS CONTENT.
- * `/api/v1/me/degrees` (`listDegreeProgress`, api/src/progression/views.ts)
+ * `/api/v1/me/degrees` (`listDegreeProgress`, api-go/internal/progression/views.go)
  * joins EVERY row of `degrees` against the caller — degrees are
  * instance-wide curriculum objects, not enrolments, so there is no per-user
  * scoping in that query at all. Read naively, that means the OWNER branch
@@ -27,7 +27,7 @@
  * still gets a "0% complete" entry. That is precisely the fixture collision
  * profile-empty.spec.ts exists to catch (`avatarUser`, an account with
  * nothing in it) and viewport.spec.ts / a11y.spec.ts share (`viewportUser`,
- * viewing its own profile as owner) — see tools/src/e2e-seed.ts's own
+ * viewing its own profile as owner) — see api-go/internal/e2eseed's own
  * comment on `E2E_DEGREE_SLUG`.
  *
  * `hasRealProgress` is deliberately narrower than the artboard's "a

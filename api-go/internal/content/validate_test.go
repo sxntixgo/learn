@@ -7,7 +7,7 @@ import (
 )
 
 // Golden vectors for validate.ts: the SAME inputs run through AJV 2020 with
-// {allErrors, strict, discriminator} in api/src/content/validate.ts produced
+// {allErrors, strict, discriminator} in internal/content produced
 // testdata/validate.json; the Go port must reproduce every result exactly —
 // same validity verdict, same error list in the same order, same AJV wording.
 // The messages are user-facing (design §8: "every failure names file, line,

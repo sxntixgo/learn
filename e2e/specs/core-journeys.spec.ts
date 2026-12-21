@@ -9,7 +9,7 @@ import type { E2eFixtures } from '../fixtures.ts';
 // session/enrolment the previous step produced): splitting it into
 // independently-runnable tests would mean either re-registering a fresh
 // account per test (burning the one seeded invite, since a platform invite
-// is single-use and tools/src/e2e-seed.ts only issues one per seed run) or
+// is single-use and api-go/internal/e2eseed only issues one per seed run) or
 // smuggling session state between tests, which is worse than one spec that
 // tells the same story a real visitor lives through. `test.step` keeps each
 // stage separately reported so a break is still easy to localise.

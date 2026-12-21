@@ -3,30 +3,26 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * Gate 6's outstanding item: **open the app in a real browser with the CSP
  * on.** Until now the policy was verified structurally only —
- * `web/src/lib/csp.test.ts` asserts which directives the string contains,
+ * `api-go/internal/webui` asserts which directives the string contains,
  * which is a statement about a string, not about a browser. A policy can be
  * word-perfect and still break the app, or be silently inert, and neither
  * shows up in a unit test.
  *
- * It is also the check that de-risks the Next 15 → 16 upgrade. Next stamps
- * the per-request nonce onto its own inline bootstrap scripts by reading the
- * `content-security-policy` REQUEST header that `web/proxy.ts` sets. That is
- * an undocumented-looking handshake between our code and the framework's, it
- * is the reason `script-src` can omit `'unsafe-inline'`, and the file it
- * lives in was renamed by the upgrade. If a future version stops honouring
- * it, the symptom is a blank interactive app — which this file catches and a
- * string assertion cannot.
+ * The served document now comes from the Go binary (the SPA plus its own
+ * static assets on one origin), so `script-src` is exactly `'self'`: no
+ * inline scripts to authorise, nothing for a per-request nonce to protect.
+ * That makes this file's job narrower than it was under server rendering,
+ * not smaller — a blank page or a blocked subresource still only shows up
+ * here.
  *
  * WHY EACH ASSERTION IS HERE, rather than just "no violations":
  *
  *  - "No violations" alone is satisfiable by a page that loaded nothing.
- *    `hydrated()` proves the framework's nonce'd scripts actually EXECUTED,
- *    so a green run means the policy is both enforced and survivable.
- *  - The nonce is compared between the response header and the DOM. A
- *    mismatch means `'strict-dynamic'` grants nothing and the app is running
- *    on some other allowance.
- *  - Each nonce must be fresh. A per-deploy constant would let an injected
- *    script carry a nonce copied from any earlier page.
+ *    `hydrated()` proves the bundle actually EXECUTED and rendered into
+ *    #root, so a green run means the policy is both enforced and survivable.
+ *  - The policy itself is pinned: `script-src 'self'` with zero inline
+ *    scripts in the document. If an inline script or a foreign origin creeps
+ *    back in, either this assertion or the violation collector catches it.
  */
 
 // Routes chosen for the distinct things they make the browser load: the
@@ -67,31 +63,22 @@ async function collectViolations(page: Page): Promise<Violation[]> {
   return violations;
 }
 
-const SPA = process.env.E2E_WEB === 'spa';
-
 /**
- * True once the app's own scripts have run. Next: its bootstrap array exists
- * (the nonce worked). SPA: React rendered into #root (script-src 'self' let
- * the bundle run; there is no inline script and no nonce to hand out).
+ * True once the app's own scripts have run: React rendered into #root
+ * (script-src 'self' let the bundle run; there is no inline script and no
+ * nonce to hand out).
  */
 async function hydrated(page: Page): Promise<boolean> {
   return page
     .waitForFunction(
-      (spa) =>
-        spa
-          ? (document.getElementById('root')?.childElementCount ?? 0) > 0
-          : Array.isArray((window as unknown as { __next_f?: unknown }).__next_f),
-      SPA,
+      () => (document.getElementById('root')?.childElementCount ?? 0) > 0,
+      undefined,
       { timeout: 10_000 }
     )
     .then(
       () => true,
       () => false
     );
-}
-
-function nonceFromHeader(csp: string): string | undefined {
-  return csp.match(/'nonce-([^']+)'/)?.[1];
 }
 
 test.describe('the CSP, as a browser actually applies it', () => {
@@ -108,16 +95,15 @@ test.describe('the CSP, as a browser actually applies it', () => {
 
       expect(
         await hydrated(page),
-        `${route}: Next's bootstrap scripts never ran. The nonce handshake in web/proxy.ts is broken — ` +
-          `script-src blocked the framework's own inline scripts.`
+        `${route}: the app's own scripts never ran — script-src blocked ` +
+          `the bundle it is supposed to allow.`
       ).toBe(true);
 
       expect(violations, `${route} reported CSP violations`).toEqual([]);
     });
   }
 
-  test('the SPA policy allows no inline or foreign script at all', async ({ page }) => {
-    test.skip(!SPA, 'Next authorises its inline bootstrap with a nonce instead (tests below)');
+  test('the policy allows no inline or foreign script at all', async ({ page }) => {
     const response = await page.goto('/');
     const csp = response!.headers()['content-security-policy']!;
     const scriptSrc = csp
@@ -129,36 +115,6 @@ test.describe('the CSP, as a browser actually applies it', () => {
       () => [...document.querySelectorAll('script:not([src])')].length
     );
     expect(inline, 'the served document carries an inline script').toBe(0);
-  });
-
-  test('the nonce in the header is the nonce on the scripts', async ({ page }) => {
-    test.skip(SPA, 'the SPA has no nonce: script-src is exactly self');
-    const response = await page.goto('/');
-    const csp = response!.headers()['content-security-policy']!;
-    const headerNonce = nonceFromHeader(csp);
-    expect(headerNonce, 'no nonce in the served CSP').toBeTruthy();
-
-    // Read the IDL property, not the attribute: browsers blank the `nonce`
-    // content attribute after parsing precisely so that a script cannot
-    // exfiltrate it by reading the DOM.
-    const domNonces = await page.evaluate(() =>
-      [...document.querySelectorAll('script')].map((s) => s.nonce).filter((n): n is string => !!n)
-    );
-
-    expect(domNonces.length, 'Next stamped the nonce onto none of its scripts').toBeGreaterThan(0);
-    expect([...new Set(domNonces)]).toEqual([headerNonce]);
-  });
-
-  test('every request gets a fresh nonce', async ({ page }) => {
-    test.skip(SPA, 'the SPA has no nonce: script-src is exactly self');
-    const seen = new Set<string>();
-    for (let i = 0; i < 3; i += 1) {
-      const response = await page.goto('/login', { waitUntil: 'commit' });
-      const nonce = nonceFromHeader(response!.headers()['content-security-policy'] ?? '');
-      expect(nonce).toBeTruthy();
-      seen.add(nonce!);
-    }
-    expect(seen.size, 'the same nonce was reused across requests').toBe(3);
   });
 
   test('the web app manifest is fetchable under the policy (Phase 14)', async ({

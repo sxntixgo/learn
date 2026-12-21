@@ -3,7 +3,7 @@ import { test, expect, type Browser, type BrowserContext, type Locator, type Pag
 import AxeBuilder from '@axe-core/playwright';
 import type { E2eFixtures } from '../fixtures.ts';
 import { E2E_DEGREE_TITLE } from '../fixtures.ts';
-import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
+import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
 /*
  * HOME (M1 wide, P2 narrow) — the merged screen, measured.
@@ -24,20 +24,20 @@ import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
  * and it signs in as `viewportUser` — an account with no enrolment, whose
  * Home is therefore the EMPTY state. Home's artboard is a populated screen;
  * proving it needs a populated account, which is `homeUser`
- * (tools/src/e2e-seed.ts, and see its comment for why it is dedicated).
+ * (api-go/internal/e2eseed, and see its comment for why it is dedicated).
  *
  * THE TIER BOUNDARY IS IMPORTED, NOT TYPED. `NAV_SIDEBAR_FROM_PX` is the
  * TypeScript half of the 1024px constant documented in
- * app/_shell/nav.module.css's header, and web/src/lib/heatmap.test.ts pins
+ * spa/src/shell/nav.module.css's header, and spa/src/lib/heatmap.test.ts pins
  * the two together. Writing `1024` here — or, as three specs used to,
  * `768` — would make this file the next thing to drift when the boundary
  * moves.
  *
  * DEGREE PROGRESS IS NOW ASSERTED HERE (Phase 4). Degrees are GLOBAL
- * definitions: `listDegreeProgress` (api/src/progression/views.ts) joins
+ * definitions: `listDegreeProgress` (api-go/internal/progression/views.go) joins
  * every row of `degrees` against the viewer, so seeding one puts a nonempty
  * `/me/degrees` response on every account, not just `homeUser`'s.
- * `tools/src/e2e-seed.ts`'s `E2E_DEGREE_SLUG` names `E2E_COURSE_SLUG` as its
+ * `api-go/internal/e2eseed`'s `E2E_DEGREE_SLUG` names `E2E_COURSE_SLUG` as its
  * sole requirement, which gives `homeUser` — enrolled, nothing finished — a
  * real "0 of 1 courses complete" card, the artboard's not-started state.
  * The collision this would otherwise cause on `profile-empty.spec.ts`'s
@@ -47,7 +47,7 @@ import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
  * only counts as owner content once there is something real toward it
  * (earned, or `percent > 0`), so an account that has never touched
  * `E2E_COURSE_SLUG` still sees nothing. The card's pure derivations stay
- * covered without a browser in web/src/lib/home.test.ts (`degreeTally`,
+ * covered without a browser in spa/src/lib/home.test.ts (`degreeTally`,
  * `pickDegree`); this file is what proves the real fixture renders it.
  */
 

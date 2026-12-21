@@ -220,7 +220,7 @@ test.describe('the wide-tier rail and the banner it hangs from', () => {
   test('1440: the rail lists the enrolled courses with their progress', async ({ browser }) => {
     // A different fixture on purpose: `viewportUser` holds no enrollment, and
     // `feedUser` is the seeded student who is enrolled with nothing completed
-    // (tools/src/e2e-seed.ts). The rail must list a course you have not
+    // (api-go/internal/e2eseed). The rail must list a course you have not
     // started — that is the difference between this list and the profile's,
     // which publishes only what is completed or in progress.
     await wide(browser, { width: 1440, height: 900 }, fixtures.feedUser, async (page) => {

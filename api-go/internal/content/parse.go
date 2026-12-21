@@ -1,6 +1,6 @@
 package content
 
-// ParseLesson is the Go port of api/src/content/parse.ts: markdown in, title +
+// ParseLesson is the Go port of the retired Node implementation: markdown in, title +
 // typed block array out. The two halves mirror the TS pipeline exactly —
 // CommonMark structure from goldmark (the TS side runs remark-parse with NO GFM
 // extensions, so ~~strikethrough~~ and pipe tables stay literal), and prose

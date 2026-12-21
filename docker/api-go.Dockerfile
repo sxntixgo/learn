@@ -2,11 +2,11 @@
 # like every other docker/*.Dockerfile here:
 #   docker build -f docker/api-go.Dockerfile .
 #
-# The Fastify image (api.Dockerfile) carries node_modules, a repo tree and git
-# because its code reads schemas/ from disk and shells out to clone. Only the
-# git part applies here too — internal/content/clone.ts's Go port spawns git at
-# runtime for admin imports (the final stage spells out why). Everything else:
-# the binary is static and db/migrations are EMBEDDED in it (internal/migrate's
+# The Fastify image this replaced carried node_modules, a repo tree and git,
+# because its code read schemas/ from disk and shelled out to clone. Only the
+# git part applies here too — internal/content/clone.go spawns git at runtime
+# for admin imports (the final stage spells out why). Everything else: the
+# binary is static and the migrations are EMBEDDED in it (internal/migrate's
 # go:embed copy), so no other file of ours belongs in this image.
 
 # The SPA (spa/, docs/plans/2026-12-18-web-spa-plan.md): built here, served by
@@ -40,10 +40,9 @@ RUN CGO_ENABLED=0 GOOS=linux go build -tags nodynamic -trimpath -ldflags "-s -w"
 
 # Alpine 3.21, not distroless: internal/content/clone.go SPAWNS `git` at runtime
 # for admin imports, so this stage must be able to install it — alpine's git also
-# pulls the openssh-client that ssh:// remotes need (the same two-line reason
-# api.Dockerfile installs git). The binary itself is static and db/migrations are
-# EMBEDDED in it (internal/migrate's go:embed copy), so this stage still carries
-# no other file of ours.
+# pulls the openssh-client that ssh:// remotes need. The binary itself is static
+# and the migrations are EMBEDDED in it (internal/migrate's go:embed copy), so
+# this stage still carries no other file of ours.
 FROM alpine:3.21
 
 RUN apk add --no-cache git ca-certificates
@@ -61,9 +60,10 @@ USER 65532:65532
 
 ENTRYPOINT ["/learn-api"]
 
-# Same timings as api.Dockerfile so both flavours present one behaviour to
-# `docker ps`; the probe is the compiled-in subcommand (see internal/healthcheck),
-# which replaces curl — this image installs no curl, and the node image's
-# comment on why an inline probe was a mistake applies doubly here.
+# Timings match what the Fastify image used, so both flavours present one
+# behaviour to `docker ps`; the probe is the compiled-in subcommand (see
+# internal/healthcheck), which replaces curl — this image installs no curl, and
+# the old node image's comment on why an inline probe was a mistake applies
+# doubly here.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["/learn-api", "healthcheck"]

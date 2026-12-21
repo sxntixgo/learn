@@ -1,9 +1,9 @@
 package content
 
-// Go port of api/src/content/manifest.ts — manifest loading, the single path
+// Go port of the retired Node implementation — manifest loading, the single path
 // chokepoint (design §8.1), chart CSV sidecar resolution and the end-to-end
 // course loader. Error strings are output contracts here: validate-dir prefixes
-// them, loadCourse wraps them and tools/src/validate.ts prints them verbatim, so
+// them, loadCourse wraps them and the Node-era validate script prints them verbatim, so
 // they mirror the TypeScript character for character.
 
 import (

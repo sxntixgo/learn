@@ -1,4 +1,4 @@
-// Package adminimports ports api/src/routes/admin.ts — the streamed
+// Package adminimports ports the retired Node API — the streamed
 // content-import endpoint and its run history (design §8, §14 item 6).
 //
 // THE STREAM IS THE CONTRACT (§8's "no job queue"): an import is a seconds-

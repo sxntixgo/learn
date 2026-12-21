@@ -236,14 +236,14 @@ export default function Nav({
   // Task D: "do not render nav destinations that only work when
   // authenticated." Every current destination requires a session — Catalog
   // included, since course:list denies the anonymous actor outright
-  // (api/src/policy/can.ts) — so a signed-out visitor has nothing this nav
+  // (api-go/internal/policy/can.go) — so a signed-out visitor has nothing this nav
   // could usefully point at. TopBar's Sign-in link is the only navigation
   // offered instead, and it renders no hamburger for the same reason.
   if (!signedIn) return null;
 
   // Design §9.4 / the grading UI brief: "a Grading destination for
   // teachers; do not show it to students." visibleNavDestinations is the
-  // one tested place that decision lives (web/src/lib/nav.ts).
+  // one tested place that decision lives (spa/src/lib/nav.ts).
   const destinations = visibleNavDestinations(audience);
 
   return (

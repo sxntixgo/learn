@@ -1,4 +1,4 @@
-// Package pgconn is the Go port of tools/src/pg-conn.ts: the minimal
+// Package pgconn is the Go port of the retired Node implementation: the minimal
 // postgres connection-string parsing shared by the backup and restore CLIs.
 //
 // Both need to invoke pg_dump/pg_restore, which take host/port/user/dbname as

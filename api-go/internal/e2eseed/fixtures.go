@@ -1,4 +1,4 @@
-// Package e2eseed is the Go port of tools/src/e2e-seed.ts: it creates the
+// Package e2eseed is the Go port of the retired Node implementation: it creates the
 // fixture data the Playwright suite in e2e/ expects (admin, courses, invites)
 // and writes a manifest with the generated identifiers to e2e/.fixtures.json.
 // It exists so the webServer seed step needs no Node runtime at all — one
@@ -84,9 +84,8 @@ type ModuleRef struct {
 }
 
 // LoadFixtures reads and decodes the fixture file. The path is exactly as
-// given (Playwright's webServer, the npm scripts and
-// testdata/compare_e2e_seed.sh all run from the repo root, where the default
-// resolves).
+// given (Playwright's webServer and the npm scripts all run from the repo
+// root, where the default resolves).
 func LoadFixtures(path string) (*Fixtures, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {

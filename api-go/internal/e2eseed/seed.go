@@ -1,5 +1,5 @@
 // The port of seedE2eFixtures and every ensure*/issue*/clear* helper beside it
-// in tools/src/e2e-seed.ts. Each function's long WHY lives with its
+// in the Node-era e2e-seed script. Each function's long WHY lives with its
 // counterpart there (and, for the identifiers, in e2e/fixtures.json); this
 // file keeps only what differs on this side of the port. Seed ORDER is part
 // of the contract — clearAccumulatedAccounts must run after the truncate that
@@ -23,14 +23,14 @@ import (
 )
 
 // devActorID is the uuid migration 0004 seeds as DEV_ACTOR — the one account
-// that must survive a reset (same constant, same reason, tools/src/e2e-seed.ts).
+// that must survive a reset (same constant, same reason, the Node-era e2e-seed script).
 const devActorID = "00000000-0000-0000-0000-000000000001"
 
 // Manifest mirrors the object seedE2eFixtures returns and JSON.stringify
 // writes to e2e/.fixtures.json. Field order here IS that literal's key order
 // (deletableUser before avatarUser even though ensureAvatarUser runs first),
-// because testdata/compare_e2e_seed.sh diffs the two manifests as text. The
-// nested shapes mirror the entry shapes there: {email,password} for the three
+// inherited from the retired Node seeder's object literal, whose manifest this
+// mirrors key for key. The nested shapes mirror the entry shapes there: {email,password} for the three
 // sign-in-only accounts, {email,password,handle} for the five the specs edit,
 // invite triples, and a11yInvite's lone acceptPath.
 type (
@@ -127,7 +127,7 @@ func ensureCourseModuleLesson(ctx context.Context, q db.Querier, f Fixtures) (co
 }
 
 // upsertLesson parses markdown with the real content parser (content.ParseLesson,
-// ported from api/src/content/parse.ts) and hashes the source exactly like the
+// ported from the retired Node implementation) and hashes the source exactly like the
 // TS original's createHash('sha256'). kind is "" for the reader lesson (the
 // column default — omitted from the statement, as there) or "exercise" for
 // the graded one; the two statements are the TS original's two statements.
@@ -351,7 +351,7 @@ func ensureStudent(ctx context.Context, conn *pgxpool.Conn, a Account, courseId 
 // but snapshot_hash hashes the pre-submission JSON text — Go map iteration
 // order differs from V8 insertion order, so this hash is self-consistent here
 // and matches the Node seeder's byte-for-byte nowhere (and must not: each row
-// agrees with its own snapshot). compare_e2e_seed.sh masks it.
+// agrees with its own snapshot). Nothing outside compares these hashes now.
 func ensureExerciseSubmission(ctx context.Context, q db.Querier, f Fixtures, courseID, studentUserID string) (string, error) {
 	var moduleID string
 	err := q.QueryRow(ctx, `

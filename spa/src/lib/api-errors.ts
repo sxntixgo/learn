@@ -1,5 +1,5 @@
 /*
- * How web/src/lib/api.ts turns an API response status into something a
+ * How spa/src/lib/api.ts turns an API response status into something a
  * Server Component can act on, instead of the blanket `throw new Error(...)`
  * every fetch helper used to do (the bug this fixes: a 403 from can() became
  * an unhandled exception and Next rendered a 500 for anyone not signed in).
@@ -10,7 +10,7 @@
  */
 
 /**
- * Thrown by web/src/lib/api.ts when the API answers 401 or 403. A page that
+ * Thrown by spa/src/lib/api.ts when the API answers 401 or 403. A page that
  * needs a session catches this and redirects to /login?next=<path> (Task B);
  * it is a real Error subclass so callers that already do
  * `err instanceof Error ? err.message : ...` (the enrol/publish Server
@@ -51,7 +51,7 @@ export class ForbiddenError extends AuthRequiredError {
 export type FetchOutcome = 'ok' | 'auth-required' | 'forbidden' | 'not-found' | 'error';
 
 /**
- * Classifies an HTTP status for the API client (web/src/lib/api.ts):
+ * Classifies an HTTP status for the API client (spa/src/lib/api.ts):
  *   - 2xx is `ok`.
  *   - 401 is `auth-required` — there is no session. Sign in.
  *   - 403 is `forbidden` — there IS a session and it does not reach this

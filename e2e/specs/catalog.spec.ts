@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
 import { E2E_COURSE_TAG } from '../fixtures.ts';
-import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
+import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
 // Phase 15 task 1's proof-of-life spec.
 //
@@ -15,8 +15,8 @@ import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
 // An anonymous visit to `/` is the smallest true end-to-end check available.
 // The catalog page's own server-side render calls the real API
 // (`fetchCourses`, web/app/page.tsx) with no session — `course:list`
-// (api/src/policy/can.ts) has no anonymous case at all — so the API refuses
-// it and web/src/lib/require-auth.ts redirects to `/login`. That round trip
+// (api-go/internal/policy/can.go) has no anonymous case at all — so the API refuses
+// it and spa/src/lib/require-auth.ts redirects to `/login`. That round trip
 // only completes if the built web app, the real API server, and the seeded
 // Postgres database (playwright.config.ts's webServer entries) are all
 // actually up and wired together; nothing here is mocked or stubbed.
@@ -52,7 +52,7 @@ test('an anonymous visit to the catalog redirects to sign in', async ({ page }) 
  *
  * WHY THE FILTER IS EXERCISED WITH ONE TAG, NOT FIVE COURSES. The extracted
  * spec's "all five courses" describes the ARTBOARD's mock content, not a
- * fixture this repo owns — tools/src/e2e-seed.ts seeds one course
+ * fixture this repo owns — api-go/internal/e2eseed seeds one course
  * end-to-end (module, lesson, enrollments, submissions all key off it), and
  * duplicating that machinery for a second course was judged out of
  * proportion to what this file needs to prove: that `?tag=` actually

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
-import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
+import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
 /*
  * Design-import plan, Phase 5: "Grading queue + grading view"
@@ -22,7 +22,7 @@ import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
  * `toBeVisible()` just fine), and the tier is read from
  * `NAV_SIDEBAR_FROM_PX`, never a typed width literal.
  *
- * Sign in as `teacherUser` (tools/src/e2e-seed.ts), the fixture that owns
+ * Sign in as `teacherUser` (api-go/internal/e2eseed), the fixture that owns
  * the seeded course and its one submitted exercise (`exerciseSubmission`).
  * Serial + one `beforeAll` login, the same reasoning course.spec.ts and
  * search.spec.ts give: concurrent Argon2id logins reproduced a flake in
@@ -109,7 +109,7 @@ test.describe('grading queue', () => {
     test(`renders with no horizontal scroll at ${width} (${name})`, async ({ browser, baseURL }) => {
       await withTeacher(browser, baseURL, { width, height }, '/grading', async (page) => {
         await expect(page.getByRole('heading', { name: 'Grading queue', level: 1 })).toBeVisible();
-        // The seeded exerciseSubmission (tools/src/e2e-seed.ts) is the one
+        // The seeded exerciseSubmission (api-go/internal/e2eseed) is the one
         // item on the queue — its lesson title is "Add two numbers".
         const link = page.getByRole('link', { name: /Add two numbers/ });
         await expect(link).toHaveCount(1);

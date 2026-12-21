@@ -7,10 +7,10 @@ import (
 	"testing"
 )
 
-// matrix_test.go is the contract between api/src/policy/can.ts and this port.
-// testdata/matrix.json is extracted from can.ts by gen_matrix_test.mjs; if a
-// cell here disagrees, one of the two implementations drifted and the fix is
-// to re-run the generator with the TS change — never to edit the JSON by hand.
+// matrix_test.go is the contract between internal/policy and this port.
+// testdata/matrix.json was extracted from the retired TypeScript can.ts by its
+// generator; it is now fixed data. If a cell here disagrees, one side drifted —
+// edit the JSON in the same commit that changes can.go's row it touches.
 
 type matrixFile struct {
 	Actions map[string]struct {
@@ -25,7 +25,7 @@ func loadMatrix(t *testing.T) matrixFile {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/matrix.json")
 	if err != nil {
-		t.Fatalf("testdata/matrix.json missing (run: node internal/policy/gen_matrix_test.mjs): %v", err)
+		t.Fatalf("testdata/matrix.json missing: %v", err)
 	}
 	var f matrixFile
 	if err := json.Unmarshal(raw, &f); err != nil {

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// Port of the allowlist half of api/src/content/clone.test.ts: every refusal
+// Port of the allowlist half of internal/content: every refusal
 // carries its own exact wording, and the ONLY way a file:// URL passes is the
 // code-level switch (the same argument CloneOptions.AllowFileUrl makes in TS —
 // no request body can set it).
@@ -103,7 +103,7 @@ func TestAssertAllowedRepoURLFileSwitch(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Cloning for real. Hermetic like api/src/content/clone.test.ts: file:// bare
+// Cloning for real. Hermetic like internal/content: file:// bare
 // repos, no network — which is exactly what AllowFileUrl exists for.
 // ---------------------------------------------------------------------------
 

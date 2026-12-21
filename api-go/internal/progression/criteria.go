@@ -1,4 +1,4 @@
-// Package progression is api/src/progression ported: the badge-criterion
+// Package progression is internal/progression ported: the badge-criterion
 // vocabulary, its evaluation against loaded facts, the fact loaders, track
 // score pooling, degree satisfaction and the award engine that writes
 // user_badges / user_degrees inside the caller's transaction (design §9).

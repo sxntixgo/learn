@@ -6,7 +6,7 @@ import type { E2eFixtures } from '../fixtures.ts';
 // Avatar uploads in a real browser (plan, Phase 12: "Avatars — generated
 // identicon plus upload pipeline").
 //
-// api/src/profile/avatar.test.ts already proves the pipeline's four
+// api-go/internal/profiles/avatar.go already proves the pipeline's four
 // acceptance criteria against the decoder. What only a browser can show is
 // the part in between: that a person can choose a file, that the face they
 // see afterwards is the one they picked, that it survives a reload and is

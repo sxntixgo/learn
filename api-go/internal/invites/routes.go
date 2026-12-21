@@ -1,4 +1,4 @@
-// Routes for invites (api/src/routes/invites.ts). The table from §12:
+// Routes for invites (internal/invites). The table from §12:
 //
 //	|                  | Admin     | Teacher          |
 //	|------------------|-----------|------------------|

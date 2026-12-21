@@ -4,7 +4,7 @@
  * as a fraction (openapi.yaml: "e.g. 0.7"), but PL6/P7's eyebrow states the
  * threshold as a whole-question count — "CHECKPOINT · 2 QUESTIONS · PASS AT
  * 2" — so this is the one place that count is derived, kept in sync with
- * how the API actually grades (`api/src/routes/quiz.ts`: `passed = score >=
+ * how the API actually grades (`api-go/internal/quiz`: `passed = score >=
  * quizBlock.pass`, where `score = correctCount / total`). The minimum
  * integer `correctCount` satisfying that is `ceil(pass * total)`; the small
  * epsilon subtracted before rounding is cheap insurance against a fraction

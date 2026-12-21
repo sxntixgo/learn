@@ -7,7 +7,7 @@ import (
 
 // Golden vectors for sanitize.ts: the SAME inputs run through
 // hast-util-from-html + hast-util-sanitize + hast-util-to-html in
-// api/src/content/sanitize.ts produced testdata/sanitize.json; the Go port must
+// internal/content produced testdata/sanitize.json; the Go port must
 // reproduce every output byte-for-byte — same elements kept or unwrapped, same
 // attributes and their order, same escaping. This is the security boundary of
 // content rendering (design §8.1), so a near-miss is a failure.

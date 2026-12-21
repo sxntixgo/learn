@@ -53,7 +53,7 @@ import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
 //     shell markup (`Nav`/`TopBar`/`Footer`), not per-route content. Most
 //     routes' own content does not change shape between 834 and 1194
 //     (Phase 6's own framing). What DOES change by role is which nav
-//     destinations and account-menu items render (`web/src/lib/nav.ts`:
+//     destinations and account-menu items render (`spa/src/lib/nav.ts`:
 //     `restrictedToTeacher`, the admin-only "Manage" section), so the
 //     representative sample below is one route per SESSION TYPE, not one
 //     route overall.
@@ -81,10 +81,10 @@ import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
 // contrast>` on its own produces no axe finding at any width, in any
 // theme, no matter how the matrix is sliced. That is exactly how the OLD
 // yellow's 2.46:1 survived 69 passing assertions before Phase 1 caught it.
-// The tests that DO cover measured contrast are `web/src/lib/palette.test.ts`
-// (a floor for every token pairing the app actually uses) and
-// `web/src/lib/home-contrast.test.ts` (the same for `color-mix()` values,
-// which no CSS lint sees either) — not this file, at any width or theme.
+// The tests that DID cover measured contrast — `palette.test.ts` (a floor
+// for every token pairing the app used) and `home-contrast.test.ts` (the
+// same for `color-mix()` values, which no CSS lint sees) — retired with the
+// SSR app; nothing else here measures colour at any width or theme.
 // ---------------------------------------------------------------------------
 //
 // AUTH — four sessions, one `beforeAll`, same reasoning as
@@ -94,7 +94,7 @@ import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
 // Argon2id hash on top of whatever core-journeys.spec.ts or
 // viewport.spec.ts are doing in their own workers at the same moment.
 // viewportUser is task 3's existing fixture, reused rather than logged into
-// twice. adminUser and teacherUser are new (tools/src/e2e-seed.ts) — the
+// twice. adminUser and teacherUser are new (api-go/internal/e2eseed) — the
 // issuer account already existed as an admin for task 2's invite and now
 // carries a password too, and the teacher is a fresh fixture that owns
 // E2E_COURSE_SLUG so /grading and the teacher half of /invites are
@@ -191,7 +191,7 @@ function assertNoViolations(results: AxeResults, label: string): void {
 // The routes are web/app/**/page.tsx (~15 files, plan's Phase 15 task 4).
 // Every one of them is reached below except the single one noted in the
 // "NOT REACHED" comment further down — the rest needed real fixtures
-// (tools/src/e2e-seed.ts: adminUser, teacherUser, a11yInvite,
+// (api-go/internal/e2eseed: adminUser, teacherUser, a11yInvite,
 // exerciseSubmission) rather than being skippable.
 // ---------------------------------------------------------------------------
 
@@ -369,13 +369,13 @@ for (const route of ROUTES) {
            * `color-contrast` on that basis, none of which describes a real
            * screen.
            *
-           * The contrast guarantees that DO matter are measured, not skipped:
-           * `web/src/lib/palette.test.ts` asserts a floor for every pairing the
-           * app actually uses (it is what caught light accent-gold at 2.84:1 and
-           * dark link at 4.07:1 in Phase 1), and `home-contrast.test.ts` does the
-           * same for `color-mix` values, which no CSS lint can see. Suppressing
-           * the rule here removes noise from a page nobody reads as UI; it does
-           * not remove coverage.
+           * The contrast guarantees that mattered were measured elsewhere:
+           * `palette.test.ts` asserted a floor for every pairing the app used
+           * (it is what caught light accent-gold at 2.84:1 and dark link at
+           * 4.07:1 in Phase 1), and `home-contrast.test.ts` did the same for
+           * `color-mix` values, which no CSS lint can see — both retired with
+           * the SSR app. Suppressing the rule here removes noise from a page
+           * nobody reads as UI; it is not what held those floors.
            */
           const builder = new AxeBuilder({ page });
           if (route.path === '/kitchen-sink') builder.disableRules(['color-contrast']);
@@ -406,7 +406,7 @@ const WIDTH_SWEEP_ROUTES: WidthSweepCase[] = [
   { name: 'sign in', path: '/login', session: 'anon', expectUrl: /\/login(\?|$)/ },
   // Teacher: nav destinations and grading-queue content differ from a student's.
   { name: 'grading queue', path: '/grading', session: 'teacher', expectUrl: /\/grading$/ },
-  // Admin: the account menu grows its "Manage" section (web/src/lib/nav.ts).
+  // Admin: the account menu grows its "Manage" section (spa/src/lib/nav.ts).
   { name: 'admin: people', path: '/admin/people', session: 'admin', expectUrl: /\/admin\/people$/ },
 ];
 
@@ -556,8 +556,8 @@ test.describe('keyboard-only traversal (plan, Phase 15 task 4: "the grid is reac
       await page.goto(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`);
 
       // The seeded lesson's first code line carries one author annotation
-      // (tools/src/e2e-seed.ts's LESSON_MARKDOWN `[!note]` marker) —
-      // describeLine (web/src/lib/annotations.ts) names the line, the line
+      // (api-go/internal/e2eseed's LESSON_MARKDOWN `[!note]` marker) —
+      // describeLine (spa/src/lib/annotations.ts) names the line, the line
       // COUNT and the annotation count in the control's own accessible
       // name. The count is 12 because the design-import annotation-overlay
       // task grew that fence from one line to twelve (see the seed's own

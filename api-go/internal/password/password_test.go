@@ -6,7 +6,7 @@ import (
 )
 
 // Generated with the exact parameters this package must reproduce, by
-// @node-rs/argon2 — the same library api/src/auth/password.ts uses. If Go's
+// @node-rs/argon2 — the same library internal/auth uses. If Go's
 // argon2.IDKey and Node's Argon2id ever disagree on a byte, verifying this
 // literal is what catches it.
 const nodeHash = "$argon2id$v=19$m=19456,t=2,p=1$VKi1wYczOsTlq6xJ80aSqg$eRy/BDgg7U3uO9uy+RaMn05L7zTPrREM1iQ2hvb0lSA"

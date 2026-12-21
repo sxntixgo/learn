@@ -1,6 +1,6 @@
 package content
 
-// Go port of api/src/content/import.ts — importing a loaded course directory
+// Go port of the retired Node implementation — importing a loaded course directory
 // into Postgres. The contract with the TypeScript side is row-level: rows,
 // upsert/skip/archive rules, advisory lock, import_runs bookkeeping and error
 // messages must match until web/ points at this API (the differential test in
@@ -69,7 +69,7 @@ type ImportResult struct {
 const advisoryLockClass = 727_284_914
 
 // ImportCourse imports an already-loaded course into the database, mirroring
-// importCourse() in api/src/content/import.ts. Parsing and writing stay
+// importCourse() in internal/content Parsing and writing stay
 // separate exactly as there: LoadCourse touches no database, this touches no
 // filesystem.
 //

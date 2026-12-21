@@ -7,7 +7,7 @@ import (
 	"math"
 )
 
-// Port of the scoring core of api/src/routes/quiz.ts. The stored lesson block
+// Port of the scoring core of the retired Node API The stored lesson block
 // carries `correct` on every quiz choice (the browser never sees it — see
 // internal/content); this package reads the RAW row on purpose, exactly as
 // quiz.ts does.

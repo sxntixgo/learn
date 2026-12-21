@@ -11,7 +11,7 @@ import styles from './catalog.module.css';
  *
  * Task E: the catalog redirects an anonymous visitor to /login rather than
  * rendering a signed-out state. This isn't a stricter choice than the API
- * makes — `course:list` (api/src/policy/can.ts) has no anonymous case at
+ * makes — `course:list` (api-go/internal/policy/can.go) has no anonymous case at
  * all, so GET /api/v1/courses already 403s for every unauthenticated
  * visitor; rendering a partial/empty catalog here would just be hiding that
  * answer behind extra UI. It also sidesteps the leak Task E warns about: an

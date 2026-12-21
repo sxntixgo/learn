@@ -47,7 +47,7 @@ async function session(): Promise<{ user: FixtureUser; client: ApiClient }> {
   return { user, client };
 }
 
-/** The identicon seed formula from api/src/profile/serialize.ts. */
+/** The identicon seed formula from api-go/internal/profiles/serialize.go. */
 function identiconSeed(userId: string): string {
   return createHash('sha256').update(`identicon:${userId}`).digest('hex').slice(0, 16);
 }
@@ -152,7 +152,7 @@ describe('GET /api/v1/profiles/:handle', () => {
     await enrolUser(db, user.id, course.id);
 
     // Enrolled with NOTHING completed is neither bucket — the section only
-    // shows started or finished courses (api/src/profile/load.ts buckets on
+    // shows started or finished courses (api-go/internal/profiles/load.go buckets on
     // completedLessons > 0 / >= total).
     const before = (await client.get(`/api/v1/profiles/${user.handle}`)).json as ProfileBody;
     const empty = before.sections.courses as { completed: unknown[]; inProgress: unknown[] };

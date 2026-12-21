@@ -33,7 +33,7 @@
  *    read 768, the exact staleness CLAUDE.md's Phase 1 carried-forward
  *    item warns about (a hardcoded literal describing a page that no
  *    longer exists). Moved to match `NAV_SIDEBAR_FROM_PX`
- *    (web/src/lib/heatmap.ts), the one documented home of that constant.
+ *    (spa/src/lib/heatmap.ts), the one documented home of that constant.
  * 3. YELLOW RETIRED, SPLIT BY WHAT IT ACTUALLY MEANS (CLAUDE.md's Phase 1
  *    carried-forward item on `--color-accent-yellow`; grading-view.module
  *    .css made the same split first — see its `.rubricInput` comment).
@@ -373,7 +373,7 @@
 }
 
 /* THE TIER BOUNDARY IS 1024px (nav.module.css's header is its one
-   documented home; NAV_SIDEBAR_FROM_PX in web/src/lib/heatmap.ts is the
+   documented home; NAV_SIDEBAR_FROM_PX in spa/src/lib/heatmap.ts is the
    same number for code that can reference a constant instead of a
    literal). Repeated here, not aliased, because CSS custom properties do
    not work in `@media` conditions — see header comment item 2 on why this

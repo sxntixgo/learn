@@ -1,4 +1,4 @@
-// Package content ports api/src/content/present.ts — the one chokepoint that
+// Package content ports internal/content — the one chokepoint that
 // keeps quiz answer keys out of page source.
 package content
 

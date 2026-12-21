@@ -1,6 +1,6 @@
 package content
 
-// ValidateCommand is the Go port of tools/src/validate.ts — `learn-api
+// ValidateCommand is the Go port of the retired Node implementation — `learn-api
 // validate <dir>` runs the same validate-only pipeline as the admin UI's
 // dry-run (design §8) against a local content directory and prints what a
 // human fixing the repo needs: every problem, in one pass, on stderr. The

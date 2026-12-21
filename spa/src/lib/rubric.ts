@@ -4,7 +4,7 @@
  * so the "is this score set complete and in range" logic is unit-tested
  * without mounting a component.
  *
- * THE RULE THIS SERVES: api/src/routes/submissions.ts's POST .../grade
+ * THE RULE THIS SERVES: api-go/internal/submissions's POST .../grade
  * refuses a `rubricScores` array that does not cover every declared
  * criterion exactly once (400) — there is no partial-score write. Losing a
  * teacher's typed-in scores to that refusal is the bug design review called

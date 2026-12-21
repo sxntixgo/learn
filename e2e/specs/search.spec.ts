@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
-import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
+import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
 // Phase 16 task 2: search UI specs. Machine-checks the plan's own
 // acceptance line — "usable at 375px; keyboard reachable; empty and
 // no-results states are real sentences" — plus the role-floor decision
-// documented in web/app/search/page.tsx and web/src/lib/nav.ts: a
+// documented in spa/src/pages/search.tsx and spa/src/lib/nav.ts: a
 // teacher-only or admin account never sees the Search nav destination, and
 // hitting the URL directly anyway gets a plain sentence rather than a
 // redirect loop.
@@ -98,7 +98,7 @@ async function withPage<T>(
   }
 }
 
-// A word from tools/src/e2e-seed.ts's LESSON_MARKDOWN prose ("seeded
+// A word from api-go/internal/e2eseed's LESSON_MARKDOWN prose ("seeded
 // fixture data for the Playwright harness") — distinctive enough not to
 // collide with anything else a local run might have seeded.
 const MATCHING_QUERY = 'seeded';
@@ -196,7 +196,7 @@ test.describe('real results, grouped by course', () => {
         `/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`,
       );
 
-      // Snippet's one permitted tag (api/src/search/query.ts's
+      // Snippet's one permitted tag (api-go/internal/search's
       // renderSnippet) actually rendered as a real element, not escaped
       // text — proves the search UI renders the highlight rather than
       // showing literal "&lt;mark&gt;" to the reader.

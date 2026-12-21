@@ -73,7 +73,7 @@ test('a section that HAS content still renders', async ({ page }) => {
   // gating were inverted or applied too broadly, this is where it shows.
   //
   // The per-section logic itself is covered exhaustively and without fixture
-  // dependencies in web/src/lib/profile-sections.test.ts, including "one
+  // dependencies in spa/src/lib/profile-sections.test.ts, including "one
   // item makes it render" for each of badges, degrees, activity and both
   // course lists. Reproducing that here would mean a sixth seeded account
   // whose only job is to own a badge — and every fixture this suite shares

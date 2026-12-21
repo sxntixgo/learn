@@ -1,8 +1,8 @@
 package content
 
-// Go port of api/src/content/repos.ts — the content_repos bookkeeping the
+// Go port of the retired Node implementation — the content_repos bookkeeping the
 // clone-and-import path needs. A local directory import records neither a
-// repo row nor a synced_at; only tools/src/import.ts --url (the clone path,
+// repo row nor a synced_at; only the Node-era import script --url (the clone path,
 // not ported) does.
 
 import (

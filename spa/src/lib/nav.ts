@@ -18,7 +18,7 @@
  * in one tested place rather than inside JSX.
  *
  * Search is restricted the same way, for a different reason: `search:query`
- * (api/src/policy/can.ts) carries exactly `course:list`'s grant — student
+ * (api-go/internal/policy/can.go) carries exactly `course:list`'s grant — student
  * only — so a teacher-only or admin account gets a 403 from the API, same
  * as it would from the catalog. Rather than surface that as an in-page
  * permission error, `restrictedToSearch` + `canSearch` hide the entry point
@@ -70,7 +70,7 @@ export interface NavDestination {
   /**
    * Phase 16. Only visible to an actor who may reach `GET /api/v1/search`
    * at all — `search:query` grants to `student` only, exactly like
-   * `course:list` (api/src/policy/can.ts), so a teacher-only or admin
+   * `course:list` (api-go/internal/policy/can.go), so a teacher-only or admin
    * account matches nothing and would only ever see a 403. Derived the
    * same way as `restrictedToTeacher`/`restrictedToInviter`: the caller
    * asks the API's own floor rather than checking a role directly, since

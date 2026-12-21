@@ -1,4 +1,4 @@
-// Package restore is the Go port of tools/src/restore.ts: `learn-api restore`
+// Package restore is the Go port of the retired Node implementation: `learn-api restore`
 // replays a pg_dump -Fc custom-format dump into a target database with
 // pg_restore, refusing non-empty targets unless --force. The refusal message,
 // usage line and exit codes mirror the Node CLI one-for-one.

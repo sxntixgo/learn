@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://learn-app.example/schemas/badge.schema.json",
   "title": "Badge definition",
-  "description": "One badge, as declared in a curriculum repo's course.yaml (design §9.3) or exported back out of the admin UI. THE CRITERIA VOCABULARY IS CLOSED: exactly the eight types below, each with its own required fields, and `additionalProperties: false` on every branch so a misspelt field is a validation error rather than a silently ignored one. Design §9.3: \"adding a ninth type is a deliberate platform change\" — which means editing this file, api/src/progression/criteria.ts, and the evaluator that reads it, together.",
+  "description": "One badge, as declared in a curriculum repo's course.yaml (design §9.3) or exported back out of the admin UI. THE CRITERIA VOCABULARY IS CLOSED: exactly the eight types below, each with its own required fields, and `additionalProperties: false` on every branch so a misspelt field is a validation error rather than a silently ignored one. Design §9.3: \"adding a ninth type is a deliberate platform change\" — which means editing this file, internal/progression, and the evaluator that reads it, together.",
   "type": "object",
   "required": ["slug", "title", "criteria"],
   "additionalProperties": false,
@@ -82,7 +82,7 @@
           }
         },
         {
-          "title": "track_score — a percentage across one track, pooling quiz answers and rubric points (see api/src/progression/track-score.ts).",
+          "title": "track_score — a percentage across one track, pooling quiz answers and rubric points (see internal/progression).",
           "type": "object",
           "required": ["type", "track", "min"],
           "additionalProperties": false,

@@ -16,7 +16,7 @@ import (
 // FailureReason maps bootstrap.ts's BootstrapFailureReason onto its HTTP
 // statuses (STATUS_BY_REASON in routes/setup.ts): invalid 400, unauthorized
 // 401, conflict 409, gone 410. The message is what the caller sees; these
-// carry it unchanged from api/src/auth/bootstrap.ts.
+// carry it unchanged from internal/auth
 type FailureReason string
 
 const (

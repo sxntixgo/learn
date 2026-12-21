@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Go port of api/src/content/csv.ts's parseChartCsv: RFC 4180 quoting, the
+// Go port of the retired Node implementation's parseChartCsv: RFC 4180 quoting, the
 // same blank-line dropping, the same error wording. manifest.ts concatenates
 // these messages onto a sidecar-path prefix, so they are importer output.
 

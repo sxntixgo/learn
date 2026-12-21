@@ -4,11 +4,11 @@
 // the Fastify side; unregistered routes answer with its 404 envelope.
 //
 // It also answers nine operational subcommands before any server state exists:
-// `migrate` (the embedded db/migrations, applied like tools/src/migrate.ts),
+// `migrate` (the embedded internal/migrate/sql files),
 // `healthcheck` (the container probe distroless has no curl for), `import`
 // (course directories), `validate` (a content directory), `scaffold` (a draft
 // course.yaml), the dev/ops trio `seed`, `backup` and `restore`, and `e2e-seed`
-// (the Playwright fixture data) — all ported from the same-named tools/src CLIs.
+// (the Playwright fixture data) — all ported from the same-named the Node-era tools CLIs.
 package main
 
 import (

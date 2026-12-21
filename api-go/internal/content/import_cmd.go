@@ -1,6 +1,6 @@
 package content
 
-// The `learn-api import` subcommand — the Go port of tools/src/import.ts's
+// The `learn-api import` subcommand — the Go port of the retired Node implementation's
 // directory mode. Every output line and exit code mirrors that CLI, so an
 // operator moving between the two implementations reads the same report; the
 // differences are only where the arguments differ: this build imports local
@@ -27,7 +27,7 @@ func formatCounts(label string, c ImportCounts) string {
 func formatSummary(slug string, counts ImportEntityCounts) string {
 	// degrees and badges print even when a manifest declares none: a row of
 	// zeroes is how an author sees that the `badges:` key they just added is
-	// not being read (tools/src/import.ts).
+	// not being read (the Node-era import script).
 	return strings.Join([]string{
 		slug + ": import ok",
 		formatCounts("courses", counts.Courses),

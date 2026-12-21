@@ -1,4 +1,4 @@
-// Package adminpeople ports api/src/routes/admin-people.ts — the roster, the
+// Package adminpeople ports internal/adminpeople — the roster, the
 // role grant/revoke, the platform invite-budget write and the audit log (design
 // §5, §5.1, §12) — plus GET /api/v1/admin/degrees from admin-badges.ts.
 //

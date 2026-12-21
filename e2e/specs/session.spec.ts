@@ -72,7 +72,7 @@ test('an expired access token is refreshed instead of ending the session', async
   // Simulated by deleting the access cookie, which is exactly what the
   // browser does at its maxAge — the refresh cookie outlives it by design.
   // A DEDICATED ACCOUNT. `login` revokes the same device's previous session
-  // (api/src/routes/auth.ts's revokeDeviceSessions), and six other specs sign
+  // (api-go/internal/auth's revokeDeviceSessions), and six other specs sign
   // in as viewportUser — any of them running concurrently revokes the family
   // this test is about, and the refresh then correctly 401s. Verified: this
   // passed alone and failed in the full suite until the account was split out.

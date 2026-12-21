@@ -1,11 +1,11 @@
-// Package policy is the port of api/src/policy/can.ts: the §5 authorization
+// Package policy is the port of the retired Node implementation: the §5 authorization
 // matrix and its single chokepoint, Can. Same action vocabulary, same cells,
 // same failure modes — a missing context denies, an unknown action denies, an
 // admin absorbs the learner roles instead of combining with them.
 //
-// testdata/matrix.json is generated from the TS source (gen_matrix_test.mjs)
-// and matrix_test.go fails if this table disagrees with it cell for cell. When
-// can.ts changes: regenerate the JSON in the same commit that edits can.go's
+// testdata/matrix.json was extracted from the retired TypeScript matrix and
+// matrix_test.go fails if this table disagrees with it cell for cell. When an
+// action's cells change: edit the JSON in the same commit that edits can.go's
 // row it touches.
 package policy
 

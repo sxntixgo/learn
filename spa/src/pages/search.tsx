@@ -8,13 +8,13 @@ import styles from './search.module.css';
 
 /*
  * Search (PL7 wide, P8 narrow — docs/design/2026-09-02-artboard-spec.md
- * §4). Ported from web/app/search/page.tsx; the copy, the two empty states
+ * §4). Ported from spa/src/pages/search.tsx; the copy, the two empty states
  * and the role-floor decision all travel unchanged.
  *
- * `search:query` (api/src/policy/can.ts) carries exactly `course:list`'s
+ * `search:query` (api-go/internal/policy/can.go) carries exactly `course:list`'s
  * grant — student only — so a teacher-only or admin account 403s here the
  * same way it would on the catalog. The Nav destination itself is hidden
- * from such an account already (web/src/lib/nav.ts's `restrictedToSearch`,
+ * from such an account already (spa/src/lib/nav.ts's `restrictedToSearch`,
  * router root route's `fetchCanSearch`); this page is the second layer, for
  * whoever reaches the URL directly anyway.
  *
@@ -39,7 +39,7 @@ import styles from './search.module.css';
  *     what to try, not a bare "No results."
  * `fetchSearch` is called unconditionally (even for a blank `q`) rather
  * than short-circuited here, because the API's own 403 floor check runs
- * before it looks at `q` (api/src/routes/search.ts) — skipping the call for
+ * before it looks at `q` (api-go/internal/search) — skipping the call for
  * a blank query would also skip the one request that proves a directly
  * visited /search still enforces the role floor.
  *
@@ -158,7 +158,7 @@ export default function SearchPage() {
                       <span className={styles.lessonTitle}>{lesson.title}</span>
                       {/*
                        * `lesson.snippet` is server-rendered by
-                       * api/src/search/query.ts's `renderSnippet`: the raw
+                       * api-go/internal/search's `renderSnippet`: the raw
                        * prose text is HTML-escaped FIRST (every `&`, `<`,
                        * `>`, `"`, `'` becomes an entity), and only THEN are
                        * the two control-character sentinels turned into

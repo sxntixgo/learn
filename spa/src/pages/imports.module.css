@@ -33,7 +33,7 @@
  *    carried-forward item warns about (a literal describing a page that no
  *    longer exists — Phase 1 moved the real tier boundary to 1024px in
  *    nav.module.css / shell.module.css). Moved to match
- *    `NAV_SIDEBAR_FROM_PX` (web/src/lib/heatmap.ts), the one documented
+ *    `NAV_SIDEBAR_FROM_PX` (spa/src/lib/heatmap.ts), the one documented
  *    home of that constant.
  * 3. YELLOW RETIRED, SPLIT BY WHAT IT ACTUALLY MEANS, checked case by case
  *    against this file rather than assumed (tokens.css: every use of
@@ -412,7 +412,7 @@
 }
 
 /* THE TIER BOUNDARY IS 1024px (nav.module.css's header is its one
-   documented home; NAV_SIDEBAR_FROM_PX in web/src/lib/heatmap.ts is the
+   documented home; NAV_SIDEBAR_FROM_PX in spa/src/lib/heatmap.ts is the
    same number for code that can reference a constant instead of a
    literal). Repeated here, not aliased, because CSS custom properties do
    not work in `@media` conditions — see header comment item 2 on why this

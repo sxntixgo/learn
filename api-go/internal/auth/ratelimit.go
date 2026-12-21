@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// LoginRateLimiter mirrors api/src/auth/rate-limit.ts exactly: two keys per
+// LoginRateLimiter mirrors internal/auth exactly: two keys per
 // attempt (ip and account), refusal if EITHER is locked, lockout doubling
 // past the threshold with a cap so the mechanism cannot become a DoS on a
 // real account. Per-process in memory — same scope note as the original:

@@ -1,6 +1,6 @@
 package content
 
-// Go port of api/src/content/run-import.ts — clone -> validate -> parse ->
+// Go port of the retired Node implementation — clone -> validate -> parse ->
 // write as one composed, streamable operation (design §8). The admin route
 // supplies the emit callback; each stage reports through it. Like the
 // TypeScript, the pipeline never throws for business failures: every such
@@ -66,7 +66,7 @@ func problemsFromError(err error) []string {
 }
 
 // preImportFailureLog builds the failed-row log payload. Key names and order
-// are what api/src/content/run-import.ts writes and admin history reads; an
+// are what internal/content writes and admin history reads; an
 // untagged inner field would serialize as "Message" — invisible to readers.
 func preImportFailureLog(problems []string) ([]byte, error) {
 	log := struct {

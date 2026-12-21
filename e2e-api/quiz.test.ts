@@ -32,7 +32,7 @@ afterAll(async () => {
 
 /**
  * The quiz these tests score against, written as literal block JSON (never
- * built through api/src/content/parse.ts): three questions, two on track
+ * built through api-go/internal/content/parse.go): three questions, two on track
  * `foundations`, one untracked; correct choices at indices 0, 1 and 2.
  */
 const QUIZ_BLOCKS = [

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Pure halves of api/src/search/query.ts: clampLimit, renderSnippet and the
+// Pure halves of internal/search: clampLimit, renderSnippet and the
 // route's parseInt-based limit parsing. The SQL itself is exercised by the
 // contract suite against the real database.
 

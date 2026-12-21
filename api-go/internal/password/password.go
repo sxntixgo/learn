@@ -1,4 +1,4 @@
-// Package password reproduces api/src/auth/password.ts byte for byte: the
+// Package password reproduces internal/auth byte for byte: the
 // same Argon2id parameters, so a hash written by the Node API verifies here
 // and vice versa — two servers fronting one database is the whole premise of
 // this rewrite. The format is the standard PHC string that @node-rs/argon2
@@ -30,12 +30,12 @@ const (
 	keyLen  = 32
 	saltLen = 32
 
-	// MaxPasswordLength is MAX_PASSWORD_LENGTH in api/src/auth/password.ts:
+	// MaxPasswordLength is MAX_PASSWORD_LENGTH in internal/auth:
 	// the cap that keeps hashing cheap on the one unauthenticated endpoint
 	// that does expensive work on request input.
 	MaxPasswordLength = 200
 
-	// MinPasswordLength is MIN_PASSWORD_LENGTH in api/src/auth/account-fields.ts:
+	// MinPasswordLength is MIN_PASSWORD_LENGTH in internal/auth:
 	// what a NEW password (signup, password change) must reach. Login never
 	// checks it — an old account may hold a shorter one.
 	MinPasswordLength = 12

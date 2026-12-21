@@ -2,7 +2,7 @@ package httpx
 
 import "net/http"
 
-// SecurityHeaders is the onSend hook of api/src/security-headers.ts: every
+// SecurityHeaders is the onSend hook of the retired Node API: every
 // response — handler-produced or framework-generated, 200 or 404 alike —
 // carries nosniff, no-referrer and DENY, and nothing but /api/v1/health is
 // exempt from the no-store pair. The comparison is against request.url

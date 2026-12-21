@@ -2810,7 +2810,7 @@ components:
         A figure block (design §6.3): the one sanctioned escape hatch for
         bespoke static SVG. `svg` is already sanitized (scripts, event
         handlers, and foreignObject stripped) by the time a lesson reaches
-        this response — see api/src/content/sanitize.ts's sanitizeSvg,
+        this response — see api-go/internal/content/sanitize.go's sanitizeSvg,
         applied at import time.
       properties:
         type:
@@ -5023,7 +5023,7 @@ components:
       description: >-
         THE CLOSED VOCABULARY (design §9.3). Exactly eight types; "adding a
         ninth is a deliberate platform change" — schemas/badge.schema.json,
-        api/src/progression/criteria.ts, and this enum move together or not
+        api-go/internal/progression/criteria.go, and this enum move together or not
         at all.
 
     BadgeCriteria:

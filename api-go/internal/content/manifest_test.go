@@ -11,8 +11,8 @@ import (
 
 // repoRoot resolves the repository root from the package directory vitest-style
 // tests run in (api-go/internal/content). Fixture directories are addressed
-// relative to it, exactly as gen_vectors.mjs addressed them when it recorded
-// manifest.json.
+// relative to it, exactly as the retired vector generator addressed them when
+// it recorded manifest.json.
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs("../../..")
@@ -23,7 +23,7 @@ func repoRoot(t *testing.T) string {
 }
 
 // reroot rewrites the machine-specific absolute paths a produced error may
-// quote into the `<root>` placeholder gen_vectors.mjs used, so the comparison
+// quote into the `<root>` placeholder the retired generator used, so the comparison
 // is exact rather than fuzzy. This is the same rewrite stripRoot() applied to
 // the recorded vectors; it only ever touches absolute paths under the repo.
 func reroot(root, s string) string {
@@ -51,7 +51,7 @@ func TestLoadCourseVectors(t *testing.T) {
 		unmarshalOrFail(t, doc["dir"], &relDir)
 
 		t.Run(relDir, func(t *testing.T) {
-			// gen_vectors.mjs called loadCourse with the ABSOLUTE directory
+			// The retired vector generator called loadCourse with the ABSOLUTE directory
 			// (path.join(fixturesRoot, name)); errors quote it verbatim.
 			dir, err := filepath.Abs(filepath.Join("../../..", relDir))
 			if err != nil {

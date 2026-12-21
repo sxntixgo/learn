@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 
 // Database administration for the contract harness. Deliberately NOT reusing
-// tools/src/migrate.ts as a module: the suite must keep working when api/ and
-// tools/ are deleted during the Go port, so migrations run as a CLI and every
-// other statement here is plain SQL over `pg`.
+// the migrate runner as a module: migrations run as a CLI (`learn-api
+// migrate`), so this suite only ever needs `pg` and plain SQL, whatever the
+// server is built from.
 
 // This file lives at <repo>/e2e-api/lib/, so the repo root is two up from here.
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -96,13 +96,13 @@ export async function dropDatabase(url: string): Promise<void> {
 }
 
 /**
- * Apply db/migrations by running a migrate CLI (never imported). Default: the
- * Node runner. LEARN_MIGRATE_CMD (whitespace-split argv, run from the repo root)
- * swaps it, e.g. `api-go/bin/learn-api migrate` once the Node API is gone.
+ * Apply the migrations by running a migrate CLI (never imported). Default:
+ * `api-go/bin/learn-api migrate`, built first with `npm run build:api`.
+ * LEARN_MIGRATE_CMD (whitespace-split argv, run from the repo root) swaps it.
  */
 export function migrate(url: string): void {
   const custom = process.env.LEARN_MIGRATE_CMD?.trim();
-  const [cmd, ...args] = custom ? custom.split(/\s+/) : ['node', 'tools/src/migrate.ts'];
+  const [cmd, ...args] = custom ? custom.split(/\s+/) : ['api-go/bin/learn-api', 'migrate'];
   const result = spawnSync(cmd as string, args, {
     cwd: REPO_ROOT,
     env: { ...process.env, DATABASE_URL: url },

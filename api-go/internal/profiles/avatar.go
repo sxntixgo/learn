@@ -18,7 +18,7 @@ import (
 	"golang.org/x/image/draw"
 )
 
-// Avatar pipeline, mirroring api/src/profile/avatar.ts step for step: sniff
+// Avatar pipeline, mirroring internal/profiles step for step: sniff
 // the magic bytes, read the header, refuse in exactly Node's order with
 // exactly its wording (avatar.test.ts asserts each), apply EXIF orientation,
 // cover-resize to 256×256 from the centre and re-encode as WebP q82.

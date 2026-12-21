@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
-import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
+import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
 /*
  * COURSE & SYLLABUS (PL3 wide, P4 narrow) — Phase 3's last remaining reading-
@@ -18,7 +18,7 @@ import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
  * so signing in as it would render this page's `.actions` with only the
  * "Enrol" button and skip `.progressSummary` entirely — `page.tsx` only
  * renders it when `progress.totalLessons > 0`, which needs an enrolment to
- * even ask the question. homeUser (tools/src/e2e-seed.ts) is already
+ * even ask the question. homeUser (api-go/internal/e2eseed) is already
  * enrolled in the seeded course with nothing completed, so it exercises the
  * "Leave course" state and a real 0%-complete progress bar without adding a
  * new fixture account for a screen that already has one to reuse.

@@ -1205,7 +1205,7 @@ export interface components {
             /** @description The chart's data points, in order */
             data: components["schemas"]["ChartDatum"][];
         };
-        /** @description A figure block (design §6.3): the one sanctioned escape hatch for bespoke static SVG. `svg` is already sanitized (scripts, event handlers, and foreignObject stripped) by the time a lesson reaches this response — see api/src/content/sanitize.ts's sanitizeSvg, applied at import time. */
+        /** @description A figure block (design §6.3): the one sanctioned escape hatch for bespoke static SVG. `svg` is already sanitized (scripts, event handlers, and foreignObject stripped) by the time a lesson reaches this response — see api-go/internal/content/sanitize.go's sanitizeSvg, applied at import time. */
         FigureBlock: {
             /**
              * @description The block type discriminator (enum property replaced by openapi-typescript)
@@ -2054,7 +2054,7 @@ export interface components {
             user: components["schemas"]["AuthUser"];
         };
         /**
-         * @description THE CLOSED VOCABULARY (design §9.3). Exactly eight types; "adding a ninth is a deliberate platform change" — schemas/badge.schema.json, api/src/progression/criteria.ts, and this enum move together or not at all.
+         * @description THE CLOSED VOCABULARY (design §9.3). Exactly eight types; "adding a ninth is a deliberate platform change" — schemas/badge.schema.json, api-go/internal/progression/criteria.go, and this enum move together or not at all.
          * @enum {string}
          */
         BadgeCriterionType: "lessons_completed" | "exercises_passed" | "course_completed" | "courses_completed" | "degree_earned" | "track_score" | "streak_days" | "perfect_quiz";

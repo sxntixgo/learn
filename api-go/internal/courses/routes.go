@@ -1,4 +1,4 @@
-// Package courses ports api/src/routes/courses.ts: the catalog, course and
+// Package courses ports internal/courses: the catalog, course and
 // lesson pages, the owner/operator manage views, self-service enrolment and
 // the publish/transfer PATCH. Queries, check order and response shapes are
 // ported row-for-row from the TS source — including its quirks (the catalog's

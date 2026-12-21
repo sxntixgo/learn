@@ -1,4 +1,4 @@
-// Package quiz is the Go port of api/src/routes/quiz.ts: POST a graded answer
+// Package quiz is the Go port of the retired Node implementation: POST a graded answer
 // sheet, get back per-question results, per-track scores and the pass/fail
 // decision. Grading happens server-side against the lesson's STORED blocks —
 // which carry `correct`, stripped from every content response — so this route

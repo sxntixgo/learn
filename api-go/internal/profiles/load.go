@@ -8,7 +8,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/db"
 )
 
-// The activity-calendar helpers of api/src/activity/{heatmap,streaks,day-keys}.ts
+// The activity-calendar helpers of the retired Node API{heatmap,streaks,day-keys}.ts
 // and the section-composing loadProfileModel from profile/load.ts. Day keys are
 // "YYYY-MM-DD" local dates; addDaysToKey shifts them in UTC exactly like the
 // Date.UTC + setUTCDate it ports (a DST day is still one calendar day).

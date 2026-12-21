@@ -3,9 +3,8 @@ package migrate
 import (
 	"bytes"
 	"context"
+	"io/fs"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -44,13 +43,13 @@ func resetSchema(t *testing.T, url string) {
 	}
 }
 
-// wantVersions lists db/migrations from the repository — the same set the
-// drift test pins to sql/ — in runner order.
+// wantVersions lists the embedded migrations — they are the source of truth
+// now that api-go/internal/migrate/sql is the only copy — in runner order.
 func wantVersions(t *testing.T) []string {
 	t.Helper()
-	entries, err := os.ReadDir(filepath.Join(repoRoot(), "db", "migrations"))
+	entries, err := fs.ReadDir(Embedded(), ".")
 	if err != nil {
-		t.Fatalf("reading db/migrations: %v", err)
+		t.Fatalf("reading embedded sql: %v", err)
 	}
 	var names []string
 	for _, e := range entries {
@@ -89,40 +88,9 @@ func TestFreshDatabaseAppliesAllThenNothing(t *testing.T) {
 	}
 }
 
-// TestNodeMigratedDatabaseAppliesNothing is the interop proof: after the
-// TypeScript runner has migrated a database, the Go run finds every version
-// already recorded — which only holds if both use the same table, the same
-// version naming and the same file set.
-func TestNodeMigratedDatabaseAppliesNothing(t *testing.T) {
-	url := testDatabaseURL(t)
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skipf("node is not installed: %v", err)
-	}
-
-	resetSchema(t, url)
-	nodeCmd := exec.Command(node, "tools/src/migrate.ts")
-	// The repo root like the contract harness runs it, and OUR database: a bare
-	// inherit would hand migrate.ts the shell's DATABASE_URL (learn_dev).
-	nodeCmd.Dir = repoRoot()
-	nodeCmd.Env = append(os.Environ(), "DATABASE_URL="+url)
-	out, err := nodeCmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("node tools/src/migrate.ts: %v\n%s", err, out)
-	}
-
-	applied, err := Run(context.Background(), url, nil)
-	if err != nil {
-		t.Fatalf("go run after node: %v", err)
-	}
-	if len(applied) != 0 {
-		t.Errorf("go applied %v on a node-migrated database, want nothing", applied)
-	}
-}
-
 // TestCommandOutputAndExitCodes pins the operator-visible contract of
-// `learn-api migrate`: the same two stdout lines as tools/src/migrate.ts and
-// exit 0; unset DATABASE_URL is stderr + exit 1.
+// `learn-api migrate`: the Applied/No-migrations stdout lines and exit 0;
+// unset DATABASE_URL is stderr + exit 1.
 func TestCommandOutputAndExitCodes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 

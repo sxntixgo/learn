@@ -6,8 +6,8 @@ import { loginRedirectPath } from './next-path';
 /*
  * Task B/E: "Pages that need a session should redirect unauthenticated
  * visitors to /login?next=<path> rather than erroring." (Ported verbatim
- * from web/src/lib/require-auth.ts for the SPA; the only change is where
- * `redirect` comes from — react-router instead of next/navigation.)
+ * from the retired Next app; the only change is where `redirect` comes
+ * from — react-router instead of next/navigation.)
  *
  * Every route loader that fetches data wraps its fetch(es) in this instead
  * of calling src/lib/api.ts directly — one place to redirect on

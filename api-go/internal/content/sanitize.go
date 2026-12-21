@@ -15,14 +15,13 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Output sanitization (design §8.1), the Go port of api/src/content/sanitize.ts.
+// Output sanitization (design §8.1), the Go port of the retired Node implementation
 //
 // The policy is DATA, not code: testdata/sanitize_schemas.json holds the two
 // EFFECTIVE hast-util-sanitize schemas (the GitHub default merged with sanitize.ts's
 // bigger `strip` list, and the SVG figure schema) plus, for every hast property
 // name used in them, its real attribute spelling per namespace and its value kind.
-// Embedding that file keeps one source of truth — a change to the TS policy is a
-// regeneration (`node api-go/internal/content/testdata/gen_schemas.mjs`), not a Go edit.
+// Embedding that file keeps one source of truth — the JSON is it; changing the policy means editing that file, not Go code (its Node-era regeneration script was retired with `api/`).
 //
 // What follows reimplements the two library halves the TS pipeline runs:
 // hast-util-sanitize (allowlist walk) and hast-util-to-html (serialization).

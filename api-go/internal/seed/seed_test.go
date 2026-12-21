@@ -16,7 +16,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/migrate"
 )
 
-// Port of tools/src/seed.test.ts. The DB-backed cases drive Command itself —
+// Port of the retired Node implementation The DB-backed cases drive Command itself —
 // a test that would still pass if seed.go were deleted is not a test (the
 // vitest file says so at length, about an earlier version of itself).
 

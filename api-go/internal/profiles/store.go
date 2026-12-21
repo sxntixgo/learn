@@ -12,7 +12,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/db"
 )
 
-// SQL verbatim from api/src/profile/load.ts, avatar-store.ts and the degree
+// SQL verbatim from internal/profiles, avatar-store.ts and the degree
 // path of progression/views.ts. Timestamps are read as text already rendered
 // in ISO form (toISOString), because every consumer here only serialises them.
 

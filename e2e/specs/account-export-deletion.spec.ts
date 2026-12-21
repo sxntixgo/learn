@@ -9,7 +9,7 @@ import type { E2eFixtures } from '../fixtures.ts';
 // per-test login (each is a real Argon2id hash, deliberately expensive,
 // design §13). The one genuinely destructive test signs in on its own,
 // separately, into `fixtures.deletableUser` — a disposable account seeded
-// (tools/src/e2e-seed.ts) with no other spec depending on it, so deleting it
+// (api-go/internal/e2eseed) with no other spec depending on it, so deleting it
 // here never breaks viewport.spec.ts / a11y.spec.ts, which both depend on
 // `viewportUser` staying alive across the whole suite.
 const fixturesPath = new URL('../.fixtures.json', import.meta.url);

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Port of tools/src/backup.test.ts: both cases drive a real pg_dump against
+// Port of the retired Node implementation: both cases drive a real pg_dump against
 // TEST_DATABASE_URL, so both skip without it.
 
 func testDatabaseURL(t *testing.T) string {

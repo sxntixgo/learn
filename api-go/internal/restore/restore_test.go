@@ -20,7 +20,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/pgconn"
 )
 
-// Port of tools/src/restore.test.ts. The fixture (three scratch databases, a
+// Port of the retired Node implementation The fixture (three scratch databases, a
 // migrated + populated source) is built once in TestMain, mirroring the
 // vitest beforeAll/afterAll; every test skips when TEST_DATABASE_URL is unset.
 

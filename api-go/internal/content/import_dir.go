@@ -1,7 +1,7 @@
 package content
 
 // Directory entry point of the importer: the loading half of
-// tools/src/import.ts's pipeline (validate → load), kept separate from the
+// the Node-era import script's pipeline (validate → load), kept separate from the
 // writing half in import.go exactly as the TypeScript separates
 // validate-course-dir from import.ts. A course that fails here never opened an
 // import_runs row, because it never got far enough to try.
@@ -33,7 +33,7 @@ func indentProblems(problems []string) string {
 }
 
 // ImportFromDir loads and imports one course directory in a single call — the
-// per-directory core of tools/src/import.ts's main(). It exists for callers
+// per-directory core of the Node-era import script's main(). It exists for callers
 // (and tests) that work from a path rather than an already-loaded manifest;
 // composing LoadCourseDir + ImportCourse directly, as the `import` command
 // does so it can print validation problems itself, is just as correct.

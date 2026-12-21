@@ -3,7 +3,7 @@
  * escape hatch for bespoke static SVG. No scripts, ever.
  *
  * `svg` here has ALREADY been through sanitize.ts's `sanitizeSvg` — at
- * import time, in api/src/content/parse.ts's buildFigureBlock — so by the
+ * import time, in api-go/internal/content/parse.go's buildFigureBlock — so by the
  * time this component runs, scripts, event handlers, and `foreignObject`
  * are already gone from the stored block. Rendering it with
  * `dangerouslySetInnerHTML` here is the same trust boundary the lesson

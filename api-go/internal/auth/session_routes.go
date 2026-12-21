@@ -15,7 +15,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/policy"
 )
 
-// The session-lifecycle routes of api/src/routes/auth.ts: refresh, logout,
+// The session-lifecycle routes of internal/auth: refresh, logout,
 // logout-all and password. Route order matches the TS file; Register (login.go)
 // wires them all.
 

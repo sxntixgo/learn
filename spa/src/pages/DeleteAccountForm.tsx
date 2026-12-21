@@ -7,7 +7,7 @@
  * JS, and JS only upgrades it to update in place and disable the button
  * mid-request.
  *
- * The typed handle is checked SERVER-SIDE (api/src/routes/me.ts) — this
+ * The typed handle is checked SERVER-SIDE (api-go/internal/auth/me_routes.go) — this
  * component does not compare it against anything client-side, deliberately.
  * Requiring it here is about not surprising anyone with an accidental
  * click, not about enforcement; a stray DELETE without a body, or with the

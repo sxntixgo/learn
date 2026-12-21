@@ -5,14 +5,14 @@
  *
  * OWNER: `BadgeProgress[]` from `/api/v1/me/badges` — earned AND locked,
  * with the scalar progress toward each. Only the signed-in actor can ever
- * see this for themselves (api/src/routes/me.ts), so `page.tsx` fetches it
+ * see this for themselves (api-go/internal/auth/me_routes.go), so `page.tsx` fetches it
  * only when `profile.viewer === 'owner'` and hands it here as `ownerBadges`.
  * This is what lets the artboard's locked tiles render at all, and it needs
  * no new API surface — `/me/badges` already existed and was already tested,
  * just never rendered anywhere once the old dashboard was retired.
  *
  * EVERYONE ELSE: `ProfileBadge[]` from the profile payload itself
- * (`sections.badges`) — earned only. `api/src/profile/load.ts`'s own
+ * (`sections.badges`) — earned only. `api-go/internal/profiles/load.go`'s own
  * comment is explicit about why: "A profile shows what you have, not what
  * you are missing" (design §11). There is no locked state to show a
  * stranger, or even the account holder's own signed-in friend: nobody but
@@ -64,7 +64,7 @@ type BadgesSource = Pick<BadgesSectionProps, 'ownerBadges' | 'publicBadges'>;
  * means.
  *
  * The public branch needs no equivalent: `ProfileBadge` is earned-only by
- * design (`api/src/profile/load.ts` — "a profile shows what you have, not
+ * design (`api-go/internal/profiles/load.go` — "a profile shows what you have, not
  * what you are missing"), so a non-empty list there already means real
  * badges.
  */

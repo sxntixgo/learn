@@ -78,7 +78,7 @@ const STREAK_WEEKS = 2;
  * far through, but not WHICH LESSON IS NEXT, and answering that needs the
  * course's own manifest order (`/courses/{slug}`) and the actor's per-lesson
  * state (`/courses/{slug}/progress`). Neither route is rate-limited (only
- * `/profiles/{handle}` and login are — api/src/auth/), and they go out in
+ * `/profiles/{handle}` and login are — api-go/internal/auth/), and they go out in
  * parallel. The alternative was a seventh endpoint, and adding one is a
  * scope decision for a human, not for this task.
  */

@@ -1,4 +1,4 @@
-// Package backup is the Go port of tools/src/backup.ts: `learn-api backup`
+// Package backup is the Go port of the retired Node implementation: `learn-api backup`
 // runs pg_dump -Fc against DATABASE_URL into a timestamped file and prunes
 // the output directory down to the newest N dumps. Output lines and exit
 // codes mirror the Node CLI one-for-one.

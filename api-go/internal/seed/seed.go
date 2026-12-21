@@ -1,8 +1,8 @@
-// Package seed is the Go port of tools/src/seed.ts: `learn-api seed` inserts
+// Package seed is the Go port of the retired Node implementation: `learn-api seed` inserts
 // (or updates, by slug) one ad hoc lesson from a markdown file into a
 // disposable "scratch" course + module. Messages and exit codes mirror the
 // Node CLI one-for-one; parsing goes through internal/content, the same port
-// of api/src/content/parse.ts that `import` uses.
+// of internal/content that `import` uses.
 package seed
 
 import (
@@ -22,7 +22,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/content"
 )
 
-// Phase 2's content schema (db/migrations/0002_content_schema.sql) makes
+// Phase 2's content schema (internal/migrate/sql/0002_content_schema.sql) makes
 // lessons.course_id/module_id NOT NULL, upserted on (module_id, lesson_key)
 // — there is no real manifest-driven course here, so seed creates/reuses one
 // disposable "scratch" course + module to hang ad hoc dev/test lessons off

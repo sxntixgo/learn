@@ -7,7 +7,7 @@
  *
  * EVERYTHING IS STAGED LOCALLY UNTIL "RETURN". The grade API has no partial
  * save — every POST .../grade call moves the submission to `returned`
- * (api/src/routes/submissions.ts's own module comment: "status moves to
+ * (api-go/internal/submissions's own module comment: "status moves to
  * returned unconditionally"). So a reply, a flagged line, or a rubric score
  * is never sent the moment it is typed; they accumulate in this component's
  * own state (mirroring ExercisePanel's `annotationsRef` pattern) and go out

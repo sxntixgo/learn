@@ -13,11 +13,11 @@
  *   - dark  `--color-accent-gold-text` the doc merged two golds into one
  *   - dark  `--color-heat-0`          the artboard's own array value
  *
- * The five contrast/separation corrections were all found by
- * `web/src/lib/palette.test.ts`, which is the floor under this file: it
- * holds a role-appropriate threshold for every token here, and a token
- * with no declared role fails it. Weakening one of its floors to get green
- * is how `--color-accent-yellow` shipped at 2.46:1 for five phases.
+ * The five contrast/separation corrections were all found by measurement:
+ * the retired SSR app's `palette.test.ts` held a role-appropriate threshold
+ * for every token here, and a token with no declared role failed it. Those
+ * measured floors are what this file carries; weakening one to get something
+ * else green is how `--color-accent-yellow` shipped at 2.46:1 for five phases.
  *
  * `docs/design/2026-09-02-palette.md` supersedes `CHOSEN-PALETTE.md` (the
  * previous source of record, "options 9a light / 9b dark") — the artboard
@@ -167,10 +167,10 @@
    * `iPad Landscape Light` are on the page or on a card (numbered list
    * markers, "BROWSE CATALOG →", lesson eyebrows, the streak number, the
    * link :hover rule); the rail's own text is #fff and alphas of
-   * #BFE4E9, never gold. palette.test.ts asserts the pairing stays
-   * illegal rather than leaving it unmentioned.
+   * #BFE4E9, never gold. The retired SSR app's palette suite asserted the
+   * pairing stays illegal rather than leaving it unmentioned.
    *
-   * web/src/lib/palette.test.ts holds every floor named above.
+   * That same suite held every floor named above.
    */
   --color-accent-gold: oklch(0.596 0.124 79);
   --color-accent-gold-text: oklch(0.529 0.104 81);
@@ -558,8 +558,8 @@
  * on OS preference — this is what makes choosing "dark" on a light-OS
  * device work. Values are a deliberate duplicate of the block above (a
  * plain CSS custom-property file has no mixin to share them from); keep
- * the two in sync if the dark palette ever changes. web/src/lib/
- * tokens-dark-blocks.test.ts asserts they match.
+ * the two in sync if the dark palette ever changes — the retired SSR app's
+ * tokens-dark-blocks test used to assert they match.
  */
 :root[data-theme='dark'] {
   --color-canvas: oklch(0.175 0.005 220);

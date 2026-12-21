@@ -1,4 +1,4 @@
-// Package auth is the session half of api/src/auth: Ed25519 signing keys,
+// Package auth is the session half of internal/auth: Ed25519 signing keys,
 // access-token minting, refresh-token rows, session cookies, the login rate
 // limiter and POST /api/v1/auth/login. Verification lives only in Node for
 // now — this service mints tokens; the design's point (§4.1) is that a Go

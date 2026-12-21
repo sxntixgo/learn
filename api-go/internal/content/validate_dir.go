@@ -1,6 +1,6 @@
 package content
 
-// Go port of api/src/content/validate-dir.ts — the validate-only pipeline
+// Go port of the retired Node implementation — the validate-only pipeline
 // (design §8: "Validate-only mode is a first-class entry point, not a debug
 // flag"). Unlike LoadCourse, which throws on the first problem for an importer
 // running inside one transaction, this collects EVERY problem before

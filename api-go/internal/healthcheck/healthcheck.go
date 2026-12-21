@@ -1,6 +1,6 @@
 // Package healthcheck is `learn-api healthcheck`, the container probe the
 // distroless image runs in place of curl: GET the API's own /api/v1/health on
-// loopback, exit 0 when it answers 200. api/src/healthcheck.ts is the ported
+// loopback, exit 0 when it answers 200. internal/healthcheck is the ported
 // original and says why this is a committed program rather than an inline
 // shell one-liner; the two rules that survive the port are reading API_PORT so
 // the probe cannot drift from the bound port, and targeting 127.0.0.1 because

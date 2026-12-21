@@ -118,7 +118,7 @@ func TestDatabaseName(t *testing.T) {
 
 // TestMarshalManifestMatchesJSONStringify pins that Go's encoder configured
 // as marshalManifest configures it produces JSON.stringify(x, null, 2) + "\n"
-// byte for byte — the manifest is diffed as text by testdata/compare_e2e_seed.sh.
+// byte for byte — the format e2e/.fixtures.json has on disk.
 func TestMarshalManifestMatchesJSONStringify(t *testing.T) {
 	m := &Manifest{CourseSlug: "a&b", Invite: inviteRef{Token: "t<1>", AcceptPath: "/invite/t<1>"}}
 	got, err := marshalManifest(m)

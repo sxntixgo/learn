@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-// The payload shapes of api/src/profile/serialize.ts. Two serializers on
+// The payload shapes of internal/profiles Two serializers on
 // purpose: the viewer one FILTERS by visibility, the public one is an explicit
 // field allowlist whose section payloads are rebuilt field by field — a
 // profileActivityEvent loses lesson.slug there, which is the difference a

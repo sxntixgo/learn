@@ -6,7 +6,7 @@
  * make the two outcomes legible: a face that changed, or a sentence saying
  * why it did not. It deliberately does NOT pre-validate the file's type or
  * size in the browser: doing so would produce a second, inevitably-drifting
- * copy of the rules in api/src/profile/avatar.ts, and a check the user can
+ * copy of the rules in api-go/internal/profiles/avatar.go, and a check the user can
  * remove from their own devtools is not one worth maintaining. `accept` on
  * the input is an affordance for the file picker, nothing more.
  *

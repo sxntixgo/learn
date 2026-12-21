@@ -1,6 +1,6 @@
 package content
 
-// Go port of tools/src/scaffold.ts — `learn-api scaffold` drafts a
+// Go port of the retired Node implementation — `learn-api scaffold` drafts a
 // course.yaml from an existing repository tree (design §6.1: "course.yaml owns
 // structure and order"). Its output is a FIRST DRAFT a human then edits, not a
 // finished manifest; the specific things it deliberately refuses to guess

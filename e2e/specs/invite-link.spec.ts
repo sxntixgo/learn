@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
-import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
+import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
 /*
  * AN INVITE LINK IS SPENT BY BEING OPENED.
@@ -9,14 +9,14 @@ import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
  * The token in an invite URL is the credential (§13: "registration only via
  * invite token"), and a URL is the worst place to keep one — the reverse
  * proxy access-logs the path, the browser keeps it in history, and it rides
- * along in Referer. api/src/log-redaction.ts took the API's own log out of
+ * along in Referer. the old Node API's log redaction took the API's own log out of
  * that list; the proxy in front of it still records `GET /invite/<token>`.
  *
  * So opening the link consumes it (db/migrations/0020) and exchanges it for a
  * short-lived claim in an httpOnly cookie. A token recovered from a log
  * afterwards opens nothing.
  *
- * The API side is covered by api/src/routes/invites.test.ts. What only a
+ * The API side is covered by api-go/internal/invites. What only a
  * browser shows is the part that is spread across a route handler, a
  * redirect, a cookie and a server action:
  *
@@ -41,8 +41,8 @@ import { NAV_SIDEBAR_FROM_PX } from '../../web/src/lib/heatmap.ts';
  * rule has collapsed) plus `scrollWidth` for horizontal overflow, and the
  * tier read from `NAV_SIDEBAR_FROM_PX`, never a typed width literal.
  *
- * Three widths, three fixtures, chosen to add NO new seed data (tools/src/
- * e2e-seed.ts's append-only/no-cascade traps are exactly why):
+ * Three widths, three fixtures, chosen to add NO new seed data (the traps in
+ * api-go/internal/e2eseed's append-only/no-cascade seeding are exactly why):
  *   - the admin invitations LIST reuses `adminUser` (already used by
  *     a11y.spec.ts to reach the same page) — it always has at least
  *     `a11yInvite` on it, which nothing ever consumes.

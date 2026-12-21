@@ -1,6 +1,6 @@
 package content
 
-// Port of tools/src/validate.test.ts to in-process Go tests against
+// Port of the retired Node implementation to in-process Go tests against
 // ValidateCommand (the TS suite spawns node subprocesses; here the command IS
 // the function, so exit code and writers are observable directly). Fixture
 // directories are reused from tools/test-fixtures via repoRoot, exactly as

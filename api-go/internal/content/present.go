@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Go port of api/src/content/present.ts. PresentBlocks runs on values decoded
+// Go port of the retired Node implementation PresentBlocks runs on values decoded
 // from jsonb (map[string]any / []any / string / float64 / bool / nil) — the
 // same `unknown` shape TS sees off `lessons.blocks` — and is equally defensive:
 // anything it does not recognise comes back unchanged instead of erroring, so
@@ -83,7 +83,7 @@ func HashSnapshot(snapshotJSON string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// CodeLineCount counts source lines the way web/src/lib/annotations.ts does,
+// CodeLineCount counts source lines the way spa/src/lib/annotations.ts does,
 // which is what every stored anchor is expressed in: split on \n, drop one
 // trailing empty line (shiki's artifact for a trailing newline), floor at 1.
 func CodeLineCount(source string) int {

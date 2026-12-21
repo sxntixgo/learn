@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Port of api/src/auth/profile-rate-limit.ts. The knobs and refusals are the
+// Port of the retired Node implementation The knobs and refusals are the
 // point of that module's header, so they are kept verbatim: API_PROFILE_RATE_LIMIT
 // sets ONLY maxAttempts — windowMs/baseLockoutMs/maxLockoutMs stay at 60s
 // because routes/profiles.ts documents an invariant between them (a lockout

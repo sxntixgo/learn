@@ -1,4 +1,4 @@
-// Package progress ports api/src/routes/progress.ts: the per-lesson progress
+// Package progress ports internal/progress: the per-lesson progress
 // upsert and the course progress rollup. Queries, check order and messages
 // are ported row-for-row — including the idempotence rules (seconds_spent
 // replaces, completed_at never moves once set, the activity event fires only

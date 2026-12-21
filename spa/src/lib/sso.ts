@@ -1,5 +1,5 @@
 /*
- * Single sign-on on the login page (api/src/routes/oidc.ts).
+ * Single sign-on on the login page (api-go/internal/auth/oidc.go).
  *
  * The SSO button is a plain link, not a fetch: the browser itself has to go
  * to the provider and back. It goes to web's own /auth/sso/login, which

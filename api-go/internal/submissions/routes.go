@@ -1,4 +1,4 @@
-// Package submissions is the Go port of api/src/routes/submissions.ts: the
+// Package submissions is the Go port of the retired Node implementation: the
 // student's half (read / save a draft / hand it in) and the teacher's half
 // (view one student's submission, grade it, work the queue). Design §9.4's
 // rule everything below serves: "Submissions snapshot the block content as
@@ -536,7 +536,7 @@ func anchorsOfStudent(annotations []annotationInput) []anchor {
 	return out
 }
 
-// codeLineCount counts source lines the way web/src/lib/annotations.ts does —
+// codeLineCount counts source lines the way spa/src/lib/annotations.ts does —
 // a trailing newline does not add a line (shiki emits a final empty span; the
 // web splitter drops it).
 func codeLineCount(source string) int {

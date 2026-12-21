@@ -41,7 +41,7 @@ func TestValidateCourseDirVectors(t *testing.T) {
 				t.Fatalf("marshal result: %v", err)
 			}
 			// Problems quote absolute paths of files on this machine; the
-			// vectors hold them as <root>/…, rewritten by gen_vectors.mjs.
+			// vectors hold them as <root>/…, rewritten by the retired generator.
 			gotJSON = []byte(strings.ReplaceAll(string(gotJSON), root, "<root>"))
 
 			var want any

@@ -1,6 +1,6 @@
 package e2eseed
 
-// The port of tools/src/e2e-seed.test.ts's describe.sequential block, case
+// The port of the retired Node implementation's describe.sequential block, case
 // for case and in the same order. Like that file, these run against a real
 // migrated database (the seeder is deliberately destructive — clearAccumulated*
 // is part of what it tests), migrate first with the real runner, and clean up
@@ -8,8 +8,8 @@ package e2eseed
 // the afterAll there names. Go runs subtests sequentially without needing a
 // flag; vitest needed fileParallelism: false.
 //
-// The Node suite spawns `node tools/src/e2e-seed.ts` so argv/env handling and
-// the guard are exercised; calling Command here exercises the same entry point
+// The retired Node suite spawned a real process so argv/env handling and the
+// guard were exercised; calling Command here exercises the same entry point
 // main.go dispatches to (os.Args tail, os.Getenv), with captured writers.
 
 import (

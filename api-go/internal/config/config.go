@@ -1,4 +1,4 @@
-// Package config reads the API's environment, mirroring what api/src/index.ts
+// Package config reads the API's environment, mirroring what the retired Node API
 // and auth/trust-proxy.ts accept. The values are wire-visible: a refused
 // spelling of API_TRUST_PROXY must refuse to boot here exactly as Fastify does.
 package config

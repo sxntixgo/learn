@@ -7,7 +7,7 @@ import (
 )
 
 // TestCanMatchesTypeScriptEvaluation replays testdata/can_eval.json, which
-// gen_matrix_eval.mjs produced by RUNNING the TypeScript can() over every
+// was produced by RUNNING the retired TypeScript can() over every
 // action × actor × resource combination, and requires Can() to agree on each.
 func TestCanMatchesTypeScriptEvaluation(t *testing.T) {
 	raw, err := os.ReadFile("testdata/can_eval.json")

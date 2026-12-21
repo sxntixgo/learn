@@ -20,7 +20,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/policy"
 )
 
-// The §11 profile routes — api/src/routes/profiles.ts on net/http. Check order
+// The §11 profile routes — internal/profiles on net/http. Check order
 // is contractual: policy, then limiter (every allowed request counts, 404s
 // included), then the handle pattern, only then SQL; and PATCH validates its
 // body BEFORE asking can(), like TS does.

@@ -1,5 +1,5 @@
-// Package invites is the Go port of api/src/invites (token.ts, issue.ts,
-// accept.ts) plus the five routes of api/src/routes/invites.ts.
+// Package invites is the Go port of the retired Node implementation (token.ts, issue.ts,
+// accept.ts) plus the five routes of the retired Node API
 //
 // Invite tokens (design §12, §13): stored hashed (SHA-256 — these are 256-bit
 // random secrets, not human-chosen passwords, so a KDF would buy nothing),

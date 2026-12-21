@@ -5,7 +5,7 @@ import type { E2eFixtures } from '../fixtures.ts';
 /*
  * Changing your own password, through the screen.
  *
- * The API is covered by api/src/routes/password.test.ts. What only a browser
+ * The API is covered by api-go/internal/password. What only a browser
  * shows is that the form is REACHABLE by the account that needs it — the bug
  * as reported was "administrators cannot change their own password", and the
  * cause was the account screen returning early for admins with a single
@@ -90,7 +90,7 @@ test('a student can change their password, and the old one stops working', async
     await page.getByLabel('Password').fill(fixtures.passwordUser.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     // The API's own wording, checked rather than guessed: `INVALID_CREDENTIALS`
-    // in api/src/routes/auth.ts. It is deliberately the same message for an
+    // in api-go/internal/auth. It is deliberately the same message for an
     // unknown address and a wrong password — there is no account oracle here.
     await expect(page.getByText('Invalid email or password.')).toBeVisible();
     await expect(page).toHaveURL(/login/);

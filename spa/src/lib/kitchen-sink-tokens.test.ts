@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
 /**
- * KITCHEN-SINK TOKEN COVERAGE. Ported from web/src/lib/kitchen-sink-tokens.test.ts;
- * only the two paths and this paragraph changed (web keeps its own copy for
- * its own tokens.css — palette.test.ts and tokens-dark-blocks.test.ts stayed
- * in web/src/lib, they are not part of what the SPA needs).
+ * KITCHEN-SINK TOKEN COVERAGE. This is the SPA's own copy; the SSR app it
+ * was ported from is gone, along with its palette.test.ts and
+ * tokens-dark-blocks.test.ts (the measured contrast floors those suites
+ * held no longer have an automated check).
  *
  * `/kitchen-sink` is Gate 1: the page a human opens at 375 / 834 / 1194 /
  * 1440 in both themes to judge the imported palette and type against the

@@ -6,7 +6,6 @@
   },
   "include": [],
   "references": [
-    { "path": "./api" },
     { "path": "./tools" }
   ]
 }

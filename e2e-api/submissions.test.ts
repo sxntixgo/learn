@@ -37,7 +37,7 @@ afterAll(async () => {
   await db.end();
 });
 
-/** A lesson's blocks, written literally (never through api/src/content/parse.ts). */
+/** A lesson's blocks, written literally (never through api-go/internal/content/parse.go). */
 const CODE_SOURCE = 'package main\n\nfunc main() {\n\tprintln("bug")\n}\n'; // 5 lines as codeLineCount counts them
 const EXERCISE_BLOCKS = [
   { type: 'prose', markdown: 'Fix the bug below.', html: '<p>Fix the bug below.</p>' },

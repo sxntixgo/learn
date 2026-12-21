@@ -1,4 +1,4 @@
-// Package adminbadges ports api/src/routes/admin-badges.ts — the badge CRUD
+// Package adminbadges ports internal/adminbadges — the badge CRUD
 // and the YAML export (design §9.3). GET /admin/degrees from that same file
 // already lives in internal/adminpeople; when a later pass relocates it, this
 // is where it belongs.

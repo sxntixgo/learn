@@ -2,8 +2,8 @@ import type { components } from './api-types';
 import { AuthRequiredError, ForbiddenError, classifyStatus } from './api-errors';
 
 /*
- * THE BROWSER API CLIENT (ported from web/src/lib/api.ts for the SPA). Same
- * exported functions and types as the Next.js client - this file is a
+ * THE BROWSER API CLIENT (ported from the retired Next app's client for the
+ * SPA). Same exported functions and types as that client - this file is a
  * transport swap only: every call is now a same-origin browser fetch to the
  * Go binary that also serves spa/dist (LEARN_WEB_DIR, W1), with
  * `credentials: 'same-origin'` so the session cookies ride along natively.
@@ -214,7 +214,7 @@ export async function fetchCourse(courseSlug: string): Promise<CourseDetail | nu
  * (20) when omitted.
  *
  * A blank `q` is not special-cased here: the API itself returns `{ query:
- * '', groups: [] }` for one (api/src/search/query.ts's own comment — "a
+ * '', groups: [] }` for one (api-go/internal/search's own comment — "a
  * blank box is not an error and not 'everything' — it is no results"), so
  * there is nothing for this client to short-circuit.
  */
@@ -233,7 +233,7 @@ export async function fetchSearch(q: string, limit?: number): Promise<SearchResu
  * "should Nav's Search destination render". Same shape as `fetchIsTeacher`/
  * `fetchCanInvite`: ask the API's own `search:query` floor (which carries
  * exactly `course:list`'s grant — student only) with a blank query, so this
- * probes the 403-or-not floor check in api/src/routes/search.ts without
+ * probes the 403-or-not floor check in api-go/internal/search without
  * ever running a real query, and treat a refusal as "no" rather than
  * letting it propagate — the shell renders for every visitor.
  */
@@ -437,7 +437,7 @@ export async function fetchMyDegrees(): Promise<DegreeProgress[]> {
  *
  * REFUSAL IS "NOTHING TO LIST", NOT AN ERROR, same shape as
  * `fetchCanSearch`. `course:progress:read` is student-only and self-only
- * (api/src/policy/can.ts), so a teacher or an operator account gets a 403 —
+ * (api-go/internal/policy/can.go), so a teacher or an operator account gets a 403 —
  * and design §5.1 gives an operator no enrollments in the first place. The
  * shell renders on every page for every visitor, so a refusal here has to
  * turn into an empty rail section, never into a 500 on an admin screen.
@@ -487,13 +487,13 @@ export async function fetchMe(): Promise<Me> {
 
 // =============================================================================
 // ACCOUNT EXPORT & DELETION (plan: "Account deletion and data export").
-// Granted to student and teacher, never admin — api/src/policy/can.ts's
+// Granted to student and teacher, never admin — api-go/internal/policy/can.go's
 // `me:export`/`me:delete` rows: an admin account is instance infrastructure,
 // and self-deleting the last one would leave nobody able to administer it.
 // =============================================================================
 
 /**
- * The actor's own data export (api/src/me/export.ts) — everything the
+ * The actor's own data export (the GET /me/export handler) — everything the
  * instance holds about the account, as one JSON document. Routed through
  * `apiFetch`: anonymous and admin both 403 from `me:export`, and that
  * becomes `AuthRequiredError` here like any other role-gated fetch — the
@@ -519,7 +519,7 @@ export async function fetchAccountExport(): Promise<AccountExport> {
 export type DeleteAccountResult = { ok: true } | { ok: false; message: string };
 
 /**
- * Permanently deletes the actor's own account (api/src/me/delete-account.ts).
+ * Permanently deletes the actor's own account (api-go/internal/auth/me_routes.go).
  * Not routed through `apiFetch`: a 400 (missing or wrong `confirmHandle`) is
  * an ordinary outcome the delete form shows as a message WITHOUT redirecting
  * away — same posture as `createInvite`/`gradeSubmission` — not an auth
@@ -741,7 +741,7 @@ export async function previewInvite(
   secret: { kind: 'link'; token: string } | { kind: 'claim'; token: string }
 ): Promise<InvitePreview | null> {
   // HEADERS, never a query string: the API logs `req.url`, so a token there
-  // landed in the container log in plaintext (api/src/log-redaction.ts).
+  // landed in the container log in plaintext (the old Node API's log redaction).
   //
   // `link` SPENDS the invitation. The API consumes the URL token and returns
   // a short-lived `claimToken` in the body, which the caller must store
@@ -914,7 +914,7 @@ export async function setInviteBudget(userId: string, budget: number): Promise<A
 export type OidcConfig = components['schemas']['OidcConfig'];
 
 /**
- * Whether the login page offers "Sign in with <name>" (api/src/routes/oidc.ts).
+ * Whether the login page offers "Sign in with <name>" (api-go/internal/auth/oidc.go).
  * Anonymous, so a plain fetch rather than apiFetch. A failure reads as "off":
  * the password form must still render when this one call cannot be answered.
  */
@@ -1186,7 +1186,7 @@ export async function gradeSubmission(
 
 // =============================================================================
 // Task C/D: the four routes that create or destroy a session
-// (api/src/routes/auth.ts). Unlike everything above, these are deliberately
+// (api-go/internal/auth). Unlike everything above, these are deliberately
 // NOT routed through apiFetch: a 401 from a bad login attempt is the whole
 // point of the login form, not a bug to redirect away from, and it must
 // never surface as an AuthRequiredError. Every response that sets cookies is
@@ -1285,7 +1285,7 @@ export async function changePassword(
 /**
  * Ends the current session (Task D's Sign-out control). Keyed off the
  * refresh cookie by the API itself, not the actor, so this always succeeds —
- * signing out is never an error (api/src/routes/auth.ts) — and always clears
+ * signing out is never an error (api-go/internal/auth) — and always clears
  * web's own cookies to match, even if the API had nothing to revoke.
  */
 export async function logout(): Promise<void> {

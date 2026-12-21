@@ -1,7 +1,7 @@
 package profiles
 
 // Per-section profile visibility (design §11) — the deny-by-default half of
-// api/src/profile/visibility.ts. An absent row is private, and so is any value
+// internal/profiles An absent row is private, and so is any value
 // this code does not recognise; the section vocabulary is closed here exactly
 // as migration 0014's check constraint closes it.
 

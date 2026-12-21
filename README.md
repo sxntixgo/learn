@@ -6,9 +6,9 @@ A self-hosted learning platform. See [docs/plans/](./docs/plans/) for design and
 
 ```
 .
-├── api/              # Fastify API server
-├── web/              # Next.js frontend
-├── tools/            # Utility scripts and helpers
+├── api-go/           # Go API server (also serves the built SPA)
+├── spa/              # Single-page frontend (vite + TypeScript)
+├── tools/            # Repo-level checks and helpers
 ├── docs/             # Documentation and plans
 └── package.json      # Root workspaces configuration
 ```
@@ -19,7 +19,7 @@ A self-hosted learning platform. See [docs/plans/](./docs/plans/) for design and
 # Install dependencies
 npm install
 
-# Run tests (api, tools)
+# Run tests (spa, tools)
 npm test
 
 # Type checking
@@ -34,9 +34,13 @@ npm run format
 
 ### Running the tests locally
 
-Most `tools/` tests need a Postgres 17 database, and the backup/restore tests
-also run `pg_dump`/`pg_restore` (client version 17 or newer). CI provides both
-(`.github/workflows/ci.yml`); locally, for example:
+The unit suites (`npm test`) need nothing but `npm ci`. The contract suite
+(`npm run test:contract`), Playwright (`npx playwright test`) and the Go tests
+all talk to a real Postgres 17, and the Go backup/restore tests also run
+`pg_dump`/`pg_restore` (client version 17 or newer). CI provides all of it
+(`.github/workflows/ci.yml`); locally you also need a Go toolchain — those
+suites run the API binary (`npm run build:api`, which `playwright.config.ts`
+also does for its test server):
 
 ```bash
 # Throwaway database (removed when stopped); CI-only test password
@@ -58,8 +62,8 @@ docker stop learn-test-pg
 
 Each workspace has its own `package.json`. The root coordinates builds and testing via npm workspaces.
 
-- **API**: `cd api && npm run dev` (or `npm run build` for production)
-- **Web**: `cd web && npm run dev` (or `npm run build` for production)
+- **API**: `npm run build:api` then `./tools/learn-api.sh` (or `go run ./cmd/learn-api` from `api-go/`)
+- **Web**: `npm run dev --workspace spa` — vite's dev server, proxying `/api` to the API
 
 ## Running with Docker
 
@@ -78,8 +82,7 @@ To run the full stack with Docker Compose:
    This starts:
    - PostgreSQL 17 database
    - Database migrations (one-shot, runs on startup)
-   - API server (http://localhost:3001)
-   - Web frontend (http://localhost:3000)
+   - API server serving both the API and the SPA (http://localhost:3001)
 
 3. To expose the application via reverse proxy, add the Caddy snippet to your Caddyfile:
    ```bash
@@ -125,8 +128,9 @@ scratch environment from a production dump), pass `--force` explicitly:
 npm run restore -- ./backups/learn-app-20260815-030000.dump --into <database-url> --force
 ```
 
-`tools/src/restore.test.ts` is the proof this loop actually works, not just that
-the scripts run without error: it populates a scratch database across `users`,
+The Go backup/restore tests (`api-go/internal/backup`, `internal/restore`) are
+the proof this loop actually works, not just that the commands run without
+error: they populate a scratch database across `users`,
 `courses`, `modules`, `lessons`, `lesson_progress`, `activity_events`,
 `enrollments`, and `user_roles`, backs it up, restores the dump into a second
 fresh database, and asserts row counts *and* a content checksum match per table.

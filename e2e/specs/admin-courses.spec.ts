@@ -10,7 +10,7 @@ import type { E2eFixtures } from '../fixtures.ts';
  * ever handed an admin a slug to type: `/courses/{slug}` is gated on
  * `course:read` (student-only — admins manage, they do not consume) and
  * `GET /api/v1/courses` is `course:list` (student-only too). This spec signs
- * in as the seeded admin (tools/src/e2e-seed.ts's adminUser/E2E_ISSUER_EMAIL)
+ * in as the seeded admin (api-go/internal/e2eseed's adminUser/E2E_ISSUER_EMAIL)
  * and publishes `fixtures.unownedCourseSlug` — hidden and ownerless, exactly
  * as a fresh import leaves it — the one path this whole task exists to open.
  */
@@ -67,7 +67,7 @@ test('a teacher reaches the same screen but never sees ownership transfer', asyn
 
   // The teacher's own course (E2E_COURSE_SLUG, ensureTeacherUser) is theirs
   // to manage; the just-published unowned course is not — course:manage:list
-  // scopes a teacher to their own rows only (api/src/routes/courses.ts).
+  // scopes a teacher to their own rows only (api-go/internal/courses).
   await expect(page.getByRole('listitem').filter({ hasText: 'E2E Course' })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'E2E Unowned Course' })).toHaveCount(0);
 

@@ -8,8 +8,8 @@ import (
 )
 
 // TestParseLessonFuzz replays the 1500 seeded-random lessons of
-// testdata/parse_fuzz.json, recorded from the TypeScript parseLesson
-// (testdata/gen_parse_fuzz.mjs). Each case is {name, markdown, out}, where
+// testdata/parse_fuzz.json, recorded from the retired TypeScript parseLesson
+// generator. Each case is {name, markdown, out}, where
 // out is either {ok: ParsedLesson as JSON} or {error: message}. Like
 // TestParseLessonVectors the comparison goes through JSON, so key order and
 // pointer-vs-absent optionals never enter the noise; values stay exact.

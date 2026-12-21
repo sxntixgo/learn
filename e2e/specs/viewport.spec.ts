@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
 import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
-import { HEATMAP_WINDOW_STEPS, visibleWeeksForWidth } from '../../web/src/lib/heatmap.ts';
+import { HEATMAP_WINDOW_STEPS, visibleWeeksForWidth } from '../../spa/src/lib/heatmap.ts';
 
 // Phase 15 task 3: viewport specs at 375 / 834 / 1440 (plan's Phase 15,
 // third bullet). Tasks 1 (harness) and 2 (core journeys) are done; this
@@ -20,11 +20,11 @@ import { HEATMAP_WINDOW_STEPS, visibleWeeksForWidth } from '../../web/src/lib/he
 //    (single-use by design, §13) to prove registration itself works. These
 //    specs don't need to exercise registration — they need a signed-in
 //    session to reach the heatmap/feed (behind auth, design §10) and the
-//    lesson reader — so they sign in as tools/src/e2e-seed.ts's separate
+//    lesson reader — so they sign in as api-go/internal/e2eseed's separate
 //    `viewportUser` fixture (an already-registered account with a known
 //    password) instead of racing task 2 for the invite.
 //
-// 2. Signing in for real goes through Argon2id (api/src/auth/password.ts),
+// 2. Signing in for real goes through Argon2id (api-go/internal/auth/password.go),
 //    deliberately expensive (design §13). Measured empirically while
 //    building this file: five independent `page.goto('/login')` round trips
 //    here, running concurrently with core-journeys.spec.ts's own
@@ -430,7 +430,7 @@ test.describe('the contribution heatmap window (design §10)', () => {
     // This was a `test.fail()` when Phase 15 found the overflow: measured in a
     // real browser, 11/21/52 columns fitted against a declared 13/26/53.
     //
-    // The fix (see web/src/lib/heatmap.ts) was not to change the declared
+    // The fix (see spa/src/lib/heatmap.ts) was not to change the declared
     // numbers until they matched — it was to make the arithmetic describe the
     // page that actually exists. `heatmap.test.ts` proved
     //   windowWidthPx(step) <= min(viewport, PAGE_MAX_WIDTH) - 2 * gutter
@@ -477,7 +477,7 @@ test.describe('the lesson prose column holds its measure (design §14.1/§14.2: 
       for (const viewport of [PHONE, TABLET, IPAD_LANDSCAPE, DESKTOP]) {
         await page.setViewportSize(viewport);
 
-        // The seeded lesson's closing prose block (tools/src/e2e-seed.ts)
+        // The seeded lesson's closing prose block (api-go/internal/e2eseed)
         // — rendered inside `<div className={styles.prose}>` (lesson
         // page.tsx), the element `--measure-prose: 60ch` actually
         // constrains.
@@ -521,7 +521,7 @@ test.describe('the lesson prose column holds its measure (design §14.1/§14.2: 
     await withAuthedPage(browser, baseURL, PHONE, async (page) => {
       await page.goto(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`);
 
-      // The seeded lesson's one code block (tools/src/e2e-seed.ts),
+      // The seeded lesson's one code block (api-go/internal/e2eseed),
       // rendered inside `<div className={styles.code}>` (lesson
       // page.tsx) — the breakout container `--measure-breakout` widens at
       // 834/1440 (tokens.css) while `.prose` above does not.

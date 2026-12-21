@@ -99,7 +99,7 @@ func (h *Handler) invite(w http.ResponseWriter, r *http.Request, token string) {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			hh.Set("X-Forwarded-For", xff)
 		} else if rip := r.Header.Get("X-Real-Ip"); rip != "" {
-			hh.Set("X-Forwarded-For", rip) // forwardedHeaders() in web/src/lib/api.ts
+			hh.Set("X-Forwarded-For", rip) // forwardedHeaders() in the retired Next app
 			hh.Set("X-Real-Ip", rip)
 		}
 	})

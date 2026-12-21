@@ -28,7 +28,7 @@ beforeAll(() => {
 });
 
 // ---------------------------------------------------------------------------
-// The lesson content, as literal block JSON — never parsed through api/src.
+// The lesson content, as literal block JSON — never parsed through the Go content pipeline.
 // ---------------------------------------------------------------------------
 
 /** Three questions, two on track `foundations`; correct choices at 0, 1, 2. */

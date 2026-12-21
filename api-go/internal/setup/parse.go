@@ -10,7 +10,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 )
 
-// The field rules of api/src/auth/account-fields.ts, mirrored verbatim: same
+// The field rules of internal/auth, mirrored verbatim: same
 // bounds (in UTF-16 units, as JS .length counts them), same patterns, same
 // messages. These are shared with the login route through their own copies —
 // do not "unify" them here; each caller validates its own fields exactly as

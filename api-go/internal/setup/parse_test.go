@@ -39,7 +39,7 @@ func TestParseRejectsNonObjectsInAllBodyShapes(t *testing.T) {
 	mustFail(t, jsonBody(t, `null`), want)
 }
 
-// The exact messages of api/src/auth/bootstrap.ts parseBootstrapRequest and
+// The exact messages of internal/auth parseBootstrapRequest and
 // account-fields.ts parseAccount — e2e-api/setup.test.ts compares them verbatim.
 func TestParseFieldMessages(t *testing.T) {
 	base := `{

@@ -106,7 +106,7 @@ test('Home is the merged dashboard, and what moved to the profile stayed there',
   /*
    * DEGREE PROGRESS IS NOT ASSERTED HERE, and it is the one M1 block this
    * test cannot cover. The seed truncates `badges, degrees cascade`
-   * (tools/src/e2e-seed.ts), so no account in this suite holds a degree and
+   * (api-go/internal/e2eseed), so no account in this suite holds a degree and
    * the card is correctly absent. Giving it one means adding a degree
    * fixture to a seed six other spec files share — a change with its own
    * blast radius, not a line in this test. src/lib/home.test.ts covers the

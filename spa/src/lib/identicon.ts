@@ -4,7 +4,7 @@
  *
  * Pure and deterministic: the same seed always draws the same face, on the
  * server and in the browser, this year and next. The seed itself is a one-way
- * hash of the user id, computed by the API (api/src/profile/serialize.ts), so
+ * hash of the user id, computed by the API (api-go/internal/profiles/serialize.go), so
  * nothing here needs — or is given — the id.
  *
  * UPLOADS ARE NOT IMPLEMENTED. §11.1 permits them, on the condition that the

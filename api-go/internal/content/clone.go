@@ -1,6 +1,6 @@
 package content
 
-// Go port of api/src/content/clone.ts — cloning an untrusted repo URL.
+// Go port of the retired Node implementation — cloning an untrusted repo URL.
 //
 // This is the one place in this service that spawns a program from
 // user-supplied input, so it keeps all three of Node's defenses: (1) a URL

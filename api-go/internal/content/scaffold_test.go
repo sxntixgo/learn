@@ -1,6 +1,6 @@
 package content
 
-// Port of tools/src/scaffold.test.ts to in-process Go tests against
+// Port of the retired Node implementation to in-process Go tests against
 // ScaffoldCourse and ScaffoldCommand (the TS suite spawns node subprocesses;
 // here the command IS the function). The fixture directories are shared with
 // tools/test-fixtures via fixturePath, so both suites read identical trees.

@@ -11,7 +11,7 @@ import (
 	"unicode/utf16"
 )
 
-// Go port of api/src/content/validate.ts. The TS side runs AJV 2020 with
+// Go port of the retired Node implementation The TS side runs AJV 2020 with
 // {allErrors: true, strict: true, discriminator: true}; this package must
 // reproduce its OBSERVABLE output — validity verdicts and the flat error list
 // (instancePath + message) in AJV's exact order and wording — because those

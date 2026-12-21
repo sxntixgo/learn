@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Mirrors api/src/auth/access-token.ts: the only claims we mint, pinned to
+// Mirrors internal/auth: the only claims we mint, pinned to
 // EdDSA. Verification is byte-for-byte compatible (jose's jwtVerify with
 // algorithms ["EdDSA"], issuer/audience "learn-app", clockTolerance 0 and
 // requiredClaims sub/exp/iat), which is what lets Node and Go accept each

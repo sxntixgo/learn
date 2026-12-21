@@ -7,12 +7,9 @@ export default [
     ignores: [
       'node_modules',
       '**/node_modules',
-      '.next',
-      '**/.next',
       'dist',
       '**/dist',
       '**/*.tsbuildinfo',
-      '**/next-env.d.ts',
       '.worktrees',
     ],
   },

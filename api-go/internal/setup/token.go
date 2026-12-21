@@ -27,7 +27,7 @@ func GenerateToken() string {
 
 // HashToken is hashSetupToken: sha-256 hex, deliberately not Argon2 — this is
 // a 256-bit random secret, not a human-chosen password (see the comment on
-// api/src/auth/setup-token.ts for why that distinction is load-bearing).
+// internal/auth for why that distinction is load-bearing).
 func HashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])

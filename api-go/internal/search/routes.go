@@ -1,4 +1,4 @@
-// Package search ports api/src/routes/search.ts and api/src/search/query.ts:
+// Package search ports internal/search and internal/search:
 // full-text lesson search whose SQL WHERE clause is a second expression of
 // lesson:read's rule (see the module comment in query.ts — that duplication
 // is deliberate, guarded there by matrix-agreement tests). The sentinel dance

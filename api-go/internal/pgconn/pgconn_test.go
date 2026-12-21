@@ -6,7 +6,7 @@ import (
 )
 
 // Expectations below were taken from the WHATWG URL behaviour of
-// tools/src/pg-conn.ts (new URL(...).hostname/.port/... plus
+// the Node-era pg-conn script (new URL(...).hostname/.port/... plus
 // decodeURIComponent), so both ports agree on the same strings.
 
 func TestParseFullConnectionString(t *testing.T) {

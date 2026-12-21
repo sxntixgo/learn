@@ -1,5 +1,5 @@
-// The `learn-api e2e-seed` CLI: the port of tools/src/e2e-seed.ts's main().
-// Same messages and exit codes as `node tools/src/e2e-seed.ts`, one doctrine
+// The `learn-api e2e-seed` CLI: the port of the retired Node implementation's main().
+// Same messages and exit codes as `node the Node-era e2e-seed script`, one doctrine
 // difference on purpose: like import_cmd.go, this command never reads .env —
 // DATABASE_URL comes from the environment only (the Playwright webServer
 // passes it explicitly, exactly as it does for E2E_API_CMD).
@@ -23,7 +23,7 @@ import (
 
 // defaultFixturesPath resolves relative to the working directory — the repo
 // root for every real caller (Playwright's webServer runs with cwd=repoRoot,
-// as do the npm scripts and testdata/compare_e2e_seed.sh).
+// as do the npm scripts).
 const defaultFixturesPath = "e2e/fixtures.json"
 
 // Command implements `learn-api e2e-seed [--fixtures <path>]`. Like the

@@ -2,7 +2,7 @@
  * Browser-side shiki setup for every SPA reader that renders `code` blocks —
  * the lesson page and the grading view both highlight a block list at paint
  * time with the exact same theme pair, so this is the one place that pairing
- * is declared rather than copied (web/src/lib/highlight.ts's role, kept).
+ * is declared rather than copied (the role it had in the retired Next app).
  *
  * Two differences from web's version, both forced by where the code now
  * runs:

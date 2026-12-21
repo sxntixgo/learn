@@ -34,17 +34,17 @@ afterAll(async () => {
 });
 
 // The one message every dead token gets — duplicated from the api on purpose:
-// this suite may not import from api/src.
+// this suite may not import from the API source tree it tests over HTTP.
 const UNUSABLE =
   'This invitation link is not valid. It may have expired, been revoked, or already been used.';
 const NOT_REVOCABLE =
   'That invitation cannot be revoked: it has already been accepted, revoked, or is not yours.';
-/** The accept route's field messages, verbatim from api/src/auth/account-fields.ts. */
+/** The accept route's field messages, verbatim from the old Node API's auth/account-fields. */
 const HANDLE_MESSAGE =
   'account.handle must be 2-31 characters of a-z, 0-9, hyphen or underscore, starting with a letter or digit.';
 const PAIR_MESSAGE = 'A handle and a password are both required to register an account.';
 
-// The serialized invite's key set and order (api/src/routes/invites.ts).
+// The serialized invite's key set and order (api-go/internal/invites).
 const INVITE_KEYS = [
   'id',
   'kind',

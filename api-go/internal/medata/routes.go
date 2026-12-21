@@ -1,4 +1,4 @@
-// Package medata ports the five /me data routes of api/src/routes/me.ts that
+// Package medata ports the five /me data routes of the retired Node API that
 // sit on top of the activity feed and the progression engine: activity,
 // heatmap, badges, degrees and export.
 //

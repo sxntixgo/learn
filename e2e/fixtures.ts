@@ -1,14 +1,13 @@
 // The typed face of e2e/fixtures.json — the ONE file that defines which
 // slugs, emails, handles and passwords "the seeded fixtures" mean.
 //
-// WHY IT EXISTS: these identifiers are used by three things at once — the
-// Node seeder (tools/src/e2e-seed.ts), the Go seeder (`learn-api e2e-seed`,
-// api-go/internal/e2eseed) and the Playwright specs here. Defined in any one
-// of those places they drift into "the spec's email" vs "the other CLI's
-// email"; defined here, every consumer reads the same JSON (Go embeds a
-// committed copy pinned byte-for-byte by internal/e2eseed/drift_test.go;
-// Node reads this file's path at runtime). Change an identifier by editing
-// fixtures.json — nothing here needs to change unless you add a key.
+// WHY IT EXISTS: these identifiers are used by two things at once — the Go
+// seeder (`learn-api e2e-seed`, api-go/internal/e2eseed) and the Playwright
+// specs here. Defined in any one of those places they drift into "the spec's
+// email" vs "the other CLI's email"; defined here, every consumer reads the
+// same JSON (Go embeds a committed copy of fixtures.json; the specs read this
+// file's path at runtime). Change an identifier by editing fixtures.json —
+// nothing here needs to change unless you add a key.
 //
 // The per-fixture WHY comments below moved with the constants they describe:
 // they explain what each account protects against, which is now data about
@@ -24,7 +23,7 @@ export interface E2eFixtureAccount {
   displayName: string;
 }
 
-/** The shape of e2e/fixtures.json. Mirrored by api-go/internal/e2eseed and tools/src/e2e-seed.ts. */
+/** The shape of e2e/fixtures.json. Mirrored by api-go/internal/e2eseed. */
 export interface E2eFixturesFile {
   inviteTtlDays: number;
   course: {
@@ -61,10 +60,10 @@ export interface E2eFixturesFile {
 }
 
 /**
- * What one seed run produced, written to e2e/.fixtures.json by both seeders
- * (tools/src/e2e-seed.ts and `learn-api e2e-seed`) and read back by every
- * spec. The static identifiers above say WHICH fixtures exist; this says what
- * THIS database handed out — fresh invite tokens, generated slugs, ids.
+ * What one seed run produced, written to e2e/.fixtures.json by the seeder
+ * (`learn-api e2e-seed`) and read back by every spec. The static identifiers
+ * above say WHICH fixtures exist; this says what THIS database handed out —
+ * fresh invite tokens, generated slugs, ids.
  */
 export interface E2eFixtures {
   courseSlug: string;
@@ -73,7 +72,7 @@ export interface E2eFixtures {
   unownedCourseSlug: string;
   invite: {
     email: string;
-    /** Plaintext, valid exactly once per seed run — see issueFreshPlatformInvite in tools/src/e2e-seed.ts. */
+    /** Plaintext, valid exactly once per seed run — see issueFreshPlatformInvite in api-go/internal/e2eseed. */
     token: string;
     acceptPath: string;
   };
@@ -147,9 +146,8 @@ export interface E2eFixtures {
 }
 
 // Read at runtime rather than statically imported so the same loader works
-// under every consumer's TS pipeline (Playwright's transpiler, vitest and a
-// bare `node tools/src/e2e-seed.ts`), none of which is configured to inline
-// JSON across project boundaries.
+// under every consumer's TS pipeline (Playwright's transpiler and vitest),
+// none of which is configured to inline JSON across project boundaries.
 export const FIXTURES = JSON.parse(
   readFileSync(new URL('./fixtures.json', import.meta.url), 'utf8'),
 ) as E2eFixturesFile;
@@ -211,7 +209,7 @@ export const E2E_VIEWPORT_PASSWORD = f.viewportUser.password;
  * reach /grading and the teacher half of /invites, and so the course page's
  * owner-only controls have a real owner session to render for. Course READ
  * access is unconditional on ownership for 'open' visibility
- * (api/src/policy/can.ts) — handing this course an owner cannot change what
+ * (api-go/internal/policy/can.go) — handing this course an owner cannot change what
  * task 2/3's specs already see as an anonymous/student viewer.
  */
 export const E2E_TEACHER_EMAIL = f.teacherUser.email;
@@ -281,7 +279,7 @@ export const E2E_PASSWORD_ADMIN_PASSWORD = f.passwordAdmin.password;
  * A student whose SESSION is the subject, for the refresh spec.
  *
  * Dedicated for a reason specific to auth: `login` calls
- * `revokeDeviceSessions` (api/src/routes/auth.ts) to kill the same device's
+ * `revokeDeviceSessions` (api-go/internal/auth) to kill the same device's
  * previous session rather than leave a second live family behind. Six specs
  * sign in as `viewportUser`, so any of them running concurrently revokes the
  * refresh-token family another one is mid-way through testing — the refresh
@@ -336,7 +334,7 @@ export const E2E_HOME_PASSWORD = f.homeUser.password;
  * Phase 4 (design import): the one degree the suite seeds, naming
  * E2E_COURSE_SLUG as its sole requirement and no electives.
  *
- * WHY THIS COURSE. `listDegreeProgress` (api/src/progression/views.ts)
+ * WHY THIS COURSE. `listDegreeProgress` (api-go/internal/progression/views.go)
  * joins EVERY row of `degrees` against whichever user asks — degrees are
  * instance-wide curriculum objects, not enrolments, so there is no per-user
  * scoping to lean on. Naming E2E_COURSE_SLUG means `homeUser` — already

@@ -38,7 +38,7 @@ export function localAvatarUrl(apiUrl: string | null | undefined): string | null
  * What the file picker offers. NOT a security control — the API decides the
  * format from the file's own magic bytes, and the `Content-Type` a browser
  * reports is whatever the OS guessed from a filename. An affordance;
- * api/src/profile/avatar.ts is the check.
+ * api-go/internal/profiles/avatar.go is the check.
  *
  * It lives here rather than beside the Server Action that uses it because a
  * `'use server'` module may export nothing but async functions — exporting

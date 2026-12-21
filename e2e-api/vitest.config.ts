@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 // The black-box contract suite (see e2e-api/README-free rationale in the plan):
-// HTTP against a real spawned API, never imports from api/, web/ or tools/src.
+// HTTP against a real spawned API, never imports from the Go API or the retired Node sources.
 // `root` is pinned to the repository root so the include pattern below means
 // exactly what it says regardless of how vitest resolves config-file location.
 export default defineConfig({

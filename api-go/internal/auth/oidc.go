@@ -20,7 +20,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 )
 
-// Single sign-on (design §13), port of api/src/auth/oidc.ts + routes/oidc.ts:
+// Single sign-on (design §13), port of the retired Node implementation + routes/oidc.ts:
 // the flow cookie carries state and PKCE verifier server-side; the callback
 // trades the code for userinfo and matches it to an EXISTING account by
 // e-mail — this API never creates a user over SSO. Every failure lands on

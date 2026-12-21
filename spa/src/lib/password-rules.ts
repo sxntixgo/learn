@@ -1,7 +1,7 @@
 /**
  * Password rules the FORM enforces, kept in step with the API by test.
  *
- * The server is the authority — api/src/auth/account-fields.ts, reached
+ * The server is the authority — api-go/internal/auth/account-fields.go, reached
  * through POST /api/v1/auth/password — and web cannot import it: CLAUDE.md
  * rule 1 keeps the two apart, and the generated client types erase
  * `minLength` because it is a constraint rather than a value.

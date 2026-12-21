@@ -9,7 +9,7 @@ import styles from './grading.module.css';
  * The grading queue (design §9.4: "Teachers get a queue of submissions
  * awaiting review across the courses they own"). A role-restricted page —
  * `GET /api/v1/grading/queue` is gated by `submission:queue:read`, a role
- * floor for teachers (api/src/policy/can.ts) — following the same shape as
+ * floor for teachers (api-go/internal/policy/can.go) — following the same shape as
  * /admin/imports (CLAUDE.md's other role-restricted page): `withAuthRedirect`
  * sends a signed-out visitor to /login, and the API's own 403 becomes the
  * same refusal here (spa/src/lib/api-errors.ts treats 401 and 403 alike), so
@@ -75,7 +75,7 @@ export default function GradingQueuePage() {
       {/*
        * The way in to account export/deletion (plan: "Account deletion and
        * data export") for a teacher-only account. `me:export`/`me:delete`
-       * (api/src/policy/can.ts) grant to `teacher` as well as `student`,
+       * (api-go/internal/policy/can.go) grant to `teacher` as well as `student`,
        * but this account's own home is here, not /me or /settings/profile —
        * both of those gate on student-only actions (`me:heatmap:read`,
        * `profile:read`) and 403 for a teacher-only session, which

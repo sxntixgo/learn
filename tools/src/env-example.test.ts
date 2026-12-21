@@ -21,8 +21,8 @@ import { describe, it, expect } from 'vitest';
  * variable existed at all. The failure surfaces days later as "everyone gets
  * logged out whenever I redeploy".
  *
- * So this walks the source for `process.env` references and asserts each one
- * appears in `.env.example`. A variable added next year is in the file or
+ * So this walks the source for environment reads and asserts each one appears
+ * in `.env.example`. A variable added next year is in the file or
  * this test is red.
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -34,11 +34,7 @@ const repoRoot = path.resolve(here, '../..');
  * a decision somebody made, and a new one should have to be argued for.
  */
 const NOT_CONFIGURATION: ReadonlyMap<string, string> = new Map([
-  ['PATH', 'the OS provides it'],
-  ['NODE_ENV', 'set by the toolchain, never by an operator'],
-  ['CI', 'set by the CI runner'],
-  ['PORT', "Next's own convention; compose maps WEB_PORT onto it"],
-  ['GIT_SSH_COMMAND', 'git plumbing with a safe default in clone.ts; only an operator using ssh remotes overrides it'],
+  ['GIT_SSH_COMMAND', 'git plumbing with a safe default in api-go/internal/content/clone.go; only an operator using ssh remotes overrides it'],
   ['E2E_API_PORT', 'Playwright harness only, defaulted in playwright.config.ts'],
   ['E2E_WEB_PORT', 'Playwright harness only, defaulted in playwright.config.ts'],
   ['E2E_COURSE_SLUG', 'Playwright harness only'],
@@ -50,7 +46,7 @@ const NOT_CONFIGURATION: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** Source trees an operator's configuration can reach. */
-const SOURCE_DIRS = ['api/src', 'tools/src', 'web/src', 'web/app'];
+const SOURCE_DIRS = ['api-go', 'spa'];
 
 async function sourceFiles(dir: string): Promise<string[]> {
   const out: string[] = [];
@@ -67,12 +63,15 @@ async function sourceFiles(dir: string): Promise<string[]> {
     for (const entry of entries) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name === 'node_modules' || entry.name === '.next') continue;
+        // node_modules is not our source; dist and .next are generated.
+        if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.next') continue;
         pending.push(full);
         continue;
       }
-      // Test files configure themselves; they are not an operator's concern.
-      if (!/\.(ts|tsx)$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name)) continue;
+      // Test files configure themselves; they are not an operator's concern —
+      // which covers both *.test.ts(x) and Go's *_test.go.
+      if (!/\.(ts|tsx|go)$/.test(entry.name)) continue;
+      if (/\.test\.tsx?$/.test(entry.name) || /_test\.go$/.test(entry.name)) continue;
       out.push(full);
     }
   }
@@ -82,9 +81,12 @@ async function sourceFiles(dir: string): Promise<string[]> {
 /**
  * Every environment variable the source reads.
  *
- * Two spellings, because both are used: a direct `process.env.NAME`, and the
- * indirection `keys.ts` and `trust-proxy.ts` use, where the name lives in an
- * exported `X_ENV` constant so it can be named in an error message.
+ * Both languages spell this several ways, and every spelling counts: TS's
+ * `process.env.NAME` (and the `X_ENV = 'NAME'` indirection that lets an error
+ * message name the variable), Go's os.Getenv/os.LookupEnv, the local
+ * `getenv(...)` helper config.go and the e2e-seed command inject for
+ * testability, and Go's `PrivateKeyEnv = "AUTH_JWT_PRIVATE_KEY"` consts — the
+ * same indirection as X_ENV, so a boot error can quote the variable name.
  */
 async function referencedVariables(): Promise<Map<string, string[]>> {
   const found = new Map<string, string[]>();
@@ -102,10 +104,16 @@ async function referencedVariables(): Promise<Map<string, string[]>> {
     for (const file of await sourceFiles(dir)) {
       const source = readFileSync(file, 'utf8');
 
+      // TypeScript.
       for (const m of source.matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)) note(m[1]!, file);
       for (const m of source.matchAll(/process\.env\[\s*'([A-Z][A-Z0-9_]*)'\s*\]/g)) note(m[1]!, file);
       // `export const PRIVATE_KEY_ENV = 'AUTH_JWT_PRIVATE_KEY';`
       for (const m of source.matchAll(/[A-Z_]+_ENV\s*=\s*'([A-Z][A-Z0-9_]*)'/g)) note(m[1]!, file);
+
+      // Go: os.Getenv("X") / os.LookupEnv("X"), the injected getenv helper,
+      // and `const PrivateKeyEnv = "AUTH_JWT_PRIVATE_KEY"`.
+      for (const m of source.matchAll(/(?:os\.)?([gG]etenv|LookupEnv)\(\s*"([A-Z][A-Z0-9_]*)"/g)) note(m[2]!, file);
+      for (const m of source.matchAll(/[A-Za-z]+Env\s*=\s*"([A-Z][A-Z0-9_]*)"/g)) note(m[1]!, file);
     }
   }
   return found;
@@ -121,7 +129,7 @@ describe('.env.example is the complete list of what this project reads', () => {
     // Two empty sets agree perfectly. This is the guard against a scanner
     // that silently stopped matching.
     const referenced = await referencedVariables();
-    expect(referenced.size, 'the scanner found no process.env references at all').toBeGreaterThan(5);
+    expect(referenced.size, 'the scanner found no environment reads at all').toBeGreaterThan(5);
     expect(declaredInExample().size, 'parsed no variables out of .env.example').toBeGreaterThan(5);
   });
 
@@ -151,8 +159,7 @@ describe('.env.example is the complete list of what this project reads', () => {
       ['POSTGRES_USER', 'docker-compose.yml — configures the postgres image and builds DATABASE_URL'],
       ['POSTGRES_DB', 'docker-compose.yml'],
       ['POSTGRES_PASSWORD', 'docker-compose.yml'],
-      ['WEB_PORT', 'docker-compose.yml — host port mapping only'],
-      ['TEST_DATABASE_URL', 'test files and playwright.config.ts / vitest.setup.ts, all excluded from the scan'],
+      ['TEST_DATABASE_URL', 'Go *_test.go, e2e-api tests, playwright.config.ts / vitest.setup.ts, all excluded from the scan'],
     ]);
 
     const orphans = [...declaredInExample()]
