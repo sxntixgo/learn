@@ -3,10 +3,12 @@
 // the setup pair and POST /api/v1/auth/login. Everything else still lives on
 // the Fastify side; unregistered routes answer with its 404 envelope.
 //
-// It also answers three operational subcommands before any server state exists:
+// It also answers five operational subcommands before any server state exists:
 // `migrate` (the embedded db/migrations, applied like tools/src/migrate.ts),
-// `healthcheck` (the container probe distroless has no curl for) and `import`
-// (course directories, ported from tools/src/import.ts).
+// `healthcheck` (the container probe distroless has no curl for), `import`
+// (course directories, ported from tools/src/import.ts), `validate` (a content
+// directory, ported from tools/src/validate.ts) and `scaffold` (a draft
+// course.yaml, ported from tools/src/scaffold.ts).
 package main
 
 import (
@@ -53,6 +55,10 @@ func main() {
 			os.Exit(healthcheck.Command(os.Getenv))
 		case "import":
 			os.Exit(content.Command(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
+		case "validate":
+			os.Exit(content.ValidateCommand(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
+		case "scaffold":
+			os.Exit(content.ScaffoldCommand(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
 		}
 	}
 
