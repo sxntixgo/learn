@@ -450,18 +450,23 @@ describe('POST /api/v1/invites', () => {
         expect(foreign.status).toBe(403);
         expect(json<{ message: string }>(foreign)).toEqual({ message: 'Forbidden' });
 
-        // And an admin has NO cell for invite:course:create (§5.1 is
-        // exclusive): the operator cannot issue a course invite at all.
+        // An admin CAN issue a course invite for ANY course (§5: the operator
+        // absorbs the teacher's cell — an admin hands out access to courses
+        // they do not own). The address already has an account, so no budget.
         const admin = await actorAs(['admin']);
         try {
-          const denied = await issueAs(admin.client, {
+          const granted = await issueAs(admin.client, {
             kind: 'course',
             email: existing.email,
             courseSlug: course.slug,
           });
-          expect(denied.status).toBe(403);
-          expect(json<{ message: string }>(denied)).toEqual({ message: 'Forbidden' });
+          expect(granted.status).toBe(201);
+          const created = json<CreatedJson>(granted);
+          expect(created.invite.kind).toBe('course');
+          expect(created.invite.courseSlug).toBe(course.slug);
+          expect(created.invite.createsAccount).toBe(false);
         } finally {
+          await dropInvitesByIssuer(admin.id);
           await dropUser(admin.id);
         }
       } finally {

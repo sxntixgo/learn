@@ -1064,8 +1064,8 @@ export interface paths {
         put?: never;
         /**
          * Grant or revoke one role
-         * @description Design §5: roles are a SET, not a ladder — `student` and `teacher` combine freely, and `admin` combines with neither. The exclusivity is enforced by the database (migration 0005's exclusion constraint), so a grant that would mix the two classes is refused as a 409 rather than papered over here.
-         *     Writes `role.assigned` to `audit_log`.
+         * @description Design §5: roles are a SET, not a ladder — `student` and `teacher` combine freely, and `admin` combines with neither. The exclusivity is enforced by the database (migration 0005's exclusion constraint), so a grant that would mix the two classes is refused as a 409 rather than papered over here. Revoking `admin` from the last remaining admin is likewise refused — on a self-hosted instance a lockout is final.
+         *     Writes to `audit_log` under `role.granted` / `role.revoked`, named for what was ATTEMPTED, so a refused change (§5.1, last-admin) is audited too; rows written before the split as `role.assigned` remain readable history — `GET /admin/audit` filters on exact action strings and reads them all.
          */
         post: operations["assignRole"];
         delete?: never;
@@ -4657,7 +4657,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The grant would make an account both an operator and a learner (design §5.1: admin is exclusive). */
+            /** @description The grant would make an account both an operator and a learner (design §5.1: admin is exclusive), or the revoke would leave no admin at all. Refused either way, audited either way. */
             409: {
                 headers: {
                     [name: string]: unknown;

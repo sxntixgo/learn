@@ -155,6 +155,8 @@ func TestCanProperties(t *testing.T) {
 		{"an admin cannot leave", admin, "course:leave", course(open), false},
 		// Admin override needs a NAMED course; unowned is its own scope.
 		{"admin manages any named course", admin, "course:manage:read", course(open), true},
+		{"admin creates a course invite for any named course", admin, "invite:course:create", course(open), true},
+		{"admin without course context cannot create a course invite", admin, "invite:course:create", Resource{}, false},
 		{"admin does not sync a teacher's course", admin, "course:sync", course(open), false},
 		{"admin syncs the instance's unowned content", admin, "course:sync", course(unowned), true},
 		// §12 budget cell.

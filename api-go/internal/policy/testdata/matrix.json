@@ -138,7 +138,7 @@
     "invite:course:create": {
       "student": null,
       "teacher": "OwnCourse",
-      "admin": null
+      "admin": "AnyCourse"
     },
     "invite:list": {
       "student": null,

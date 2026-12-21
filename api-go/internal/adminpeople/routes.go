@@ -2,11 +2,14 @@
 // role grant/revoke, the platform invite-budget write and the audit log (design
 // §5, §5.1, §12) — plus GET /api/v1/admin/degrees from admin-badges.ts.
 //
-// Reads trust the JWT's roles (ResolveActor); every privileged WRITE re-reads
-// them from the database first (auth.ActorWithFreshRoles, design §13). Role
-// exclusivity (§5.1) is NOT checked here — it is migration 0005's exclusion
-// constraint; this route only translates its violation code into the 409 and
-// writes NO audit row for a change that never happened.
+// Every route re-reads the actor's roles from the database before deciding
+// (auth.ActorWithFreshRoles, design §13) — a JWT is not a live record of who
+// someone is. Role exclusivity (§5.1) is NOT checked here — it is migration
+// 0005's exclusion constraint; this route only translates its violation code
+// into the 409. Every role decision lands in audit_log under role.granted /
+// role.revoked, refused changes included (rows written before the split as
+// role.assigned stay readable history). Removing the last remaining admin is
+// itself a refusal with a 409: on a self-hosted instance a lockout is final.
 package adminpeople
 
 import (
@@ -188,7 +191,14 @@ func loadUser(ctx context.Context, q db.Querier, userID string) (adminUserRow, b
 
 func listUsers(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		// Roles are re-read from the database, not trusted from the JWT: a
+		// demoted admin must lose this route with their role, not when their
+		// token expires (design §13 applied to reads too).
+		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		if err != nil { // never fall back to the token's roles
+			fail(w, err)
+			return
+		}
 		if !policy.Can(actor, "user:list", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -263,6 +273,26 @@ type roleMetaJSON struct {
 	Email   *string `json:"email"`
 }
 
+// auditRoleChange records one role DECISION — carried out or refused. The
+// action names what was attempted: 'role.granted' / 'role.revoked'. (Older
+// rows under the pre-split name 'role.assigned' remain in the log; GET
+// /admin/audit reads them all.)
+func auditRoleChange(ctx context.Context, pool *db.Pool, actorID string, target adminUserRow, role string, granted bool) error {
+	metaJSON, err := json.Marshal(roleMetaJSON{Role: role, Granted: granted, Handle: target.handle, Email: target.email})
+	if err != nil {
+		return err
+	}
+	action := "role.granted"
+	if !granted {
+		action = "role.revoked"
+	}
+	_, err = pool.Exec(ctx,
+		`insert into audit_log (actor_id, action, target, meta)
+         values ($1, $2, $3, $4::jsonb)`,
+		actorID, action, target.id, string(metaJSON))
+	return err
+}
+
 func assignRole(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Design §13: a privileged mutation re-reads its own roles first. When
@@ -298,6 +328,31 @@ func assignRole(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 			return
 		}
 
+		// The last remaining admin cannot be removed — not by anyone, and not
+		// by themself: a self-hosted instance without an operator is a
+		// permanent lockout, so this refuses BEFORE the delete. Revoking admin
+		// from an account that does not hold it loses nothing and stays legal.
+		if !granted && role == "admin" {
+			var lastAdmin bool
+			if err := pool.QueryRow(r.Context(),
+				`select exists (select 1 from user_roles where role = 'admin' and user_id = $1)
+				          and not exists (select 1 from user_roles where role = 'admin' and user_id <> $1)`,
+				target.id).Scan(&lastAdmin); err != nil {
+				fail(w, err)
+				return
+			}
+			if lastAdmin {
+				// The refusal is itself audited (§12): attempted revoke, under role.revoked.
+				if err := auditRoleChange(r.Context(), pool, actor.ID, target, role, granted); err != nil {
+					fail(w, err)
+					return
+				}
+				httpx.WriteMessage(w, http.StatusConflict,
+					"cannot remove the last remaining admin: grant admin to another account first.")
+				return
+			}
+		}
+
 		// §5.1's exclusivity is a DATABASE constraint — two concurrent grants
 		// under READ COMMITTED each see a snapshot without the other's row, so
 		// this lets the write fail and translates it rather than re-checking an
@@ -312,8 +367,13 @@ func assignRole(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 				`delete from user_roles where user_id = $1 and role = $2`, target.id, role)
 		}
 		if isExclusionViolation(err) {
-			// NO audit row below this return: §5.1 refused the change, and an
-			// entry for a mutation that never happened would be worse than none.
+			// §5.1 refused the change — and a refusal is still a decision worth
+			// reading afterwards (§12): audit the ATTEMPT, under the action for
+			// what was asked for, before answering 409.
+			if auditErr := auditRoleChange(r.Context(), pool, actor.ID, target, role, granted); auditErr != nil {
+				fail(w, auditErr)
+				return
+			}
 			httpx.WriteMessage(w, http.StatusConflict,
 				"admin is exclusive of student and teacher (design §5.1). Remove the learner roles first, or use a separate operator account.")
 			return
@@ -323,15 +383,7 @@ func assignRole(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 			return
 		}
 
-		metaJSON, err := json.Marshal(roleMetaJSON{Role: role, Granted: granted, Handle: target.handle, Email: target.email})
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if _, err := pool.Exec(r.Context(),
-			`insert into audit_log (actor_id, action, target, meta)
-         values ($1, 'role.assigned', $2, $3::jsonb)`,
-			actor.ID, target.id, string(metaJSON)); err != nil {
+		if err := auditRoleChange(r.Context(), pool, actor.ID, target, role, granted); err != nil {
 			fail(w, err)
 			return
 		}
@@ -458,7 +510,11 @@ type auditEntryJSON struct {
 
 func listAudit(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		if err != nil { // never fall back to the token's roles
+			fail(w, err)
+			return
+		}
 		if !policy.Can(actor, "audit:read", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return

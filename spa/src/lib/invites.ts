@@ -76,6 +76,9 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   'invite.revoked': 'Invitation revoked',
   'invite.accepted': 'Invitation accepted',
   'invite.budget_granted': 'Invite budget set',
+  'role.granted': 'Role granted',
+  'role.revoked': 'Role revoked',
+  // History: rows written before grant/revoke were split actions.
   'role.assigned': 'Role changed',
   'course.visibility_set': 'Course visibility changed',
   'course.ownership_transferred': 'Course ownership transferred',
@@ -94,6 +97,9 @@ export const AUDIT_FILTER_ACTIONS: readonly string[] = [
   'invite.issued',
   'invite.revoked',
   'invite.accepted',
+  'role.granted',
+  'role.revoked',
+  // The pre-split action stays filterable: its rows are this instance's history.
   'role.assigned',
   'invite.budget_granted',
   'course.visibility_set',

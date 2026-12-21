@@ -164,7 +164,7 @@ var matrix = map[string]row{
 	"instance:setup:status":         {dAllow, dAllow, dAllow},
 	"invite:accept":                 {dAllow, dAllow, dAllow},
 	"invite:budget:grant":           {dNone, dNone, dAllow},
-	"invite:course:create":          {dNone, dOwnCourse, dNone},
+	"invite:course:create":          {dNone, dOwnCourse, dAnyCourse},
 	"invite:list":                   {dNone, dAllow, dAllow},
 	"invite:platform:create":        {dNone, dFromBudget, dAllow},
 	"invite:preview":                {dAllow, dAllow, dAllow},

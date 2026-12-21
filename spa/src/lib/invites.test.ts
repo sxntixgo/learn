@@ -100,6 +100,9 @@ describe('auditActionLabel', () => {
   it('names every privileged action design §12 requires be logged', () => {
     expect(auditActionLabel('invite.issued')).toBe('Invitation issued');
     expect(auditActionLabel('invite.revoked')).toBe('Invitation revoked');
+    expect(auditActionLabel('role.granted')).toBe('Role granted');
+    expect(auditActionLabel('role.revoked')).toBe('Role revoked');
+    // History: rows written before the split stay labelled, not hidden.
     expect(auditActionLabel('role.assigned')).toBe('Role changed');
     expect(auditActionLabel('invite.budget_granted')).toBe('Invite budget set');
     expect(auditActionLabel('course.visibility_set')).toBe('Course visibility changed');

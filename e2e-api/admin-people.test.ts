@@ -190,13 +190,16 @@ describe('POST /api/v1/admin/users/:userId/roles', () => {
     expect(revoke.status).toBe(200);
     expect((revoke.json as Body).roles).toEqual(['student']);
 
-    // Both decisions are audited (design §12), newest first. The no-op shape
-    // of a second identical grant is ON CONFLICT DO NOTHING — it still writes
-    // an entry, because the REQUEST happened even if the row did not change.
-    const audit = await client.get('/api/v1/admin/audit?action=role.assigned&limit=200');
+    // Both decisions are audited (design §12), newest first, each under the
+    // action for what was ATTEMPTED — granting and revoking are different
+    // stories. The no-op shape of a second identical grant is ON CONFLICT DO
+    // NOTHING — it still writes an entry, because the REQUEST happened even if
+    // the row did not change.
+    const audit = await client.get('/api/v1/admin/audit?limit=200');
     expect(audit.status).toBe(200);
     const entries = (audit.json as Body[]).filter((e) => e.target === target.id);
     expect(entries.length).toBe(2); // exactly this test's grant and revoke
+    expect(entries.map((e) => e.action)).toEqual(['role.revoked', 'role.granted']); // newest first
     expect(Object.keys(entries[0]!)).toEqual([
       'id',
       'action',
@@ -274,22 +277,90 @@ describe('POST /api/v1/admin/users/:userId/roles', () => {
     );
     expect(rows[0]!.n).toBe(0);
 
-    // A REFUSED write writes nothing at all — not even an audit entry. So the
-    // only role.assigned rows for this target are… none. (Go may add a refusal
-    // entry later; today there is none.)
-    const audit = await client.get('/api/v1/admin/audit?action=role.assigned&limit=200');
-    expect((audit.json as Body[]).some((e) => e.target === learner.id)).toBe(false);
+    // A REFUSED change is still a DECISION worth reading about afterwards:
+    // the attempt to GRANT admin lands in the log under role.granted with the
+    // same meta, so an operator can see someone tried.
+    const audit = await client.get('/api/v1/admin/audit?action=role.granted&limit=200');
+    const refused = (audit.json as Body[]).find((e) => e.target === learner.id);
+    expect(refused).toBeDefined();
+    expect(refused!.meta).toEqual({ role: 'admin', granted: true, handle: learner.handle, email: learner.email });
 
     await deleteUser(learner.id);
     await deleteUser(admin.id);
   });
 
-  it('lets an admin remove their own admin role, and the session loses power unevenly', async () => {
-    // Node has NO self-demotion guard (a lockout footgun worth telling Go).
-    // And after demotion the session keeps exactly the powers that read roles
-    // from the ACCESS TOKEN (GET /admin/users — still 200 until it expires)
-    // while routes that re-read roles per request (POST …/roles uses
-    // actorWithFreshRoles) refuse immediately. Pinning both halves.
+  it('refuses to remove the last remaining admin', async () => {
+    // Lockout is a permanent outage on a self-hosted instance: while exactly
+    // one account holds admin, revoking it from ANYONE (including themselves)
+    // answers 409 before anything is written. The admin roster is snapshotted
+    // and restored around the test so "exactly one" holds no matter what else
+    // exists in this shared database.
+    const snapshot = await db.query<{ user_id: string }>(
+      "select user_id from user_roles where role = 'admin'"
+    );
+    let soloId = '';
+    try {
+      await db.query("delete from user_roles where role = 'admin'");
+      const solo = await createUser(db, { roles: ['admin'] });
+      soloId = solo.id;
+      const client = createClient(url);
+      expect((await login(client, solo.email, solo.password)).status).toBe(200);
+
+      // The only admin cannot retire themself…
+      const selfAttempt = await client.post(`/api/v1/admin/users/${solo.id}/roles`, {
+        role: 'admin',
+        granted: false,
+      });
+      expect(selfAttempt.status).toBe(409);
+      expect(selfAttempt.json).toEqual({
+        message: 'cannot remove the last remaining admin: grant admin to another account first.',
+      });
+
+      // …and neither can they hand the job to nobody by revoking a would-be
+      // second admin that does not exist yet: revoking admin from a NON-admin
+      // is a no-op, so it stays legal (nothing is lost).
+      const learner = await createUser(db, { roles: ['student'] });
+      const noop = await client.post(`/api/v1/admin/users/${learner.id}/roles`, {
+        role: 'admin',
+        granted: false,
+      });
+      expect(noop.status).toBe(200);
+      expect((noop.json as Body).roles).toEqual(['student']);
+      await deleteUser(learner.id);
+
+      const { rows } = await db.query<{ n: number }>(
+        "select count(*)::int as n from user_roles where user_id = $1 and role = 'admin'",
+        [solo.id]
+      );
+      expect(rows[0]!.n).toBe(1); // the refusal wrote nothing…
+      const audit = await client.get('/api/v1/admin/audit?action=role.revoked&limit=200');
+      const entry = (audit.json as Body[]).find((e) => e.target === solo.id);
+      expect(entry).toBeDefined(); // …but it is audited: attempted revoke (§12)
+      expect(entry!.meta).toEqual({
+        role: 'admin',
+        granted: false,
+        handle: solo.handle,
+        email: solo.email,
+      });
+    } finally {
+      if (soloId) await deleteUser(soloId);
+      await db.query("delete from user_roles where role = 'admin'");
+      for (const row of snapshot.rows) {
+        await db.query(
+          "insert into user_roles (user_id, role) values ($1, 'admin') on conflict do nothing",
+          [row.user_id]
+        );
+      }
+    }
+  });
+
+  it('lets an admin remove their own admin role, and every admin route loses power at once', async () => {
+    // There is NO lockout: the last remaining admin cannot self-demote (see
+    // the guard test below), so two admins exist here. And after demotion the
+    // session keeps NOTHING of the old roles — GET /admin/users and
+    // GET /admin/audit re-read user_roles exactly like POST …/roles does,
+    // because a JWT is not a live record of who someone is.
+    const other = await createUser(db, { roles: ['admin'] });
     const admin = await createUser(db, { roles: ['admin'] });
     const client = createClient(url);
     expect((await login(client, admin.email, admin.password)).status).toBe(200);
@@ -301,16 +372,22 @@ describe('POST /api/v1/admin/users/:userId/roles', () => {
     expect(res.status).toBe(200);
     expect((res.json as Body).roles).toEqual([]);
 
-    const followUpRead = await client.get('/api/v1/admin/users');
-    expect(followUpRead.status).toBe(200); // token claims still say admin…
+    // The token's claims still say admin; the routes no longer care. Every
+    // admin surface — read or write — refuses from that one request on.
+    for (const path of ['/api/v1/admin/users', '/api/v1/admin/audit']) {
+      const followUp = await client.get(path);
+      expect(followUp.status).toBe(403);
+      expect(followUp.json).toEqual({ message: 'Forbidden' });
+    }
 
     const followUpWrite = await client.post(`/api/v1/admin/users/${admin.id}/roles`, {
       role: 'teacher',
       granted: true,
     });
-    expect(followUpWrite.status).toBe(403); // …the fresh-roles route does not.
+    expect(followUpWrite.status).toBe(403); // …and always did.
 
     await deleteUser(admin.id);
+    await deleteUser(other.id);
   });
 });
 
@@ -442,14 +519,14 @@ describe('GET /api/v1/admin/audit', () => {
       'occurredAt',
     ]);
     // occurred_at desc: the role grant is index 0, the budget grant index 1.
-    expect(body[0]).toMatchObject({ action: 'role.assigned', target: target.id });
+    expect(body[0]).toMatchObject({ action: 'role.granted', target: target.id });
     expect(body[1]).toMatchObject({ action: 'invite.budget_granted', target: target.id });
 
     // The ?action= filter is exact; an empty value means "no filter".
     const filtered = await client.get(
-      `/api/v1/admin/audit?action=${encodeURIComponent('role.assigned')}&limit=200`
+      `/api/v1/admin/audit?action=${encodeURIComponent('role.granted')}&limit=200`
     );
-    expect((filtered.json as Body[]).every((e) => e.action === 'role.assigned')).toBe(true);
+    expect((filtered.json as Body[]).every((e) => e.action === 'role.granted')).toBe(true);
     const noneYet = await client.get('/api/v1/admin/audit?action=some.future.action');
     expect(noneYet.status).toBe(200);
     expect(noneYet.json).toEqual([]);
@@ -461,6 +538,31 @@ describe('GET /api/v1/admin/audit', () => {
     expect((fallback.json as Body[]).length).toBeLessThanOrEqual(50);
 
     await deleteUser(target.id);
+    await deleteUser(admin.id);
+  });
+
+  it('still serves pre-split role.assigned rows — history is never rewritten', async () => {
+    // Before grant/revoke were split, every decision was written as
+    // action='role.assigned'. audit_log is append-only (§12) and those rows ARE
+    // this instance's history: they stay visible unfiltered AND under
+    // ?action=role.assigned. Go only ever WRITES the two new actions; it reads
+    // them all.
+    const admin = await createUser(db, { roles: ['admin'] });
+    const client = createClient(url);
+    expect((await login(client, admin.email, admin.password)).status).toBe(200);
+
+    const legacyId = randomUUID(); // audit stores plain ids — no real account needed
+    await db.query(
+      `insert into audit_log (id, action, actor_id, target, meta)
+       values ($1, 'role.assigned', $2, $3, $4::jsonb)`,
+      [legacyId, admin.id, admin.id, JSON.stringify({ role: 'teacher', granted: true })]
+    );
+
+    const unfiltered = await client.get('/api/v1/admin/audit?limit=200');
+    expect((unfiltered.json as Body[]).some((e) => e.id === legacyId)).toBe(true);
+    const filtered = await client.get('/api/v1/admin/audit?action=role.assigned&limit=200');
+    expect(filtered.json).toMatchObject([{ id: legacyId, action: 'role.assigned', actorId: admin.id }]);
+
     await deleteUser(admin.id);
   });
 
@@ -477,7 +579,7 @@ describe('GET /api/v1/admin/audit', () => {
     const newHandle = `renamed-${uniqueSuffix()}`;
     await db.query('update users set handle = $2 where id = $1', [target.id, newHandle]);
 
-    const audit = await client.get('/api/v1/admin/audit?action=role.assigned&limit=5');
+    const audit = await client.get('/api/v1/admin/audit?action=role.granted&limit=5');
     const entry = (audit.json as Body[]).find((e) => e.target === target.id);
     expect(entry!.actorHandle).toBe(admin.handle); // admin's handle never changed — trivially current
     const { rows } = await db.query<{ h: string | null }>(
