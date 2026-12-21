@@ -1144,7 +1144,9 @@ paths:
         every heatmap/streak bucket query, which key off this column.
         Changing timezone shifts historical day buckets and may
         retroactively alter a streak (design §15); badges already earned
-        are never revoked.
+        are never revoked. The policy check runs BEFORE this validation: an
+        unauthorized caller — anonymous, or a cookie whose account is gone —
+        gets 403 for any body, never a 400 about the zone it sent.
       operationId: updateMe
       tags:
         - me
@@ -1929,14 +1931,9 @@ paths:
                 $ref: '#/components/schemas/ProfileSettings'
         '403':
           description: >-
-            The actor has no learner profile — an operator or teacher-only
-            account (design §5, §5.1).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: The actor has no users row
+            The actor may not read here — an anonymous or stale-cookie caller
+            (refused as if anonymous), or an account with no learner profile,
+            such as an operator or teacher-only one (design §5, §5.1).
           content:
             application/json:
               schema:
@@ -1972,13 +1969,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The actor may not change this profile
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: The actor has no users row
+          description: >-
+            The actor may not change this profile — anonymous, a stale cookie
+            whose account is gone (refused as if anonymous), or no permission
+            to update any profile. Refusal runs before body validation: an
+            unauthorized caller never sees a 400 about its own request.
           content:
             application/json:
               schema:

@@ -113,6 +113,23 @@ func createInvite(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 		body := bodyObject(r)
 		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
 
+		// §5: the CALLER is authorized before anything else runs. A caller who
+		// can never create an invite under any body (a student, an anonymous
+		// visitor) gets the plain policy refusal immediately, so no validation
+		// answer — not the 409 confirming an address has an account, not the
+		// 404 naming a course slug — ever reaches them. The contexts here are
+		// permissive upper bounds (budget of one, own course): they pass every
+		// caller who could succeed with SOME body on to validation, and each
+		// site below still makes the real decision with the real budget and
+		// ownership.
+		budgetUpperBound := 1.0
+		ownCourseOwnerID := actor.ID
+		if !policy.Can(actor, "invite:platform:create", policy.Resource{BudgetRemaining: &budgetUpperBound}) &&
+			!policy.Can(actor, "invite:course:create", policy.Resource{Course: &policy.Course{OwnerID: &ownCourseOwnerID}}) {
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+
 		if kind := body["kind"]; kind != "platform" && kind != "course" {
 			httpx.WriteMessage(w, http.StatusBadRequest, "kind must be one of: platform, course.")
 			return

@@ -184,15 +184,63 @@ describe('DELETE /api/v1/me/account', () => {
     ).rows[0].n as number;
     expect(auditAfter).toBe(auditBefore);
 
-    // A still-held access token is dead. NOTE the asymmetry, asserted AS-IS:
-    // /me/export answers 403 (auth resolves to "no actor", policy refuses)
-    // while /me answers 404 ("User not found") — same stale cookie, two
-    // different refusals depending on which lookup runs first.
+    // A still-held access token is dead, and every /api/v1/me route answers it
+    // the same way an anonymous caller is answered — 403 Forbidden — no matter
+    // which lookup would have been the one to notice the missing row.
     const deadExport = await fetch(`${url}/api/v1/me/export`, { headers: { cookie: `learn_at=${staleToken}` } });
     expect(deadExport.status).toBe(403);
     const deadMe = await fetch(`${url}/api/v1/me`, { headers: { cookie: `learn_at=${staleToken}` } });
-    expect(deadMe.status).toBe(404);
+    expect(deadMe.status).toBe(403);
 
     await db.query('delete from courses where id = $1', [course.id]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('a stale access token on every /api/v1/me route', () => {
+  it('is refused with the same 403 Forbidden an anonymous caller gets', async () => {
+    // The stateless access cookie outlives DELETE /me/account by design (the
+    // response clears cookies, not tokens). Every /me route must refuse such a
+    // caller identically: one status, one body, no per-route lookup leaking a
+    // 404/200/400 depending on which query notices the missing row first — and
+    // no validation oracle, whatever the body.
+    const user = await createUser(db);
+    const client = await login(user.email, user.password);
+    const staleToken = client.peekCookie('learn_at'); // captured BEFORE deletion
+    expect(staleToken).toBeTruthy();
+    expect((await client.del('/api/v1/me/account', { confirmHandle: user.handle })).status).toBe(204);
+
+    const calls: [method: string, path: string, body?: unknown, contentType?: string][] = [
+      ['GET', '/api/v1/me'],
+      ['PATCH', '/api/v1/me', {}], // missing timezone: still no 400 for a refused caller
+      ['PATCH', '/api/v1/me', { timezone: '+05:00' }], // invalid zone: same refusal
+      ['GET', '/api/v1/me/profile'],
+      ['PATCH', '/api/v1/me/profile', { bio: 42 }], // malformed body: same refusal
+      ['PATCH', '/api/v1/me/profile', { visibility: { badges: 'private' } }], // valid body that would write: refused before touching a table
+      ['GET', '/api/v1/me/courses'],
+      ['GET', '/api/v1/me/activity'],
+      ['GET', '/api/v1/me/heatmap'],
+      ['GET', '/api/v1/me/badges'],
+      ['GET', '/api/v1/me/degrees'],
+      ['GET', '/api/v1/me/export'],
+      // A content-type the avatar route accepts: refused before the bytes are decoded at all.
+      ['PUT', '/api/v1/me/avatar', 'not-an-image', 'image/png'],
+      ['DELETE', '/api/v1/me/avatar'], // nothing to remove — refused, not a silent 204
+      ['DELETE', '/api/v1/me/account', { confirmHandle: user.handle }], // the old handle: refused, not a 400 mismatch
+    ];
+    for (const [method, path, body, contentType] of calls) {
+      const res = await fetch(`${url}${path}`, {
+        method,
+        // No content-type without a body: an empty "application/json" body is
+        // refused by the JSON parser before any handler runs.
+        headers:
+          body === undefined
+            ? { cookie: `learn_at=${staleToken}` }
+            : { cookie: `learn_at=${staleToken}`, 'content-type': contentType ?? 'application/json' },
+        body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+      });
+      expect(res.status, `${method} ${path}`).toBe(403);
+      expect(await res.json(), `${method} ${path} body`).toEqual({ message: 'Forbidden' });
+    }
   });
 });

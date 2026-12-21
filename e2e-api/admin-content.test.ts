@@ -641,30 +641,21 @@ describe('GET /api/v1/admin/import-runs', () => {
 
 // ---------------------------------------------------------------------------
 describe('POST /api/v1/admin/imports', () => {
-  it('validates the body BEFORE can() — unlike every other admin route', async () => {
-    // An anonymous caller with a bad body gets 400, not 403: the url/ref
-    // checks run before the actor is even resolved. (admin-people routes are
-    // the opposite order; this asymmetry between sibling routes is real.)
+  it('refuses unauthorized callers BEFORE any validation — like every other admin route', async () => {
+    // The url/ref checks run only after the actor has been authorized, so an
+    // anonymous caller with a bad body gets the policy 403, not a validation
+    // 400. (admin-people routes always had this order; imports now matches.)
     const anon = createClient(url);
-    let res = await anon.post('/api/v1/admin/imports', {});
-    expect(res.status).toBe(400);
-    expect(res.json).toEqual({ message: 'url is required and must be a non-empty string.' });
-
-    res = await anon.post('/api/v1/admin/imports', { url: '   ', ref: 5 });
-    expect(res.status).toBe(400); // url checked first, so still the url wording
-    expect(res.json).toEqual({ message: 'url is required and must be a non-empty string.' });
-
-    res = await anon.post('/api/v1/admin/imports', {
-      url: 'https://example.invalid/x.git',
-      ref: 5,
-    });
-    expect(res.status).toBe(400);
-    expect(res.json).toEqual({ message: 'ref must be a string when provided.' });
-
-    // Valid body, anonymous → NOW the policy answers.
-    res = await anon.post('/api/v1/admin/imports', { url: 'https://example.invalid/x.git' });
-    expect(res.status).toBe(403);
-    expect(res.json).toEqual({ message: 'Forbidden' });
+    for (const body of [
+      {},
+      { url: '   ', ref: 5 },
+      { url: 'https://example.invalid/x.git', ref: 5 },
+      { url: 'https://example.invalid/x.git' },
+    ]) {
+      const res = await anon.post('/api/v1/admin/imports', body);
+      expect(res.status).toBe(403);
+      expect(res.json).toEqual({ message: 'Forbidden' });
+    }
 
     // And a student with a valid body is refused before any clone starts.
     const student = await createUser(db, { roles: ['student'] });

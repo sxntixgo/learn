@@ -477,15 +477,19 @@ describe('POST /api/v1/invites', () => {
     }
   });
 
-  it('answers student and anonymous callers WITHOUT an authorization check first', async () => {
-    // POST /invites consults no policy until the kind/email/expiresInDays/
-    // courseSlug validation has run — so a caller with no rights at all still
-    // gets validation answers, including a 409 that confirms an address has
-    // an account. Asserted as-is; flagged in RESULT.md as bug-adjacent.
-    const anonymous = createClient(url());
-    expect(json<{ message: string }>(await anonymous.post('/api/v1/invites', {})).message).toBe(
-      'kind must be one of: platform, course.'
-    );
+  it('refuses student and anonymous callers BEFORE any validation or lookup', async () => {
+    // POST /invites authorizes the CALLER first: a caller who can never
+    // create an invite gets the policy refusal for every body, so none of
+    // the kind/email/courseSlug checks — nor the 409 confirming that an
+    // address has an account, nor the 404 naming whether a course exists —
+    // ever answers them.
+    const bodies: unknown[] = [
+      {},
+      { kind: 'guest' },
+      { kind: 'platform' },
+      { kind: 'platform', email: newEmail() },
+      { kind: 'course', email: newEmail(), courseSlug: `no-such-course-${uniqueSuffix()}` },
+    ];
 
     const student = await actorAs(['student']);
     try {
@@ -494,19 +498,14 @@ describe('POST /api/v1/invites', () => {
         roles: ['student'],
       });
       try {
-        const probe = await issueAs(student.client, { kind: 'platform', email: existing.email });
-        expect(probe.status).toBe(409);
-        expect(json<{ message: string }>(probe)).toEqual({
-          message: 'An account already exists for that address.',
-        });
-
-        // An unknown address reaches the budget gate and gets the teacher-
-        // oriented refusal even though this caller is a student.
-        const gate = await issueAs(student.client, { kind: 'platform', email: newEmail() });
-        expect(gate.status).toBe(403);
-        expect(json<{ message: string }>(gate).message).toBe(
-          'Inviting someone who has no account yet spends a platform-invite budget, and yours is 0. Ask an admin for one.'
-        );
+        bodies.push({ kind: 'platform', email: existing.email });
+        for (const client of [createClient(url()), student.client]) {
+          for (const body of bodies) {
+            const res = await issueAs(client, body);
+            expect(res.status).toBe(403);
+            expect(json<{ message: string }>(res)).toEqual({ message: 'Forbidden' });
+          }
+        }
       } finally {
         await dropUser(existing.id);
       }

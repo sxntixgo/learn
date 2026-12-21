@@ -23,6 +23,25 @@ import (
 
 const defaultTimezone = "UTC" // time/timezone.ts DEFAULT_TIMEZONE
 
+// UserExists reports whether userID still names a row in users. A stateless
+// access token outlives the account it was issued to (DELETE /me/account only
+// clears cookies), so every /api/v1/me route must ask this of an actor that
+// passed can(): a stale caller is refused exactly as an anonymous one is —
+// 403 Forbidden — instead of being answered by whichever query happened to be
+// the first to notice the missing row (a 404, a 200 with empty data, or a
+// validation message that leaks what a valid body would have done).
+func UserExists(ctx context.Context, pool *db.Pool, userID string) (bool, error) {
+	var one int
+	err := pool.QueryRow(ctx, `select 1 from users where id = $1`, userID).Scan(&one)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 type meResponse struct {
 	ID          string  `json:"id"`
 	DisplayName *string `json:"displayName"`
@@ -67,8 +86,8 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 			d.fail(w, err)
 			return
 		}
-		if row == nil {
-			httpx.WriteMessage(w, http.StatusNotFound, "User not found: "+actor.ID)
+		if row == nil { // a token that outlived its account: refused like an anonymous caller
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}
 
@@ -82,11 +101,30 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 
 	rt.PATCH("/api/v1/me", func(w http.ResponseWriter, r *http.Request) {
 		actor := ResolveActor(r, d.keys)
+
+		if !policy.Can(actor, "me:update", policy.Resource{UserID: &actor.ID}) {
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+
+		// The caller is authorized — and still real — before anything reads the
+		// body: a token whose account is gone gets the same refusal an
+		// anonymous caller gets, never a validation answer.
+		exists, err := UserExists(r.Context(), d.pool, actor.ID)
+		if err != nil {
+			d.fail(w, err)
+			return
+		}
+		if !exists {
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+
 		timezone, present := bodyFields(httpx.BodyOf(r))["timezone"]
 
-		// Validated BEFORE the policy check and BEFORE any write: an invalid
-		// zone must never reach the database, since every heatmap/streak query
-		// downstream keys off this column (design §15).
+		// Validated BEFORE any write: an invalid zone must never reach the
+		// database, since every heatmap/streak query downstream keys off this
+		// column (design §15).
 		if !isValidTimeZone(timezone) {
 			httpx.WriteMessage(w, http.StatusBadRequest,
 				`Invalid timezone: `+stringifyForMessage(timezone, present)+
@@ -95,18 +133,13 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 		}
 		tz := timezone.(string)
 
-		if !policy.Can(actor, "me:update", policy.Resource{UserID: &actor.ID}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
 		row, err := updateMeTimezone(r.Context(), d.pool, actor.ID, tz)
 		if err != nil {
 			d.fail(w, err)
 			return
 		}
-		if row == nil {
-			httpx.WriteMessage(w, http.StatusNotFound, "User not found: "+actor.ID)
+		if row == nil { // deleted between the check and the write: same refusal
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}
 
@@ -129,6 +162,15 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}
+		exists, err := UserExists(r.Context(), d.pool, actor.ID)
+		if err != nil {
+			d.fail(w, err)
+			return
+		}
+		if !exists { // a stale token gets the refusal, not an empty rollup
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
 
 		rows, err := enrolledCourses(r.Context(), d.pool, actor.ID)
 		if err != nil {
@@ -148,6 +190,15 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}
+		exists, err := UserExists(r.Context(), d.pool, actor.ID)
+		if err != nil {
+			d.fail(w, err)
+			return
+		}
+		if !exists { // already erased: refused like an anonymous caller, not a confirmHandle mismatch
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
 
 		// Typed confirmation, checked server-side (TS: typeof === 'string'
 		// then trim; anything else compares as '').
@@ -157,7 +208,7 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 		}
 
 		var handle *string
-		err := d.pool.QueryRow(r.Context(), `select handle from users where id = $1`, actor.ID).Scan(&handle)
+		err = d.pool.QueryRow(r.Context(), `select handle from users where id = $1`, actor.ID).Scan(&handle)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) { // TS: rows[0]?.handle ?? null
 			d.fail(w, err)
 			return

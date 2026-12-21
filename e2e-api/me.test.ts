@@ -8,8 +8,8 @@ import { createUser } from './lib/fixtures.ts';
 
 // /api/v1/me — the actor's own record. Two contracts matter most for a port:
 // an anonymous caller gets the POLICY 403, never a 401 or a leaked lookup
-// result; and timezone validation runs BEFORE that policy check, so even the
-// unauthenticated see the 400 with its exact message.
+// result; and that refusal runs BEFORE any body validation, so no caller who
+// may not act here ever learns what a valid body would have looked like.
 
 const url = () => inject('CONTRACT_API_URL');
 
@@ -89,25 +89,22 @@ describe('GET /api/v1/me', () => {
 });
 
 describe('PATCH /api/v1/me', () => {
-  it('validates the timezone before it asks whether you may patch at all', async () => {
+  it('refuses callers who may not patch BEFORE validating the body', async () => {
     const anonymous = createClient(url());
 
-    // An invalid zone on an UNAUTHENTICATED request: the caller learns about
-    // the body, not about their session — validation runs first.
+    // An invalid zone on an UNAUTHENTICATED request: the caller learns only
+    // that they are refused — the policy answers before the body is read.
     const invalid = await anonymous.patch('/api/v1/me', { timezone: 'Mars/Olympus' });
-    expect(invalid.status).toBe(400);
-    expect(invalid.json).toEqual({
-      message: 'Invalid timezone: "Mars/Olympus". Must be a real IANA time zone name (e.g. "America/Denver").',
-    });
+    expect(invalid.status).toBe(403);
+    expect(invalid.json).toEqual({ message: 'Forbidden' });
 
-    // A missing zone stringifies into the message as `undefined`.
+    // A missing zone gets the same refusal — no validation oracle for
+    // callers who could never have performed this update.
     const missing = await anonymous.patch('/api/v1/me', {});
-    expect(missing.status).toBe(400);
-    expect(missing.json).toEqual({
-      message: 'Invalid timezone: undefined. Must be a real IANA time zone name (e.g. "America/Denver").',
-    });
+    expect(missing.status).toBe(403);
+    expect(missing.json).toEqual({ message: 'Forbidden' });
 
-    // A VALID zone now hits the policy wall — 403 like every other refusal.
+    // A VALID zone too — every body from an unauthorized caller is 403.
     const forbidden = await anonymous.patch('/api/v1/me', { timezone: 'America/Denver' });
     expect(forbidden.status).toBe(403);
     expect(forbidden.json).toEqual({ message: 'Forbidden' });

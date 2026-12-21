@@ -103,6 +103,15 @@ func activityHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}
+		exists, err := auth.UserExists(r.Context(), pool, actor.ID)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if !exists { // a stale token gets the refusal, not an empty feed
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
 
 		raw, present := r.URL.Query()["limit"]
 		limit := clampActivityLimit(firstOrEmpty(raw), present)
@@ -200,7 +209,11 @@ func heatmapHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 
 		var timezone *string
 		err := pool.QueryRow(r.Context(), `select timezone from users where id = $1`, actor.ID).Scan(&timezone)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) { // TS: userRow?.timezone — a missing row is not an error here
+		if errors.Is(err, pgx.ErrNoRows) { // a stale token gets the refusal, not an empty heatmap
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+		if err != nil {
 			fail(w, err)
 			return
 		}
@@ -295,6 +308,15 @@ func badgesHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}
+		exists, err := auth.UserExists(r.Context(), pool, actor.ID)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if !exists { // a stale token gets the refusal, not an empty list
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
 		conn, err := pool.Acquire(r.Context())
 		if err != nil {
 			fail(w, err)
@@ -315,6 +337,15 @@ func degreesHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		actor := auth.ResolveActor(r, keys)
 		if !policy.Can(actor, "me:degrees:read", policy.SelfContext(actor.ID)) {
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+		exists, err := auth.UserExists(r.Context(), pool, actor.ID)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if !exists { // a stale token gets the refusal, not an empty list
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}

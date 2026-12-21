@@ -73,6 +73,24 @@ func bodyObject(r *http.Request) map[string]any {
 func importRepo(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body := bodyObject(r)
+
+		// Resolved per request from the access-token cookie — anonymous when
+		// there is none — and then re-roled from user_roles because this is a
+		// privileged mutation (design §13). The token's own role claim is
+		// discarded here; can() sees only what the database says right now.
+		// Authorization runs BEFORE any body validation: like every other
+		// admin route, an unauthorized caller learns only that they are
+		// refused, never what a valid body would have looked like.
+		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if !policy.Can(actor, "repo:import", policy.Resource{}) {
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+
 		urlStr, isString := body["url"].(string)
 		if !isString || strings.TrimSpace(urlStr) == "" {
 			httpx.WriteMessage(w, http.StatusBadRequest, "url is required and must be a non-empty string.")
@@ -88,20 +106,6 @@ func importRepo(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 				return
 			}
 			ref = &refStr
-		}
-
-		// Resolved per request from the access-token cookie — anonymous when
-		// there is none — and then re-roled from user_roles because this is a
-		// privileged mutation (design §13). The token's own role claim is
-		// discarded here; can() sees only what the database says right now.
-		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !policy.Can(actor, "repo:import", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
 		}
 
 		w.Header().Set("Content-Type", "application/x-ndjson")

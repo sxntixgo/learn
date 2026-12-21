@@ -498,7 +498,7 @@ export interface paths {
         head?: never;
         /**
          * Update the current actor's timezone
-         * @description Sets `users.timezone`. The value must be a real IANA time zone name (validated via Intl) — storing anything else would silently break every heatmap/streak bucket query, which key off this column. Changing timezone shifts historical day buckets and may retroactively alter a streak (design §15); badges already earned are never revoked.
+         * @description Sets `users.timezone`. The value must be a real IANA time zone name (validated via Intl) — storing anything else would silently break every heatmap/streak bucket query, which key off this column. Changing timezone shifts historical day buckets and may retroactively alter a streak (design §15); badges already earned are never revoked. The policy check runs BEFORE this validation: an unauthorized caller — anonymous, or a cookie whose account is gone — gets 403 for any body, never a 400 about the zone it sent.
          */
         patch: operations["updateMe"];
         trace?: never;
@@ -4131,17 +4131,8 @@ export interface operations {
                     "application/json": components["schemas"]["ProfileSettings"];
                 };
             };
-            /** @description The actor has no learner profile — an operator or teacher-only account (design §5, §5.1). */
+            /** @description The actor may not read here — an anonymous or stale-cookie caller (refused as if anonymous), or an account with no learner profile, such as an operator or teacher-only one (design §5, §5.1). */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The actor has no users row */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4182,17 +4173,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The actor may not change this profile */
+            /** @description The actor may not change this profile — anonymous, a stale cookie whose account is gone (refused as if anonymous), or no permission to update any profile. Refusal runs before body validation: an unauthorized caller never sees a 400 about its own request. */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The actor has no users row */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

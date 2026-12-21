@@ -221,8 +221,8 @@ func (d *Deps) getMySettings(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, err)
 		return
 	}
-	if settings == nil {
-		httpx.WriteMessage(w, http.StatusNotFound, "User not found: "+actor.ID)
+	if settings == nil { // a token that outlived its account: refused like an anonymous caller
+		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, settings)
@@ -329,8 +329,24 @@ const qUpsertVisibility = `insert into profile_section_visibility (user_id, sect
 func (d *Deps) patchMySettings(w http.ResponseWriter, r *http.Request) {
 	actor := auth.ResolveActor(r, d.keys)
 
-	// Validated BEFORE the policy check, like TS: a malformed body gets 400
-	// whether or not the caller could ever have performed this update.
+	if !policy.Can(actor, "profile:update", policy.SelfContext(actor.ID)) {
+		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+		return
+	}
+
+	// The caller is authorized — and still real — before anything reads the
+	// body: a malformed PATCH from someone who may not update any profile (or
+	// whose account is gone) gets the policy refusal, never a validation 400.
+	exists, err := auth.UserExists(r.Context(), d.pool, actor.ID)
+	if err != nil {
+		d.fail(w, err)
+		return
+	}
+	if !exists {
+		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+		return
+	}
+
 	var fields map[string]any
 	if body := httpx.BodyOf(r); body.Kind == httpx.BodyJSON && body.Value != nil {
 		fields, _ = body.Value.(map[string]any)
@@ -344,12 +360,7 @@ func (d *Deps) patchMySettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !policy.Can(actor, "profile:update", policy.SelfContext(actor.ID)) {
-		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-		return
-	}
-
-	err := pgx.BeginFunc(r.Context(), d.pool, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(r.Context(), d.pool, func(tx pgx.Tx) error {
 		if update.bioSet || update.noindexSet {
 			var noindex any
 			if update.noindexSet {
@@ -372,8 +383,8 @@ func (d *Deps) patchMySettings(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		var missing errNoUser
-		if errors.As(err, &missing) {
-			httpx.WriteMessage(w, http.StatusNotFound, "User not found: "+actor.ID)
+		if errors.As(err, &missing) { // deleted between the check and the write: same refusal
+			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}
 		d.fail(w, err)
@@ -385,15 +396,15 @@ func (d *Deps) patchMySettings(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, err)
 		return
 	}
-	if settings == nil {
-		httpx.WriteMessage(w, http.StatusNotFound, "User not found: "+actor.ID)
+	if settings == nil { // deleted between the write and the read-back: same refusal
+		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, settings)
 }
 
 // errNoUser signals a rolled-back update of a vanished account; the route
-// turns it into Node's 404 instead of the generic fail().
+// turns it into the uniform stale-token 403 instead of the generic fail().
 type errNoUser struct{ id string }
 
 func (e errNoUser) Error() string { return "User not found: " + e.id }
@@ -401,6 +412,18 @@ func (e errNoUser) Error() string { return "User not found: " + e.id }
 func (d *Deps) putAvatar(w http.ResponseWriter, r *http.Request) {
 	actor := auth.ResolveActor(r, d.keys)
 	if !policy.Can(actor, "profile:avatar:write", policy.SelfContext(actor.ID)) {
+		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+		return
+	}
+
+	// Authorized — and still real — before the body is decoded: a token whose
+	// account is gone gets the uniform refusal, never image-processing output.
+	exists, err := auth.UserExists(r.Context(), d.pool, actor.ID)
+	if err != nil {
+		d.fail(w, err)
+		return
+	}
+	if !exists {
 		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 		return
 	}
@@ -435,8 +458,8 @@ func (d *Deps) putAvatar(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, err)
 		return
 	}
-	if settings == nil {
-		httpx.WriteMessage(w, http.StatusNotFound, "User not found: "+actor.ID)
+	if settings == nil { // deleted between the check and the write: same refusal
+		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 		return
 	}
 	// Only the descriptor — Node sends settings.avatar, not the whole object.
@@ -446,6 +469,16 @@ func (d *Deps) putAvatar(w http.ResponseWriter, r *http.Request) {
 func (d *Deps) deleteAvatar(w http.ResponseWriter, r *http.Request) {
 	actor := auth.ResolveActor(r, d.keys)
 	if !policy.Can(actor, "profile:avatar:write", policy.SelfContext(actor.ID)) {
+		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+		return
+	}
+
+	exists, err := auth.UserExists(r.Context(), d.pool, actor.ID)
+	if err != nil {
+		d.fail(w, err)
+		return
+	}
+	if !exists { // nothing to remove and no one to report it to: refused like an anonymous caller
 		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 		return
 	}

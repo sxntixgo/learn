@@ -193,29 +193,35 @@ describe('GET /api/v1/me/profile', () => {
     expect(body.avatar).toEqual({ kind: 'identicon', seed: identiconSeed(user.id) });
   });
 
-  it('404s a session whose user row is gone', async () => {
+  it('refuses a session whose user row is gone with the same 403 as an anonymous caller', async () => {
     const { user, client } = await session();
     // The API's own erasure path — the stateless access token outlives the
     // row unless the response clears it. Peek FIRST: deletion sends cleared
-    // cookies, and this asserts what a stale (not-yet-cleared) cookie sees.
+    // cookies, and this asserts what a stale (not-yet-cleared) cookie sees:
+    // every /api/v1/me route refuses such a caller exactly as it refuses an
+    // anonymous one — 403 Forbidden, never a lookup result or status that
+    // leaks the id behind the token.
     const staleToken = client.peekCookie('learn_at');
     expect(staleToken).toBeTruthy();
     expect((await client.del('/api/v1/me/account', { confirmHandle: user.handle })).status).toBe(204);
 
     const res = await createClient(url).get('/api/v1/me/profile', { headers: { cookie: `learn_at=${staleToken}` } });
-    expect(res.status).toBe(404);
-    expect(res.json).toEqual({ message: `User not found: ${user.id}` });
+    expect(res.status).toBe(403);
+    expect(res.json).toEqual({ message: 'Forbidden' });
   });
 });
 
 describe('PATCH /api/v1/me/profile', () => {
-  it('validates the body before the policy check, even for anonymous callers', async () => {
+  it('refuses unauthorized callers BEFORE validating the body', async () => {
+    // PATCH /me/profile authorizes first: a caller who may not update any
+    // profile gets the policy refusal for every body, malformed included —
+    // validation never answers across the policy wall.
     const anon = createClient(url);
     const bad = await anon.patch('/api/v1/me/profile', { bio: 42 });
-    expect(bad.status).toBe(400);
-    expect(bad.json).toEqual({ message: 'bio must be a string or null.' });
+    expect(bad.status).toBe(403);
+    expect(bad.json).toEqual({ message: 'Forbidden' });
 
-    // A valid body now hits the policy wall.
+    // A valid body gets the same refusal.
     const forbidden = await anon.patch('/api/v1/me/profile', { bio: 'hello' });
     expect(forbidden.status).toBe(403);
     expect(forbidden.json).toEqual({ message: 'Forbidden' });
