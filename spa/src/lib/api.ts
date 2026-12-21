@@ -344,10 +344,7 @@ export async function fetchManageableCourses(): Promise<CourseManageSummary[]> {
  * where the actor may only change one, so this and `setCourseVisibility`
  * stay two separate calls rather than one that sends both.
  */
-export async function setCourseOwner(
-  courseSlug: string,
-  ownerId: string | null
-): Promise<CourseManage> {
+export async function setCourseOwner(courseSlug: string, ownerId: string): Promise<CourseManage> {
   const res = await rawFetch(`/api/v1/courses/${encodeURIComponent(courseSlug)}`, {
     method: 'PATCH',
     cache: 'no-store',

@@ -111,7 +111,7 @@ describe('GET /api/v1/courses', () => {
     expect(filtered.json).toEqual(plain.json);
   });
 
-  it('counts module archives out but lesson archives in (catalog vs detail)', async () => {
+  it('excludes archived modules from both catalog counts (catalog vs detail)', async () => {
     const s = uniqueSuffix();
     const course = await createCourse(db, {
       visibility: 'open',
@@ -127,13 +127,13 @@ describe('GET /api/v1/courses', () => {
 
     const client = await loggedInUser(db, url(), { roles: ['student'] });
 
-    // Catalog: module_count excludes the archived module, lesson_count does
-    // NOT care which module a live lesson sits in — so it counts a lesson no
-    // detail page will ever show. Asserted as-is; flagged as suspect.
+    // Catalog: a live lesson under an ARCHIVED module counts in neither
+    // number — the detail page will never show it, so the catalog must not
+    // promise it either. Archived lessons were already excluded.
     const list = await client.get('/api/v1/courses');
     const row = (list.json as Record<string, unknown>[]).find((r) => r.slug === course.slug)!;
     expect(row.moduleCount).toBe(1);
-    expect(row.lessonCount).toBe(2);
+    expect(row.lessonCount).toBe(1);
 
     // Detail: the archived module is gone entirely; the archived lesson drops
     // out of its live module, which keeps its row with lessons: [] when empty.
@@ -519,7 +519,7 @@ describe('POST /api/v1/courses/:courseSlug/enrolments', () => {
 });
 
 describe('DELETE /api/v1/courses/:courseSlug/enrolments', () => {
-  it('withdraws the active row and is idempotent; visibility then locks the door (known gap)', async () => {
+  it('withdraws the active row and is idempotent; visibility cannot lock the door', async () => {
     const s = uniqueSuffix();
     const course = await createCourse(db, { visibility: 'open', slug: `leave-${s}` });
     const student = await createUser(db);
@@ -541,35 +541,35 @@ describe('DELETE /api/v1/courses/:courseSlug/enrolments', () => {
     // Idempotent: withdrawing a withdrawn row is still { enrolled: false }.
     expect((await client.del(`/api/v1/courses/${course.slug}/enrolments`)).status).toBe(200);
 
-    // KNOWN GAP asserted as shipped: leaving reuses course:enrol as its gate,
-    // so once the course turns `restricted` a still-active member cannot
-    // self-service leave — 403 and the row stays 'active'.
+    // Leaving is gated by its own action, course:leave: a still-active member
+    // can self-service out even once the course turns `restricted`.
     const owner = await createUser(db, { roles: ['teacher', 'student'] });
     await db.query('update courses set owner_id = $1 where id = $2', [owner.id, course.id]);
     await enrolUser(db, student.id, course.id); // back to active
     const ownerClient = await clientFor(owner);
     expect((await ownerClient.patch(`/api/v1/courses/${course.slug}`, { visibility: 'restricted' })).status).toBe(200);
 
-    const stuck = await client.del(`/api/v1/courses/${course.slug}/enrolments`);
-    expect(stuck.status).toBe(403);
-    expect((await db.query('select status from enrollments where user_id = $1', [student.id])).rows[0].status).toBe('active');
+    const offAgain = await client.del(`/api/v1/courses/${course.slug}/enrolments`);
+    expect(offAgain.status).toBe(200);
+    expect((await db.query('select status from enrollments where user_id = $1', [student.id])).rows[0].status)
+      .toBe('withdrawn');
 
-    // …and the door opens again when the course is re-opened.
-    await ownerClient.patch(`/api/v1/courses/${course.slug}`, { visibility: 'open' });
-    expect((await client.del(`/api/v1/courses/${course.slug}/enrolments`)).status).toBe(200);
+    // …but re-ENROLLING under the restriction stays refused: that is what
+    // course:enrol still gates.
+    expect((await client.post(`/api/v1/courses/${course.slug}/enrolments`)).status).toBe(403);
   });
 
-  it('refuses callers with no course:enrol cell and unknown courses', async () => {
+  it('refuses callers with no course:leave cell and unknown courses', async () => {
     const open = await createCourse(db, { visibility: 'open' });
     expect((await createClient(url()).del(`/api/v1/courses/${open.slug}/enrolments`)).json).toEqual({ message: 'Forbidden' });
 
     const student = await loggedInUser(db, url(), { roles: ['student'] });
     expect((await student.del('/api/v1/courses/nope/enrolments')).status).toBe(404);
 
-    // NOTE: unlike POST, DELETE has no hidden-course 404 pre-check — a hidden
-    // course answers with the bare policy 403 to a stranger.
+    // Like POST, DELETE hides the existence of a hidden course from a
+    // stranger: 404, not the bare policy 403.
     const hidden = await createCourse(db, {});
-    expect((await student.del(`/api/v1/courses/${hidden.slug}/enrolments`)).status).toBe(403);
+    expect((await student.del(`/api/v1/courses/${hidden.slug}/enrolments`)).status).toBe(404);
 
     const admin = await loggedInUser(db, url(), { roles: ['admin'] });
     expect((await admin.del(`/api/v1/courses/${open.slug}/enrolments`)).status).toBe(403);
@@ -681,7 +681,14 @@ describe('PATCH /api/v1/courses/:courseSlug', () => {
     // number gets 400 here where a string would get 403 below.
     const badOwner = await student.patch(`/api/v1/courses/${open.slug}`, { ownerId: 7 });
     expect(badOwner.status).toBe(400);
-    expect(badOwner.json).toEqual({ message: 'ownerId must be a string user id or null.' });
+    expect(badOwner.json).toEqual({ message: 'ownerId must be a string user id.' });
+
+    // null is refused too: ownership moves TO an account and is never
+    // cleared through this route. Like the number case, the type check runs
+    // before policy, so even a student sees the 400 wording.
+    const nullOwner = await student.patch(`/api/v1/courses/${open.slug}`, { ownerId: null });
+    expect(nullOwner.status).toBe(400);
+    expect(nullOwner.json).toEqual({ message: 'ownerId must be a string user id.' });
 
     // NOW the policy answers for well-formed bodies.
     const denied = await student.patch(`/api/v1/courses/${open.slug}`, { visibility: 'restricted' });
@@ -750,9 +757,12 @@ describe('PATCH /api/v1/courses/:courseSlug', () => {
       { action: 'course.ownership_transferred', meta: { from: oldOwner.id, to: newOwner.id, courseId: course.id } },
     ]);
 
-    // null clears the owner (the 400 wording says so and it is true).
+    // null does NOT clear the owner any more — same 400 wording a student saw.
     const cleared = await admin.patch(`/api/v1/courses/${course.slug}`, { ownerId: null });
-    expect(cleared.json).toEqual({ slug: course.slug, visibility: 'open', ownerId: null });
+    expect(cleared.status).toBe(400);
+    expect(cleared.json).toEqual({ message: 'ownerId must be a string user id.' });
+    expect((await db.query('select owner_id from courses where id = $1', [course.id])).rows[0].owner_id)
+      .toBe(newOwner.id);
 
     // A student-owner can publish nothing: visibility:set has no student cell.
     const ownerStudent = await createUser(db);

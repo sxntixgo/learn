@@ -40,6 +40,11 @@
       "teacher": null,
       "admin": null
     },
+    "course:leave": {
+      "student": "AnyCourse",
+      "teacher": null,
+      "admin": null
+    },
     "course:list": {
       "student": "Allow",
       "teacher": null,

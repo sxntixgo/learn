@@ -71,8 +71,7 @@ func ownershipContext(ownerID *string) policy.Resource {
 // the two doors of design §12, course:read (browsing student) or
 // course:manage:read (settings screen), neither of which exists → 404.
 func isDiscoverable(actor policy.Actor, ownerID *string, visibility string) bool {
-	res := policyContext(ownerID, visibility)
-	return policy.Can(actor, "course:read", res) || policy.Can(actor, "course:manage:read", res)
+	return policy.Discoverable(actor, ownerID, visibility)
 }
 
 // loadCourse fetches the full CourseRow by slug; (nil, nil) is the 404 case.
@@ -139,7 +138,10 @@ func catalogHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
       select
         c.slug, c.title, c.subtitle, c.description, c.tags, c.owner_id, c.visibility,
         (select count(*) from modules m where m.course_id = c.id and m.archived_at is null)::int as module_count,
-        (select count(*) from lessons l where l.course_id = c.id and l.archived_at is null)::int as lesson_count
+        -- a lesson under an archived module is invisible on the detail page,
+        -- so it must not be promised by this count either (module_id is NOT NULL)
+        (select count(*) from lessons l join modules m on m.id = l.module_id
+          where l.course_id = c.id and l.archived_at is null and m.archived_at is null)::int as lesson_count
       from courses c
       order by c.title`)
 		if err != nil {
@@ -501,30 +503,25 @@ func patchCourseHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 		nextOwnerID := c.OwnerID
 		if hasOwnerId {
 			target, isString := rawOwner.(string)
-			if rawOwner != nil && !isString {
-				httpx.WriteMessage(w, http.StatusBadRequest, "ownerId must be a string user id or null.")
+			if !isString { // null included: ownership is never cleared here
+				httpx.WriteMessage(w, http.StatusBadRequest, "ownerId must be a string user id.")
 				return
 			}
 			if !policy.Can(actor, "course:ownership:transfer", ownershipContext(c.OwnerID)) {
 				httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 				return
 			}
-			if rawOwner != nil { // the target must be a real account before we write
-				var one int
-				err := pool.QueryRow(r.Context(), "select 1 from users where id = $1", target).Scan(&one)
-				if err == pgx.ErrNoRows {
-					httpx.WriteMessage(w, http.StatusBadRequest, "No such user: "+target)
-					return
-				}
-				if err != nil { // a malformed uuid 500s here exactly like node-pg's does
-					fail(w, err)
-					return
-				}
+			var one int
+			err := pool.QueryRow(r.Context(), "select 1 from users where id = $1", target).Scan(&one)
+			if err == pgx.ErrNoRows {
+				httpx.WriteMessage(w, http.StatusBadRequest, "No such user: "+target)
+				return
 			}
-			nextOwnerID = &target // rawOwner == null → nextOwnerID = nil (JS assigns null)
-			if rawOwner == nil {
-				nextOwnerID = nil
+			if err != nil { // a malformed uuid 500s here exactly like node-pg's does
+				fail(w, err)
+				return
 			}
+			nextOwnerID = &target
 		}
 
 		// One statement, both columns, always: the unprovided one is rewritten
@@ -664,12 +661,15 @@ func unenrolHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+slug)
 			return
 		}
+		if f.Visibility == "hidden" && !isDiscoverable(actor, f.OwnerID, f.Visibility) {
+			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+slug)
+			return
+		}
 
-		// KNOWN GAP ported verbatim (courses.ts): leaving reuses course:enrol;
-		// a student whose course went restricted/hidden cannot self-service
-		// leave. Note there is deliberately NO hidden 404 pre-check here — a
-		// denial reads as a plain 403 even for a hidden course.
-		if !policy.Can(actor, "course:enrol", policyContext(f.OwnerID, f.Visibility)) {
+		// course:leave — deliberately NOT course:enrol: joining is gated by
+		// visibility, leaving never is. Membership itself is the UPDATE below
+		// (a withdrawn or missing row withdraws nothing and still answers 200).
+		if !policy.Can(actor, "course:leave", policyContext(f.OwnerID, f.Visibility)) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}

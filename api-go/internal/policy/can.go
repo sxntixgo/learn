@@ -145,6 +145,7 @@ var matrix = map[string]row{
 	"badge:update":                  {dNone, dNone, dAllow},
 	"course:badge:create":           {dNone, dOwnCourse, dNone},
 	"course:enrol":                  {dStudentEnrollable, dNone, dNone},
+	"course:leave":                  {dAnyCourse, dNone, dNone},
 	"course:list":                   {dAllow, dNone, dNone},
 	"course:manage:list":            {dNone, dAllow, dAllow},
 	"course:manage:read":            {dNone, dOwnCourse, dAnyCourse},
@@ -256,4 +257,13 @@ func Can(actor Actor, action string, res Resource) bool {
 		}
 	}
 	return false
+}
+
+// Discoverable is §12's existence question: may a course be disclosed to this
+// actor at all — either of its two doors (course:read for a browsing student,
+// course:manage:read for the settings screen) admitting them. Routes answer
+// 404, not 403, to a hidden course it answers false for.
+func Discoverable(actor Actor, ownerID *string, visibility string) bool {
+	res := Resource{Course: &Course{OwnerID: ownerID, Visibility: visibility}}
+	return Can(actor, "course:read", res) || Can(actor, "course:manage:read", res)
 }

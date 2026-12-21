@@ -27,7 +27,7 @@ export default function TransferOwnerControl({ courseSlug, ownerId }: TransferOw
   const [value, setValue] = useState(ownerId ?? '');
   const [error, setError] = useState<string | null>(null);
 
-  function transferTo(nextOwnerId: string | null) {
+  function transferTo(nextOwnerId: string) {
     setError(null);
     if (isPending) return;
     startTransition(async () => {
@@ -59,22 +59,12 @@ export default function TransferOwnerControl({ courseSlug, ownerId }: TransferOw
         <button
           type="button"
           className={styles.transferButton}
-          onClick={() => transferTo(value.trim() === '' ? null : value.trim())}
-          disabled={isPending || value.trim() === (ownerId ?? '')}
+          onClick={() => transferTo(value.trim())}
+          disabled={isPending || value.trim() === '' || value.trim() === (ownerId ?? '')}
           aria-busy={isPending}
         >
           {isPending ? 'Saving…' : 'Set owner'}
         </button>
-        {ownerId !== null ? (
-          <button
-            type="button"
-            className={styles.transferButton}
-            onClick={() => transferTo(null)}
-            disabled={isPending}
-          >
-            Remove owner
-          </button>
-        ) : null}
       </div>
       {error !== null ? (
         <p className={styles.transferError} role="alert">

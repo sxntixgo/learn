@@ -307,7 +307,7 @@ export interface paths {
         post: operations["createEnrolment"];
         /**
          * Un-enrol from a course
-         * @description Soft delete: the enrollment row's `status` flips to `withdrawn` rather than being removed (design §7: user tables are source of truth, nothing under `users` is recoverable). Re-enrolling flips it back to `active` on the same row. A harmless no-op if the actor was never enrolled.
+         * @description Gated by `course:leave`: any student may withdraw their own enrollment whatever the course's visibility — visibility gates joining (`course:enrol`), never leaving. Soft delete: the enrollment row's `status` flips to `withdrawn` rather than being removed (design §7: user tables are source of truth, nothing under `users` is recoverable). Re-enrolling flips it back to `active` on the same row. A harmless no-op if the actor was never enrolled.
          */
         delete: operations["deleteEnrolment"];
         options?: never;
@@ -1441,11 +1441,11 @@ export interface components {
             ownerId?: ((string | null) | null) | null;
             visibility: components["schemas"]["CourseVisibility"];
         };
-        /** @description At least one of `visibility`/`ownerId` is required. `visibility` is gated by course:visibility:set; `ownerId` (a user id, or null to unassign) is gated by course:ownership:transfer (admin only). */
+        /** @description At least one of `visibility`/`ownerId` is required. `visibility` is gated by course:visibility:set; `ownerId` (a user id — ownership is never cleared through this route) is gated by course:ownership:transfer (admin only). */
         CoursePatchRequest: {
             visibility?: components["schemas"]["CourseVisibility"];
-            /** @description A user id to make the course's owner, or null to unassign. */
-            ownerId?: ((string | null) | null) | null;
+            /** @description A user id to make the course's owner. Null is rejected — ownership moves only to a real account. */
+            ownerId?: string;
         };
         /** @description The actor's enrollment state for one course, after a POST/DELETE. */
         Enrolment: {
@@ -2913,7 +2913,7 @@ export interface operations {
                     "application/json": components["schemas"]["Enrolment"];
                 };
             };
-            /** @description Refused by the current policy check */
+            /** @description Refused — the actor holds no course:leave cell (anonymous, teacher or admin) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2922,7 +2922,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Course not found */
+            /** @description Course not found, or hidden and undiscoverable to this actor */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2960,7 +2960,7 @@ export interface operations {
                     "application/json": components["schemas"]["LessonProgressDetail"];
                 };
             };
-            /** @description Course or lesson not found */
+            /** @description Course or lesson not found — a course hidden and undiscoverable to the actor counts as absent */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3354,7 +3354,7 @@ export interface operations {
                     "application/json": components["schemas"]["CourseProgressSummary"];
                 };
             };
-            /** @description Course not found */
+            /** @description Course not found, or hidden and undiscoverable to this actor */
             404: {
                 headers: {
                     [name: string]: unknown;

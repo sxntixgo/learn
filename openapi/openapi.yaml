@@ -580,11 +580,13 @@ paths:
     delete:
       summary: Un-enrol from a course
       description: >-
-        Soft delete: the enrollment row's `status` flips to `withdrawn`
-        rather than being removed (design §7: user tables are source of
-        truth, nothing under `users` is recoverable). Re-enrolling flips it
-        back to `active` on the same row. A harmless no-op if the actor was
-        never enrolled.
+        Gated by `course:leave`: any student may withdraw their own
+        enrollment whatever the course's visibility — visibility gates
+        joining (`course:enrol`), never leaving. Soft delete: the enrollment
+        row's `status` flips to `withdrawn` rather than being removed (design
+        §7: user tables are source of truth, nothing under `users` is
+        recoverable). Re-enrolling flips it back to `active` on the same row.
+        A harmless no-op if the actor was never enrolled.
       operationId: deleteEnrolment
       tags:
         - courses
@@ -603,13 +605,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Enrolment'
         '403':
-          description: Refused by the current policy check
+          description: Refused — the actor holds no course:leave cell (anonymous, teacher or admin)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: Course not found
+          description: Course not found, or hidden and undiscoverable to this actor
           content:
             application/json:
               schema:
@@ -656,7 +658,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LessonProgressDetail'
         '404':
-          description: Course or lesson not found
+          description: Course or lesson not found — a course hidden and undiscoverable to the actor counts as absent
           content:
             application/json:
               schema:
@@ -1111,7 +1113,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CourseProgressSummary'
         '404':
-          description: Course not found
+          description: Course not found, or hidden and undiscoverable to this actor
           content:
             application/json:
               schema:
@@ -3396,17 +3398,15 @@ components:
       type: object
       description: >-
         At least one of `visibility`/`ownerId` is required. `visibility` is
-        gated by course:visibility:set; `ownerId` (a user id, or null to
-        unassign) is gated by course:ownership:transfer (admin only).
+        gated by course:visibility:set; `ownerId` (a user id — ownership is
+        never cleared through this route) is gated by
+        course:ownership:transfer (admin only).
       properties:
         visibility:
           $ref: '#/components/schemas/CourseVisibility'
         ownerId:
-          type:
-            - string
-            - "null"
-          nullable: true
-          description: A user id to make the course's owner, or null to unassign.
+          type: string
+          description: A user id to make the course's owner. Null is rejected — ownership moves only to a real account.
 
     Enrolment:
       type: object

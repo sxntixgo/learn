@@ -73,13 +73,22 @@ func writeHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 		}
 
 		var courseId string
-		err := pool.QueryRow(r.Context(), "select id from courses where slug = $1", courseSlug).Scan(&courseId)
+		var ownerID *string
+		var visibility string
+		err := pool.QueryRow(r.Context(), "select id, owner_id, visibility from courses where slug = $1", courseSlug).
+			Scan(&courseId, &ownerID, &visibility)
 		if err == pgx.ErrNoRows {
 			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+courseSlug)
 			return
 		}
 		if err != nil {
 			fail(w, err)
+			return
+		}
+		// §12's two doors apply here too: a hidden course the actor cannot
+		// discover is absent to this route — it takes no writes by slug.
+		if visibility == "hidden" && !policy.Discoverable(actor, ownerID, visibility) {
+			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+courseSlug)
 			return
 		}
 
@@ -238,13 +247,22 @@ func readHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 		courseSlug := httpx.Param(r, "courseSlug")
 
 		var courseId string
-		err := pool.QueryRow(r.Context(), "select id from courses where slug = $1", courseSlug).Scan(&courseId)
+		var ownerID *string
+		var visibility string
+		err := pool.QueryRow(r.Context(), "select id, owner_id, visibility from courses where slug = $1", courseSlug).
+			Scan(&courseId, &ownerID, &visibility)
 		if err == pgx.ErrNoRows {
 			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+courseSlug)
 			return
 		}
 		if err != nil {
 			fail(w, err)
+			return
+		}
+		// The rollup discloses the course's lesson list — so it hides a hidden
+		// course exactly like the detail route does (§12), before policy.
+		if visibility == "hidden" && !policy.Discoverable(actor, ownerID, visibility) {
+			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+courseSlug)
 			return
 		}
 

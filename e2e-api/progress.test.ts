@@ -4,7 +4,7 @@ import './lib/context.ts';
 
 import { createClient } from './lib/client.ts';
 import { createDb } from './lib/db.ts';
-import { createCourse, createUser, enrolUser, loggedInUser, type FixtureCourse } from './lib/fixtures.ts';
+import { createCourse, createUser, enrolUser, loggedInUser, login, type FixtureCourse } from './lib/fixtures.ts';
 
 // Progress contracts (design §9.1): one row per (user, lesson), idempotent
 // writes, an append-only activity_events trail emitted only on the transition
@@ -255,25 +255,32 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
     expect((await client.post(`/api/v1/courses/${course.slug}/lessons/ls/progress`, { state: 'complete' })).status).toBe(200);
   });
 
-  it('writes progress on HIDDEN courses by slug — no visibility check exists (known gap)', async () => {
-    const owner = await createUser(db, { roles: ['teacher'] });
+  it('refuses both progress doors on a hidden course a stranger cannot find', async () => {
+    const owner = await createUser(db, { roles: ['teacher', 'student'] });
     const hidden = await createCourse(db, { ownerId: owner.id, lessons: [{ slug: 'secret' }] });
     const client = await studentClient();
 
     // The read doors 404 on this course (§5 visibility) — the progress
-    // routes look up SELF-ownership only. Asserted as shipped; flagged in
-    // RESULT.md as the gap it looks like.
+    // routes hide it the same way instead of taking writes by slug.
     expect((await client.get(`/api/v1/courses/${hidden.slug}`)).status).toBe(404);
 
     const write = await client.post(`/api/v1/courses/${hidden.slug}/lessons/secret/progress`, { state: 'complete' });
-    expect(write.status).toBe(200);
-    expect((write.json as { state: string }).state).toBe('complete');
+    expect(write.status).toBe(404);
+    expect(write.json).toEqual({ message: `Course not found: ${hidden.slug}` });
 
-    // And the rollup reads back for the stranger too. Enrolment is not
-    // required anywhere in this file — progress keys off (user, lesson) only.
+    // And the rollup hides too — a stranger cannot even learn it exists.
     const rollup = await client.get(`/api/v1/courses/${hidden.slug}/progress`);
-    expect(rollup.status).toBe(200);
-    expect((rollup.json as { completedLessons: number }).completedLessons).toBe(1);
+    expect(rollup.status).toBe(404);
+    expect(rollup.json).toEqual({ message: `Course not found: ${hidden.slug}` });
+
+    // The OWNER keeps both doors open — hiding means "not visible to
+    // strangers", never "not operable by the account that owns it" (it
+    // discovers via manage:read and writes with its student cell).
+    const ownerClient = await createClient(url());
+    expect((await login(ownerClient, owner.email, owner.password)).status).toBe(200);
+    expect((await ownerClient.post(`/api/v1/courses/${hidden.slug}/lessons/secret/progress`, { state: 'complete' })).status).toBe(200);
+    expect(((await ownerClient.get(`/api/v1/courses/${hidden.slug}/progress`)).json as { completedLessons: number })
+      .completedLessons).toBe(1);
   });
 
   it('is invisible to one student and unforgeable for another', async () => {

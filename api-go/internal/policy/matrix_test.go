@@ -145,6 +145,14 @@ func TestCanProperties(t *testing.T) {
 		{"restricted is listed but not enrollable", student, "course:read", course(unowned), true},
 		{"restricted is not enrollable", teacher, "course:enrol", course(unowned), false},
 		{"open is enrollable by a student", student, "course:enrol", course(open), true},
+		// Leaving is its own action and NOT visibility-gated — joining and
+		// leaving are different acts (a member must be able to leave a
+		// restricted course; hidden ones 404 at the route before this runs).
+		{"a student may leave any named course", student, "course:leave", course(unowned), true},
+		{"leaving a hidden course passes policy — the route hides it first", student, "course:leave", course(&Course{OwnerID: Str(teacher.ID), Visibility: "hidden"}), true},
+		{"leaving without a course context denies", student, "course:leave", Resource{}, false},
+		{"a teacher cannot leave", teacher, "course:leave", course(open), false},
+		{"an admin cannot leave", admin, "course:leave", course(open), false},
 		// Admin override needs a NAMED course; unowned is its own scope.
 		{"admin manages any named course", admin, "course:manage:read", course(open), true},
 		{"admin does not sync a teacher's course", admin, "course:sync", course(open), false},
