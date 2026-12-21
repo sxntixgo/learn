@@ -3,12 +3,12 @@
 // the setup pair and POST /api/v1/auth/login. Everything else still lives on
 // the Fastify side; unregistered routes answer with its 404 envelope.
 //
-// It also answers five operational subcommands before any server state exists:
+// It also answers eight operational subcommands before any server state exists:
 // `migrate` (the embedded db/migrations, applied like tools/src/migrate.ts),
 // `healthcheck` (the container probe distroless has no curl for), `import`
 // (course directories, ported from tools/src/import.ts), `validate` (a content
-// directory, ported from tools/src/validate.ts) and `scaffold` (a draft
-// course.yaml, ported from tools/src/scaffold.ts).
+// directory), `scaffold` (a draft course.yaml) and the dev/ops trio `seed`,
+// `backup` and `restore` (all ported from the same-named tools/src CLIs).
 package main
 
 import (
@@ -25,6 +25,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/adminimports"
 	"github.com/sxntixgo/learn/api-go/internal/adminpeople"
 	"github.com/sxntixgo/learn/api-go/internal/auth"
+	"github.com/sxntixgo/learn/api-go/internal/backup"
 	"github.com/sxntixgo/learn/api-go/internal/config"
 	"github.com/sxntixgo/learn/api-go/internal/content"
 	"github.com/sxntixgo/learn/api-go/internal/courses"
@@ -37,7 +38,9 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/profiles"
 	"github.com/sxntixgo/learn/api-go/internal/progress"
 	"github.com/sxntixgo/learn/api-go/internal/quiz"
+	"github.com/sxntixgo/learn/api-go/internal/restore"
 	"github.com/sxntixgo/learn/api-go/internal/search"
+	"github.com/sxntixgo/learn/api-go/internal/seed"
 	"github.com/sxntixgo/learn/api-go/internal/setup"
 	"github.com/sxntixgo/learn/api-go/internal/submissions"
 	"github.com/sxntixgo/learn/api-go/internal/webui"
@@ -59,6 +62,12 @@ func main() {
 			os.Exit(content.ValidateCommand(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
 		case "scaffold":
 			os.Exit(content.ScaffoldCommand(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
+		case "seed":
+			os.Exit(seed.Command(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
+		case "backup":
+			os.Exit(backup.Command(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
+		case "restore":
+			os.Exit(restore.Command(os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
 		}
 	}
 
