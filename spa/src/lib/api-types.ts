@@ -408,7 +408,7 @@ export interface paths {
         };
         /**
          * Get one student's exercise submission (teacher grading view)
-         * @description A teacher's view of a specific student's submission — the same payload GET .../submission returns for the student themself, including `rubricScores`. Gated by `submission:grade`, scoped to courses the actor OWNS (design §9.4: "visible to the student who wrote it and to teachers of the owning course"); a teacher who does not own this course gets 403, not a course-shaped 404, so "this course exists but isn't yours" is distinguishable from "no such course" the same way every other ownership-gated route in this API already behaves.
+         * @description A teacher's view of a specific student's submission — the same payload GET .../submission returns for the student themself, including `rubricScores`. Gated by `submission:grade`: teachers see courses they OWN (design §9.4: "visible to the student who wrote it and to teachers of the owning course"), admins any course — grading must never be unreachable, e.g. once a course loses its owner; a teacher who does not own this course gets 403, not a course-shaped 404, so "this course exists but isn't yours" is distinguishable from "no such course" the same way every other ownership-gated route in this API already behaves. Only lessons of kind "exercise" have submissions; any other kind returns 409.
          */
         get: operations["getSubmissionForGrading"];
         put?: never;
@@ -430,7 +430,7 @@ export interface paths {
         put?: never;
         /**
          * Grade a student's exercise submission
-         * @description Scores rubric criteria and adds annotations in one operation (design §9.4, Task C), then returns the submission: sets `status` to `returned`, stamps `returnedAt` (first grade call only — a re-grade does not move it), and emits exactly one `exercise_returned` activity event ever for this submission, however many times it is graded. Re-grading is allowed — see db/migrations/0012_rubric_scores.sql for why — and never deletes an annotation, so a student cannot silently lose feedback they have already read. Refuses a submission that is still `draft` (409): there is nothing to grade until the student hands it in. Gated by `submission:grade` (and `rubric:score` when `rubricScores` is non-empty), scoped to courses the actor owns.
+         * @description Scores rubric criteria and adds annotations in one operation (design §9.4, Task C), then returns the submission: sets `status` to `returned`, stamps `returnedAt` (first grade call only — a re-grade does not move it), and emits exactly one `exercise_returned` activity event ever for this submission, however many times it is graded. Re-grading is allowed — see db/migrations/0012_rubric_scores.sql for why — and never deletes an annotation, so a student cannot silently lose feedback they have already read. Refuses a submission that is still `draft` (409): there is nothing to grade until the student hands it in. Gated by `submission:grade` (and `rubric:score` when `rubricScores` is non-empty): teachers may grade courses they own, admins any course.
          */
         post: operations["gradeSubmission"];
         delete?: never;
@@ -3115,7 +3115,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The policy denied this request (e.g. no session) */
+            /** @description No session, the policy denied this request, or the student is not actively enrolled in the course */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3167,7 +3167,7 @@ export interface operations {
                     "application/json": components["schemas"]["Submission"];
                 };
             };
-            /** @description The policy denied this request (e.g. no session) */
+            /** @description No session, the policy denied this request, or the student is not actively enrolled in the course */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3219,7 +3219,7 @@ export interface operations {
                     "application/json": components["schemas"]["Submission"];
                 };
             };
-            /** @description The policy denied this request (no session, or a course the actor does not own) */
+            /** @description The policy denied this request (no session, or a teacher acting on a course they do not own) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3230,6 +3230,15 @@ export interface operations {
             };
             /** @description Course not found, lesson not found, or this student has no submission for it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This lesson is not kind "exercise" */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3275,7 +3284,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The policy denied this request (no session, or a course the actor does not own) */
+            /** @description The policy denied this request (no session, or a teacher acting on a course they do not own) */
             403: {
                 headers: {
                     [name: string]: unknown;

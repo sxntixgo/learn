@@ -273,7 +273,7 @@
     "rubric:score": {
       "student": null,
       "teacher": "OwnCourse",
-      "admin": null
+      "admin": "AnyCourse"
     },
     "search:query": {
       "student": "Allow",
@@ -288,7 +288,7 @@
     "submission:grade": {
       "student": null,
       "teacher": "OwnCourse",
-      "admin": null
+      "admin": "AnyCourse"
     },
     "submission:queue:read": {
       "student": null,

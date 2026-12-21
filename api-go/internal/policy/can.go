@@ -191,10 +191,10 @@ var matrix = map[string]row{
 	"profile:update":                {dSelf, dNone, dNone},
 	"repo:import":                   {dNone, dAllow, dAllow},
 	"role:assign":                   {dNone, dNone, dAllow},
-	"rubric:score":                  {dNone, dOwnCourse, dNone},
+	"rubric:score":                  {dNone, dOwnCourse, dAnyCourse},
 	"search:query":                  {dAllow, dNone, dNone},
 	"session:revoke:all":            {dSelf, dSelf, dSelf},
-	"submission:grade":              {dNone, dOwnCourse, dNone},
+	"submission:grade":              {dNone, dOwnCourse, dAnyCourse},
 	"submission:queue:read":         {dNone, dAllow, dNone},
 	"user:list":                     {dNone, dNone, dAllow},
 }

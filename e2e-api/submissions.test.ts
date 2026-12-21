@@ -7,6 +7,7 @@ import { createDb } from './lib/db.ts';
 import {
   createCourse,
   createUser,
+  enrolUser,
   login,
   loggedInUser,
   type FixtureCourse,
@@ -24,8 +25,10 @@ import {
 //   - `returned_at` is stamped once (coalesce) and exactly ONE
 //     `exercise_returned` event exists per submission, owned by the STUDENT;
 //   - policy: exercise routes are student SELF cells (teachers 403 even on
-//     their own account); grading is teacher OWN_COURSE with NO admin cell;
-//     the queue is a teacher role floor — admins get nothing.
+//     their own account); SAVING and SUBMITTING additionally require an ACTIVE
+//     enrolment — a fact the matrix cannot express, checked after policy;
+//     grading is teacher OWN_COURSE plus an ANY_COURSE cell for admins (§5:
+//     they grade anything); the queue is a teacher role floor — no admin cell;
 
 const url = () => inject('CONTRACT_API_URL');
 
@@ -70,9 +73,10 @@ async function exerciseCourse(ownerId?: string): Promise<FixtureCourse> {
   });
 }
 
-/** createUser + login, KEEPING the fixture user (its handle is needed later). */
-async function signIn(roles: string[]): Promise<{ client: ApiClient; user: FixtureUser }> {
+/** createUser + login (+ ACTIVE enrolment when a course is given), KEEPING the fixture user (its handle is needed later). */
+async function signIn(roles: string[], courseId?: string): Promise<{ client: ApiClient; user: FixtureUser }> {
   const user = await createUser(db, { roles });
+  if (courseId) await enrolUser(db, user.id, courseId);
   return { client: await loginOf(user), user };
 }
 
@@ -165,9 +169,52 @@ describe('GET /api/v1/courses/:courseSlug/lessons/:lessonSlug/submission', () =>
 });
 
 describe('PUT /api/v1/courses/:courseSlug/lessons/:lessonSlug/submission', () => {
-  it('creates a draft with the exact wire shape, replacing annotations wholesale', async () => {
+  it('refuses both write routes without ACTIVE enrolment, leaving no row behind', async () => {
     const course = await exerciseCourse();
     const { client: student, user } = await signIn(['student']);
+
+    // Policy's SELF cell lets any logged-in student through — the ENROLMENT is
+    // what §9.4 restricts to learners of the course (same fact the quiz submit
+    // route and courses detail report). 403 after policy, before kind/body: a
+    // stranger learns nothing about the lesson from either write route.
+    const draft = await student.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, { annotations: [] });
+    expect(draft.status).toBe(403);
+    expect(draft.json).toEqual({ message: 'You are not enrolled in this course.' });
+    const sent = await student.post(`/api/v1/courses/${course.slug}/lessons/ex/submission/submit`);
+    expect(sent.status).toBe(403);
+    // Even a malformed body is refused as an outsider, not answered 400.
+    const garbage = await student.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, { annotations: 'x' });
+    expect(garbage.status).toBe(403);
+
+    // Refusals wrote NOTHING — no submission row, and no progress either.
+    expect(await rowsOf(`select id from exercise_submissions where user_id = $1`, [user.id])).toEqual([]);
+    expect(await rowsOf(`select state from lesson_progress where user_id = $1`, [user.id])).toEqual([]);
+
+    // 'invited' and 'withdrawn' are not 'active': neither may write.
+    await enrolUser(db, user.id, course.id, 'invited');
+    expect(
+      (await student.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, { annotations: [] })).status,
+    ).toBe(403);
+    await enrolUser(db, user.id, course.id, 'withdrawn');
+    expect((await student.post(`/api/v1/courses/${course.slug}/lessons/ex/submission/submit`)).status).toBe(403);
+
+    // ACTIVE enrolment is the only missing fact: both routes answer then.
+    await enrolUser(db, user.id, course.id);
+    const saved = await student.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, { annotations: [] });
+    expect(saved.status).toBe(200);
+    expect((await student.post(`/api/v1/courses/${course.slug}/lessons/ex/submission/submit`)).status).toBe(200);
+
+    // Reads stay open regardless — the withdrawn learner still GETs the work
+    // they left behind (the gate is on WRITES only).
+    await enrolUser(db, user.id, course.id, 'withdrawn');
+    const seen = await student.get(`/api/v1/courses/${course.slug}/lessons/ex/submission`);
+    expect(seen.status).toBe(200);
+    expect(asRecord(seen.json).status).toBe('submitted');
+  });
+
+  it('creates a draft with the exact wire shape, replacing annotations wholesale', async () => {
+    const course = await exerciseCourse();
+    const { client: student, user } = await signIn(['student'], course.id);
 
     // `annotations` is required — an absent key is not an empty array.
     const noKey = await student.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, {});
@@ -274,7 +321,7 @@ describe('PUT /api/v1/courses/:courseSlug/lessons/:lessonSlug/submission', () =>
 
   it('refuses malformed annotations and out-of-range anchors, leaving no row behind', async () => {
     const course = await exerciseCourse();
-    const { client: student, user } = await signIn(['student']);
+    const { client: student, user } = await signIn(['student'], course.id);
     const put = (annotations: unknown) =>
       student.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, { annotations });
 
@@ -317,8 +364,8 @@ describe('PUT /api/v1/courses/:courseSlug/lessons/:lessonSlug/submission', () =>
 
   it('validates against the FROZEN snapshot, not the live lesson', async () => {
     const course = await exerciseCourse();
-    const first = await signIn(['student']);
-    const second = await loggedInUser(db, url(), { roles: ['student'] });
+    const first = await signIn(['student'], course.id);
+    const second = await signIn(['student'], course.id);
 
     // First student anchors lines 3-5 and saves.
     const created = await first.client.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, {
@@ -342,7 +389,7 @@ describe('PUT /api/v1/courses/:courseSlug/lessons/:lessonSlug/submission', () =>
     expect(asRecord(again.json).snapshot).toEqual(EXERCISE_BLOCKS);
 
     // A brand-new submission now snapshots the NEW content — line 4 no longer exists.
-    const fresh = await second.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, {
+    const fresh = await second.client.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, {
       annotations: [annotation(1, 3, 5, 'too late')],
     });
     expect(fresh.status).toBe(400);
@@ -355,7 +402,7 @@ describe('PUT /api/v1/courses/:courseSlug/lessons/:lessonSlug/submission', () =>
 describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/submission/submit', () => {
   it('creates and completes from nothing, then locks the draft forever', async () => {
     const course = await exerciseCourse();
-    const { client: student, user } = await signIn(['student']);
+    const { client: student, user } = await signIn(['student'], course.id);
 
     // Submitting an exercise never opened is legitimate — no PUT needed.
     const submitted = await student.post(`/api/v1/courses/${course.slug}/lessons/ex/submission/submit`);
@@ -414,10 +461,10 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/submission/submit
 });
 
 describe('GET /api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId', () => {
-  it('is the owning-teacher view: OWN_COURSE with no admin cell, 404 for missing rows', async () => {
+  it('is the owning-teacher view: OWN_COURSE with an ANY_COURSE cell for admins, 404 for missing rows', async () => {
     const owner = await createUser(db, { roles: ['teacher'] });
     const course = await exerciseCourse(owner.id);
-    const student = await signIn(['student']);
+    const student = await signIn(['student'], course.id);
     await student.client.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, {
       annotations: [annotation(1, 4, 4, 'my note')],
     });
@@ -442,30 +489,42 @@ describe('GET /api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userI
     expect(missing.status).toBe(404);
     expect(missing.json).toEqual({ message: 'No submission from this student for lesson: ex' });
 
-    // NO kind check on this route (unlike the student routes' 409): a reading
-    // lesson is also just a 404. Asserted as-is; see RESULT.md.
+    // The kind check the sibling routes already run: a non-exercise lesson is
+    // a 409 naming the kind, never a quiet 404 that pretends the student just
+    // has no row. (Policy still runs FIRST — see the anonymous caller above.)
     const wrongLesson = await teacher.get(
       `/api/v1/courses/${course.slug}/lessons/reading/submissions/${student.user.id}`,
     );
-    expect(wrongLesson.status).toBe(404);
+    expect(wrongLesson.status).toBe(409);
+    expect(wrongLesson.json).toEqual({
+      // The fixture's "reading" slug is a plain kind-"lesson" lesson.
+      message: 'Only lessons of kind "exercise" have submissions; this lesson is kind "lesson".',
+    });
 
     // Unknown course still 404s before the policy gate.
     const noCourse = await teacher.get('/api/v1/courses/no-such/lessons/ex/submissions/x');
     expect(noCourse.status).toBe(404);
     expect(noCourse.json).toEqual({ message: 'Course not found: no-such' });
 
-    // submission:grade is teacher OWN_COURSE with NO admin cell: another
-    // teacher AND an admin are both refused. The student themself has no cell
-    // here either — they read through their own .../submission route.
+    // submission:grade is teacher OWN_COURSE plus an ANY_COURSE cell for
+    // ADMINS (§5: they grade any course's work) — another teacher is refused,
+    // an admin sees the same row. The student themself has no cell here either
+    // — they read through their own .../submission route.
     for (const [roles, client] of [
       [['teacher'], await loggedInUser(db, url(), { roles: ['teacher'] })],
-      [['admin'], await loggedInUser(db, url(), { roles: ['admin'] })],
       [['student'], student.client],
     ] as const) {
       const res = await client.get(`/api/v1/courses/${course.slug}/lessons/ex/submissions/${student.user.id}`);
       expect(res.status, roles.join()).toBe(403);
       expect(res.json).toEqual({ message: 'Forbidden' });
     }
+
+    // An admin owns nothing and is enrolled in nothing — ANY_COURSE still reads.
+    const adminView = await (await loggedInUser(db, url(), { roles: ['admin'] })).get(
+      `/api/v1/courses/${course.slug}/lessons/ex/submissions/${student.user.id}`,
+    );
+    expect(adminView.status).toBe(200);
+    expect(asRecord(adminView.json).id).toBe(asRecord(ownerView.json).id);
 
     // The student's own view shows the same row.
     const ownView = await student.client.get(`/api/v1/courses/${course.slug}/lessons/ex/submission`);
@@ -474,11 +533,49 @@ describe('GET /api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userI
 });
 
 describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId/grade', () => {
+  it('gives admins an ANY_COURSE cell for reading and grading', async () => {
+    const owner = await createUser(db, { roles: ['teacher'] });
+    const course = await exerciseCourse(owner.id);
+    const student = await signIn(['student'], course.id);
+    await student.client.post(`/api/v1/courses/${course.slug}/lessons/ex/submission/submit`);
+
+    // The admin owns no course and is enrolled in none — grading used to be
+    // unreachable for them entirely. BOTH gates of this route must open at
+    // once: submission:grade, and rubric:score for the score array.
+    const adminUser = await createUser(db, { roles: ['admin'] });
+    const graded = await (await loginOf(adminUser)).post(gradePath(course, 'ex', student.user.id), {
+      rubricScores: [
+        { criterion: 'Correctness', points: 4 },
+        { criterion: 'Style', points: 2 },
+      ],
+    });
+    expect(graded.status).toBe(200);
+    const body = asRecord(graded.json);
+    expect(body.status).toBe('returned');
+    expect(asRecords(body.rubricScores).map((s) => [s.criterion, s.points, s.scoredBy])).toEqual([
+      ['Correctness', 4, adminUser.id],
+      ['Style', 2, adminUser.id],
+    ]);
+
+    // Not a shadow copy: the owning teacher reads back THE row they own.
+    const ownerView = await (await loginOf(owner)).get(
+      `/api/v1/courses/${course.slug}/lessons/ex/submissions/${student.user.id}`,
+    );
+    expect(asRecord(ownerView.json).id).toBe(body.id);
+
+    // And the student is the one notified, exactly once.
+    expect(
+      (await rowsOf(`select id from activity_events where user_id = $1 and type = 'exercise_returned'`, [
+        student.user.id,
+      ])).length,
+    ).toBe(1);
+  });
+
   it('orders policy and body shape before any submission lookup', async () => {
     const owner = await createUser(db, { roles: ['teacher'] });
     const course = await exerciseCourse(owner.id);
     const teacher = await loginOf(owner);
-    const student = await signIn(['student']);
+    const student = await signIn(['student'], course.id);
     const path = gradePath(course, 'ex', student.user.id);
 
     // Policy first: a student (even "grading" their own id) and an anonymous
@@ -559,7 +656,7 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:user
     const owner = await createUser(db, { roles: ['teacher'] });
     const course = await exerciseCourse(owner.id);
     const teacher = await loginOf(owner);
-    const student = await signIn(['student']);
+    const student = await signIn(['student'], course.id);
     await student.client.post(`/api/v1/courses/${course.slug}/lessons/ex/submission/submit`);
 
     for (const [rubricScores, message] of [
@@ -583,7 +680,7 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:user
     // An exercise with NO rubric block refuses any scores at all — and the
     // criteria are read from the FROZEN snapshot: rewrite the live lesson's
     // rubric and the old names are still what gets matched.
-    const bare = await signIn(['student']);
+    const bare = await signIn(['student'], course.id);
     await bare.client.post(`/api/v1/courses/${course.slug}/lessons/no-rubric/submission/submit`);
     const noRubric = await teacher.post(gradePath(course, 'no-rubric', bare.user.id), {
       rubricScores: [{ criterion: 'Correctness', points: 1 }],
@@ -615,7 +712,7 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:user
 
     // A reply's parent must live on THIS submission — another student's
     // annotation id, valid uuid and all, simply is not there.
-    const other = await signIn(['student']);
+    const other = await signIn(['student'], course.id);
     await other.client.put(`/api/v1/courses/${course.slug}/lessons/no-rubric/submission`, {
       annotations: [annotation(1, 1, 1, 'someone else note')],
     });
@@ -639,7 +736,7 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:user
     const owner = await createUser(db, { roles: ['teacher'] });
     const course = await exerciseCourse(owner.id);
     const teacher = await loginOf(owner);
-    const student = await signIn(['student']);
+    const student = await signIn(['student'], course.id);
 
     // Student drafts an annotation and submits.
     const draft = await student.client.put(`/api/v1/courses/${course.slug}/lessons/ex/submission`, {
@@ -783,8 +880,9 @@ describe('GET /api/v1/grading/queue', () => {
     const otherOwner = await createUser(db, { roles: ['teacher'] });
     const other = await exerciseCourse(otherOwner.id);
 
-    // Anonymous, students and ADMINS have no cell (submission:queue:read is a
-    // teacher role floor with no admin entry; asserted as-is — see RESULT.md).
+    // Anonymous, students and ADMINS have no cell: submission:queue:read is a
+    // teacher role floor by design — the list is scoped to OWNED courses, so an
+    // ownerless admin would only ever see an empty one.
     for (const client of [
       createClient(url()),
       await loggedInUser(db, url(), { roles: ['student'] }),
@@ -798,14 +896,14 @@ describe('GET /api/v1/grading/queue', () => {
     const teacher = await loginOf(owner);
     expect((await teacher.get('/api/v1/grading/queue')).json).toEqual([]); // own courses, nothing in yet
 
-    const a = await signIn(['student']);
-    const b = await signIn(['student']);
+    const a = await signIn(['student'], course.id);
+    const b = await signIn(['student'], course.id);
     await a.client.post(`/api/v1/courses/${course.slug}/lessons/ex/submission/submit`);
     await b.client.post(`/api/v1/courses/${course.slug}/lessons/ex/submission/submit`);
 
     // A draft — even on another teacher's course, visible to ITS owner only as
     // a non-draft — must never appear.
-    const c = await signIn(['student']);
+    const c = await signIn(['student'], other.id);
     await c.client.put(`/api/v1/courses/${other.slug}/lessons/ex/submission`, { annotations: [] });
     expect((await (await loginOf(otherOwner)).get('/api/v1/grading/queue')).json).toEqual([]);
 
@@ -851,7 +949,7 @@ describe('deleting the grader (migration 0018)', () => {
     const owner = await createUser(db, { roles: ['teacher'] });
     const course = await exerciseCourse(owner.id);
     const teacherClient = await loginOf(owner);
-    const student = await signIn(['student']);
+    const student = await signIn(['student'], course.id);
     await student.client.post(`/api/v1/courses/${course.slug}/lessons/ex/submission/submit`);
 
     const graded = await teacherClient.post(gradePath(course, 'ex', student.user.id), {
@@ -892,21 +990,22 @@ describe('deleting the grader (migration 0018)', () => {
     expect(events[0].user_id).toBe(student.user.id);
     expect(asRecord(events[0].meta).gradedBy).toBe(owner.id);
 
-    // courses.owner_id is on delete set null too, so the orphaned course is now
-    // ungradeable through the API: OWN_COURSE has no owner to match and there
-    // is no admin cell (asserted as-is; see RESULT.md).
+    // courses.owner_id is on delete set null too, so the orphaned course leaves
+    // the teacher path entirely: OWN_COURSE has no owner to match. The admin's
+    // ANY_COURSE cell is not about ownership — it survives its course losing
+    // one, and §5 makes admins able to grade exactly such orphans.
     const newTeacher = await loggedInUser(db, url(), { roles: ['teacher'] });
     expect((await newTeacher.post(gradePath(course, 'ex', student.user.id), {})).status).toBe(403);
     const admin = await loggedInUser(db, url(), { roles: ['admin'] });
-    expect(
-      (await admin.get(`/api/v1/courses/${course.slug}/lessons/ex/submissions/${student.user.id}`)).status,
-    ).toBe(403);
+    const orphanView = await admin.get(`/api/v1/courses/${course.slug}/lessons/ex/submissions/${student.user.id}`);
+    expect(orphanView.status).toBe(200);
+    expect(asRecord(orphanView.json).status).toBe('returned');
 
     // The queue is scoped by owner_id as well — while a live teacher's own
     // submission still lands in their queue.
     const survivor = await createUser(db, { roles: ['teacher'] });
     const survivorCourse = await exerciseCourse(survivor.id);
-    const s2 = await signIn(['student']);
+    const s2 = await signIn(['student'], survivorCourse.id);
     await s2.client.post(`/api/v1/courses/${survivorCourse.slug}/lessons/ex/submission/submit`);
     expect(
       asRecords((await (await loginOf(survivor)).get('/api/v1/grading/queue')).json).map((i) => i.userId),

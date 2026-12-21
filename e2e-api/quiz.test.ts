@@ -12,8 +12,9 @@ import { createCourse, createUser, enrolUser, login, loggedInUser, type FixtureC
 //     409 -> missing quiz block 422 -> body 400. A malformed body on the wrong
 //     KIND is a 409, not a 400;
 //   - `results` always has one entry per QUESTION (an unanswered question is
-//     `choiceIndex: null`, never an absent row), and answers whose
-//     questionIndex is out of range are silently dropped;
+//     `choiceIndex: null`, never an absent row); answers whose questionIndex is
+//     out of range or duplicated are a 400, never silently dropped or resolved
+//     last-wins;
 //   - every attempt writes a quiz_attempts row — including rejected-by-score
 //     ones — while lesson_progress completion and the `quiz_passed` event fire
 //     only on the transition INTO complete;
@@ -258,38 +259,29 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz', () => {
     expect(afterRetake.rows[0].completed_at).toEqual(completedAt.rows[0].completed_at);
   });
 
-  it('accepts out-of-range and duplicated answers; rejects non-integer indices', async () => {
+  it('rejects out-of-range and duplicated answers, and non-integer indices', async () => {
     const course = await quizCourse();
     const client = await loggedInUser(db, url(), { roles: ['student'] });
     const lessonId = course.lessons[0]!.id;
 
-    // questionIndex 9 / -1 match no question and are dropped without a word;
-    // the attempt is still written (append-only history).
-    const ignored = await client.post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, {
-      answers: [
+    // questionIndex 9 / -1 match no question of the block's three, and two
+    // answers for one question only make sense as last-wins — both are a sheet
+    // this quiz cannot grade, so they are refused with the body-validation 400
+    // and write NO attempt row (the append-only history stays clean).
+    for (const answers of [
+      [
         { questionIndex: 9, choiceIndex: 0 },
         { questionIndex: -1, choiceIndex: 2 },
       ],
-    });
-    expect(ignored.status).toBe(200);
-    const ignoredBody = ignored.json as Record<string, unknown>;
-    expect(ignoredBody.score).toBe(0);
-    expect(ignoredBody.passed).toBe(false);
-    expect((ignoredBody.results as unknown[]).map((r) => (r as { choiceIndex: number | null }).choiceIndex)).toEqual([
-      null,
-      null,
-      null,
-    ]);
-
-    // Two answers for one question: a Map keyed by questionIndex means the LAST wins.
-    const duplicated = await client.post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, {
-      answers: [
+      [
         { questionIndex: 0, choiceIndex: 1 }, // wrong
-        { questionIndex: 0, choiceIndex: 0 }, // right — this one counts
+        { questionIndex: 0, choiceIndex: 0 }, // right — the last-wins ambiguity is refused outright
       ],
-    });
-    const dupResults = (duplicated.json as Record<string, unknown>).results as Array<{ correct: boolean }>;
-    expect(dupResults[0]!.correct).toBe(true);
+    ]) {
+      const res = await client.post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, { answers });
+      expect(res.status).toBe(400);
+      expect(res.json).toEqual({ message: 'answers must be an array of { questionIndex: number, choiceIndex: number }.' });
+    }
 
     for (const answers of [
       undefined,
@@ -310,9 +302,9 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz', () => {
     expect(blank.status).toBe(200);
     expect((blank.json as Record<string, unknown>).score).toBe(0);
 
-    // Only the four accepted calls wrote rows.
+    // Only the one accepted call (blank) wrote a row.
     const userId = await onlyAttempter(lessonId);
-    expect((await attemptRows(userId, lessonId)).rows).toHaveLength(3);
+    expect((await attemptRows(userId, lessonId)).rows).toHaveLength(1);
   });
 
   it('scores an empty quiz as 0 and passes it at a threshold of 0', async () => {

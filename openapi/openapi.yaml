@@ -839,7 +839,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The policy denied this request (e.g. no session)
+          description: No session, the policy denied this request, or the student is not actively enrolled in the course
           content:
             application/json:
               schema:
@@ -902,7 +902,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Submission'
         '403':
-          description: The policy denied this request (e.g. no session)
+          description: No session, the policy denied this request, or the student is not actively enrolled in the course
           content:
             application/json:
               schema:
@@ -926,13 +926,15 @@ paths:
       description: >-
         A teacher's view of a specific student's submission — the same
         payload GET .../submission returns for the student themself,
-        including `rubricScores`. Gated by `submission:grade`, scoped to
-        courses the actor OWNS (design §9.4: "visible to the student who
-        wrote it and to teachers of the owning course"); a teacher who does
+        including `rubricScores`. Gated by `submission:grade`: teachers see
+        courses they OWN (design §9.4: "visible to the student who wrote it
+        and to teachers of the owning course"), admins any course — grading
+        must never be unreachable, e.g. once a course loses its owner; a teacher who does
         not own this course gets 403, not a course-shaped 404, so "this
         course exists but isn't yours" is distinguishable from "no such
         course" the same way every other ownership-gated route in this API
-        already behaves.
+        already behaves. Only lessons of kind "exercise" have submissions;
+        any other kind returns 409.
       operationId: getSubmissionForGrading
       tags:
         - grading
@@ -961,13 +963,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/Submission'
         '403':
-          description: The policy denied this request (no session, or a course the actor does not own)
+          description: The policy denied this request (no session, or a teacher acting on a course they do not own)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Course not found, lesson not found, or this student has no submission for it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: This lesson is not kind "exercise"
           content:
             application/json:
               schema:
@@ -988,7 +996,7 @@ paths:
         already read. Refuses a submission that is still `draft` (409):
         there is nothing to grade until the student hands it in. Gated by
         `submission:grade` (and `rubric:score` when `rubricScores` is
-        non-empty), scoped to courses the actor owns.
+        non-empty): teachers may grade courses they own, admins any course.
       operationId: gradeSubmission
       tags:
         - grading
@@ -1034,7 +1042,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The policy denied this request (no session, or a course the actor does not own)
+          description: The policy denied this request (no session, or a teacher acting on a course they do not own)
           content:
             application/json:
               schema:

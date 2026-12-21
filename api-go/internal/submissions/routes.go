@@ -127,6 +127,21 @@ func wrongKind(kind string) string {
 	return `Only lessons of kind "exercise" have submissions; this lesson is kind "` + kind + `".`
 }
 
+// notEnrolled: the save/submit cells are student SELF, so policy alone lets any
+// logged-in student write work on a course they never joined. Design §9.4 scopes
+// exercise work to learners of the course, and enrolment is a fact about the
+// CALLER the matrix cannot express — checked here after policy with the same
+// `status = 'active'` reading courses detail uses (invited/withdrawn are not
+// active). Anonymous actors never reach it: dSelf denies them at Can().
+func notEnrolled(ctx context.Context, pool *db.Pool, actorID, courseID string) (bool, error) {
+	var enrolled bool
+	err := pool.QueryRow(ctx, `
+      select exists(
+         select 1 from enrollments where user_id = $1 and course_id = $2 and status = 'active'
+       ) as exists`, actorID, courseID).Scan(&enrolled)
+	return !enrolled, err
+}
+
 // ── rows ─────────────────────────────────────────────────────────────────
 
 // submissionColumns is SUBMISSION_COLUMNS, verbatim.
@@ -954,6 +969,13 @@ func putDraftHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
 		}
+		if out, err := notEnrolled(r.Context(), pool, actor.ID, resolved.courseID); err != nil {
+			fail(w, err)
+			return
+		} else if out {
+			httpx.WriteMessage(w, http.StatusForbidden, "You are not enrolled in this course.")
+			return
+		}
 		if msg := wrongKind(resolved.kind); msg != "" {
 			httpx.WriteMessage(w, http.StatusConflict, msg)
 			return
@@ -1078,6 +1100,13 @@ func submitHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 		}
 		if !policy.Can(actor, "lesson:exercise:submit", policy.SelfContext(actor.ID)) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+		if out, err := notEnrolled(r.Context(), pool, actor.ID, resolved.courseID); err != nil {
+			fail(w, err)
+			return
+		} else if out {
+			httpx.WriteMessage(w, http.StatusForbidden, "You are not enrolled in this course.")
 			return
 		}
 		if msg := wrongKind(resolved.kind); msg != "" {
@@ -1231,6 +1260,10 @@ func teacherGetHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 		// cell so this is the only door.
 		if !policy.Can(actor, "submission:grade", courseContext(resolved.ownerID)) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
+			return
+		}
+		if msg := wrongKind(resolved.kind); msg != "" {
+			httpx.WriteMessage(w, http.StatusConflict, msg)
 			return
 		}
 

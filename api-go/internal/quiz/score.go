@@ -206,6 +206,23 @@ func validateAndParseAnswers(v any) ([]answerPair, bool) {
 	return pairs, true
 }
 
+// answersRejected reports whether well-formed pairs still describe a sheet the
+// block cannot grade: a questionIndex outside 0..len(questions)-1, or the same
+// questionIndex twice. Both used to be tolerated silently — an out-of-range row
+// dropped at scoring time, a duplicate resolved last-wins — which made a buggy
+// client answerable as if it were deliberate. They now earn the route's 400.
+// score() keeps its permissive map semantics as defence in depth.
+func answersRejected(pairs []answerPair, questions int) bool {
+	seen := make(map[int]bool, len(pairs))
+	for _, a := range pairs {
+		if a.questionIndex < 0 || a.questionIndex >= questions || seen[a.questionIndex] {
+			return true
+		}
+		seen[a.questionIndex] = true
+	}
+	return false
+}
+
 func jsInt(v any) (int, bool) {
 	n, ok := v.(json.Number)
 	if !ok {

@@ -156,7 +156,7 @@ func submitHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 
 		body := fieldsOf(httpx.BodyOf(r))
 		answers, ok := validateAndParseAnswers(body["answers"])
-		if !ok {
+		if !ok || answersRejected(answers, len(spec.tracks)) {
 			httpx.WriteMessage(w, http.StatusBadRequest,
 				"answers must be an array of { questionIndex: number, choiceIndex: number }.")
 			return
