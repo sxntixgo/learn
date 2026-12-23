@@ -5,6 +5,7 @@ go 1.27
 require (
 	github.com/gen2brain/webp v0.6.4
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/sxntixgo/gokit v0.1.0
 	github.com/yuin/goldmark v1.8.8
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.61.0
@@ -20,5 +21,4 @@ require (
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
-	golang.org/x/text v0.45.0 // indirect
 )

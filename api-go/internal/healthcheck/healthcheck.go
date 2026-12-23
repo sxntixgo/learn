@@ -8,11 +8,12 @@
 package healthcheck
 
 import (
-	"context"
 	"fmt"
-	"net/http"
+	"io"
 	"strconv"
 	"time"
+
+	ghealth "github.com/sxntixgo/gokit/healthcheck"
 )
 
 const defaultPort = 3001
@@ -36,21 +37,12 @@ func URL(getenv func(string) string) string {
 
 // Check reports whether url answers 200. Any other outcome — a refused
 // connection, a DNS failure, a timeout — is false; there is nothing a probe
-// can usefully distinguish between them.
+// can usefully distinguish between them. gokit's Probe says the failure on
+// stderr; this probe stays silent (Command's contract), so that line goes to
+// io.Discard. Its client Timeout and the old request context bound the same
+// whole exchange: connect, headers, body.
 func Check(url string) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return false
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return false
-	}
-	defer resp.Body.Close()
-	return resp.StatusCode == http.StatusOK
+	return ghealth.Probe(url, "", checkTimeout, io.Discard) == 0
 }
 
 // Command is the subcommand: 0 healthy, 1 not. No output — Docker only reads
