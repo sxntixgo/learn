@@ -69,7 +69,7 @@ async function adminClient(): Promise<ApiClient> {
 async function deleteUser(id: string): Promise<void> {
   await db.query('delete from user_badges where user_id = $1', [id]);
   await db.query('delete from user_degrees where user_id = $1', [id]);
-  await db.query('delete from refresh_tokens where user_id = $1', [id]);
+  await db.query('delete from sessions where user_id = $1', [id]);
   await db.query('delete from users where id = $1', [id]);
 }
 

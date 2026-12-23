@@ -33,15 +33,14 @@ const noProfile = "No such profile."
 
 type Deps struct {
 	pool    *db.Pool
-	keys    *auth.Keys
 	limiter *auth.LoginRateLimiter
 }
 
 // Register wires the five profile routes. `limiter` is the API_PROFILE_RATE_LIMIT
 // bucket main.go builds; it guards both public reads, exactly like Node's one
 // process-wide LoginRateLimiter instance.
-func Register(rt *httpx.Router, pool *db.Pool, keys *auth.Keys, limiter *auth.LoginRateLimiter) {
-	d := &Deps{pool: pool, keys: keys, limiter: limiter}
+func Register(rt *httpx.Router, pool *db.Pool, limiter *auth.LoginRateLimiter) {
+	d := &Deps{pool: pool, limiter: limiter}
 
 	rt.GET("/api/v1/profiles/:handle", d.getProfile)
 	rt.GET("/api/v1/me/profile", d.getMySettings)
@@ -76,7 +75,7 @@ func (d *Deps) allowPublicRead(w http.ResponseWriter, r *http.Request, action st
 }
 
 func (d *Deps) getProfile(w http.ResponseWriter, r *http.Request) {
-	actor := auth.ResolveActor(r, d.keys)
+	actor := auth.ResolveActor(r, d.pool)
 	if !d.allowPublicRead(w, r, "profile:public:read", actor) {
 		return
 	}
@@ -127,7 +126,7 @@ func (d *Deps) getProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *Deps) getProfileAvatar(w http.ResponseWriter, r *http.Request) {
-	actor := auth.ResolveActor(r, d.keys)
+	actor := auth.ResolveActor(r, d.pool)
 	if !d.allowPublicRead(w, r, "profile:avatar:public:read", actor) {
 		return
 	}
@@ -211,7 +210,7 @@ func strOrEmpty(s *string) string {
 }
 
 func (d *Deps) getMySettings(w http.ResponseWriter, r *http.Request) {
-	actor := auth.ResolveActor(r, d.keys)
+	actor := auth.ResolveActor(r, d.pool)
 	if !policy.Can(actor, "profile:read", policy.SelfContext(actor.ID)) {
 		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 		return
@@ -327,7 +326,7 @@ const qUpsertVisibility = `insert into profile_section_visibility (user_id, sect
  do update set visibility = excluded.visibility, updated_at = now()`
 
 func (d *Deps) patchMySettings(w http.ResponseWriter, r *http.Request) {
-	actor := auth.ResolveActor(r, d.keys)
+	actor := auth.ResolveActor(r, d.pool)
 
 	if !policy.Can(actor, "profile:update", policy.SelfContext(actor.ID)) {
 		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
@@ -410,7 +409,7 @@ type errNoUser struct{ id string }
 func (e errNoUser) Error() string { return "User not found: " + e.id }
 
 func (d *Deps) putAvatar(w http.ResponseWriter, r *http.Request) {
-	actor := auth.ResolveActor(r, d.keys)
+	actor := auth.ResolveActor(r, d.pool)
 	if !policy.Can(actor, "profile:avatar:write", policy.SelfContext(actor.ID)) {
 		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 		return
@@ -467,7 +466,7 @@ func (d *Deps) putAvatar(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *Deps) deleteAvatar(w http.ResponseWriter, r *http.Request) {
-	actor := auth.ResolveActor(r, d.keys)
+	actor := auth.ResolveActor(r, d.pool)
 	if !policy.Can(actor, "profile:avatar:write", policy.SelfContext(actor.ID)) {
 		httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 		return

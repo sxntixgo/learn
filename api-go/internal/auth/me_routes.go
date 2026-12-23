@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/sxntixgo/gokit/audit"
 
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
@@ -23,13 +24,14 @@ import (
 
 const defaultTimezone = "UTC" // time/timezone.ts DEFAULT_TIMEZONE
 
-// UserExists reports whether userID still names a row in users. A stateless
-// access token outlives the account it was issued to (DELETE /me/account only
-// clears cookies), so every /api/v1/me route must ask this of an actor that
-// passed can(): a stale caller is refused exactly as an anonymous one is —
-// 403 Forbidden — instead of being answered by whichever query happened to be
-// the first to notice the missing row (a 404, a 200 with empty data, or a
-// validation message that leaks what a valid body would have done).
+// UserExists reports whether userID still names a row in users. A request
+// already past its session check can outrun DELETE /me/account (which ends
+// the account's sessions on the way out), so every /api/v1/me route must ask
+// this of an actor that passed can(): a stale caller is refused exactly as an
+// anonymous one is — 403 Forbidden — instead of being answered by whichever
+// query happened to be the first to notice the missing row (a 404, a 200 with
+// empty data, or a validation message that leaks what a valid body would have
+// done).
 func UserExists(ctx context.Context, pool *db.Pool, userID string) (bool, error) {
 	var one int
 	err := pool.QueryRow(ctx, `select 1 from users where id = $1`, userID).Scan(&one)
@@ -69,7 +71,7 @@ type meUserRow struct {
 
 func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 	rt.GET("/api/v1/me", func(w http.ResponseWriter, r *http.Request) {
-		actor := ResolveActor(r, d.keys)
+		actor := ResolveActor(r, d.pool)
 
 		// The policy question is asked BEFORE the lookup, unlike the other
 		// routes here, because on this one the resource IS the actor. With the
@@ -100,7 +102,7 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 	})
 
 	rt.PATCH("/api/v1/me", func(w http.ResponseWriter, r *http.Request) {
-		actor := ResolveActor(r, d.keys)
+		actor := ResolveActor(r, d.pool)
 
 		if !policy.Can(actor, "me:update", policy.Resource{UserID: &actor.ID}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
@@ -156,7 +158,7 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 	// and an operator is refused rather than served []: "you may not ask" is a
 	// different answer from "you have none".
 	rt.GET("/api/v1/me/courses", func(w http.ResponseWriter, r *http.Request) {
-		actor := ResolveActor(r, d.keys)
+		actor := ResolveActor(r, d.pool)
 
 		if !policy.Can(actor, "course:progress:read", policy.Resource{UserID: &actor.ID}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
@@ -184,7 +186,7 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 	// grader-deletion test drives this route, so it ships with the Go port
 	// even though its own suite (account.test.ts) is a later slice.
 	rt.DELETE("/api/v1/me/account", func(w http.ResponseWriter, r *http.Request) {
-		actor := ResolveActor(r, d.keys)
+		actor := ResolveActor(r, d.pool)
 
 		if !policy.Can(actor, "me:delete", policy.Resource{UserID: &actor.ID}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
@@ -223,10 +225,22 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 			d.fail(w, err)
 			return
 		}
+		audit.Activity(r.Context(), d.auditSink, audit.Event{
+			Type:   audit.ActivityType,
+			Action: "user.delete",
+			UserID: actor.ID,
+			Target: "user:" + *handle,
+		})
 
-		// The stateless access cookie would keep resolving to the deleted id
-		// until its TTL; clear both session cookies on the way out.
-		ClearSessionCookies(w)
+		// sessions carries no FK to users (gokit's DDL), so an erased
+		// account's rows go here explicitly — and End is called for its other
+		// half: the row is already gone (expected silence), the cleared cookie
+		// is the point.
+		if _, err := d.sessStore.DeleteUser(r.Context(), actor.ID); err != nil {
+			d.fail(w, err)
+			return
+		}
+		_ = d.sessions.End(r.Context(), w, r)
 		w.WriteHeader(http.StatusNoContent)
 	})
 }

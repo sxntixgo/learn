@@ -27,9 +27,9 @@ import (
 )
 
 // Register adds the progress routes to r (progress.ts's two registrations).
-func Register(r *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/progress", writeHandler(pool, keys))
-	r.GET("/api/v1/courses/:courseSlug/progress", readHandler(pool, keys))
+func Register(r *httpx.Router, pool *db.Pool) {
+	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/progress", writeHandler(pool))
+	r.GET("/api/v1/courses/:courseSlug/progress", readHandler(pool))
 }
 
 func fail(w http.ResponseWriter, err error) {
@@ -52,9 +52,9 @@ type writeOut struct {
 	Awarded      awardedNotice `json:"awarded"`
 }
 
-func writeHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func writeHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 		body := bodyFields(httpx.BodyOf(r)) // request.body ?? {}
 
@@ -241,9 +241,9 @@ type courseProgressOut struct {
 	Lessons          []lessonProgressOut `json:"lessons"`
 }
 
-func readHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func readHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		courseSlug := httpx.Param(r, "courseSlug")
 
 		var courseId string

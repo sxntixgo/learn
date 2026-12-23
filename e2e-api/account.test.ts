@@ -100,7 +100,7 @@ describe('GET /api/v1/me/export', () => {
     // activity_events is append-only by trigger; users' ON DELETE CASCADE owns it.
     await db.query('delete from lesson_progress where user_id = $1', [user.id]);
     await db.query('delete from enrollments where user_id = $1', [user.id]);
-    await db.query('delete from refresh_tokens where user_id = $1', [user.id]);
+    await db.query('delete from sessions where user_id = $1', [user.id]);
     await db.query('delete from users where id = $1', [user.id]);
   });
 });
@@ -134,7 +134,7 @@ describe('DELETE /api/v1/me/account', () => {
     const exists = await db.query('select 1 from users where id = $1', [user.id]);
     expect(exists.rowCount).toBe(1);
 
-    await db.query('delete from refresh_tokens where user_id = $1', [user.id]);
+    await db.query('delete from sessions where user_id = $1', [user.id]);
     await db.query('delete from users where id = $1', [user.id]);
   });
 
@@ -152,16 +152,16 @@ describe('DELETE /api/v1/me/account', () => {
     ).rows[0].n as number;
     expect(auditBefore).toBeGreaterThanOrEqual(1); // logins are audited
 
-    const staleToken = client.peekCookie('learn_at'); // captured BEFORE deletion
+    const staleToken = client.peekCookie('session'); // captured BEFORE deletion
     expect(staleToken).toBeTruthy();
 
     const res = await client.del('/api/v1/me/account', { confirmHandle: user.handle });
     expect(res.status).toBe(204);
     expect(res.text).toBe(''); // a 204 carries no payload
 
-    // Both session cookies are explicitly expired on the way out, so browsers
-    // and proxies drop them instead of holding dead tokens.
-    for (const cookie of ['learn_at=', 'learn_rt=']) {
+    // The session cookie is explicitly expired on the way out, so browsers
+    // and proxies drop it instead of holding a dead token.
+    for (const cookie of ['session=']) {
       const line = res.headers.getSetCookie().find((c) => c.startsWith(cookie));
       expect(line, `no clearing Set-Cookie for ${cookie}`).toBeDefined();
       expect(line).toMatch(/Max-Age=0/);
@@ -173,7 +173,7 @@ describe('DELETE /api/v1/me/account', () => {
          (select count(*) from users where id = $1) as u,
          (select count(*) from enrollments where user_id = $1) as e,
          (select count(*) from lesson_progress where user_id = $1) as p,
-         (select count(*) from refresh_tokens where user_id = $1) as t`,
+         (select count(*) from sessions where user_id = $1::text) as t`,
       [user.id],
     );
     expect(counts.rows[0]).toEqual({ u: '0', e: '0', p: '0', t: '0' });
@@ -184,12 +184,12 @@ describe('DELETE /api/v1/me/account', () => {
     ).rows[0].n as number;
     expect(auditAfter).toBe(auditBefore);
 
-    // A still-held access token is dead, and every /api/v1/me route answers it
-    // the same way an anonymous caller is answered — 403 Forbidden — no matter
-    // which lookup would have been the one to notice the missing row.
-    const deadExport = await fetch(`${url}/api/v1/me/export`, { headers: { cookie: `learn_at=${staleToken}` } });
+    // A still-held session cookie is dead, and every /api/v1/me route answers
+    // it the same way an anonymous caller is answered — 403 Forbidden — no
+    // matter which lookup would have been the one to notice the missing row.
+    const deadExport = await fetch(`${url}/api/v1/me/export`, { headers: { cookie: `session=${staleToken}` } });
     expect(deadExport.status).toBe(403);
-    const deadMe = await fetch(`${url}/api/v1/me`, { headers: { cookie: `learn_at=${staleToken}` } });
+    const deadMe = await fetch(`${url}/api/v1/me`, { headers: { cookie: `session=${staleToken}` } });
     expect(deadMe.status).toBe(403);
 
     await db.query('delete from courses where id = $1', [course.id]);
@@ -197,16 +197,15 @@ describe('DELETE /api/v1/me/account', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('a stale access token on every /api/v1/me route', () => {
+describe('a dead session cookie on every /api/v1/me route', () => {
   it('is refused with the same 403 Forbidden an anonymous caller gets', async () => {
-    // The stateless access cookie outlives DELETE /me/account by design (the
-    // response clears cookies, not tokens). Every /me route must refuse such a
-    // caller identically: one status, one body, no per-route lookup leaking a
-    // 404/200/400 depending on which query notices the missing row first — and
-    // no validation oracle, whatever the body.
+    // A session cookie captured before the account is erased must be refused
+    // by every /me route identically: one status, one body, no per-route
+    // lookup leaking a 404/200/400 depending on which query notices the
+    // missing row first — and no validation oracle, whatever the body.
     const user = await createUser(db);
     const client = await login(user.email, user.password);
-    const staleToken = client.peekCookie('learn_at'); // captured BEFORE deletion
+    const staleToken = client.peekCookie('session'); // captured BEFORE deletion
     expect(staleToken).toBeTruthy();
     expect((await client.del('/api/v1/me/account', { confirmHandle: user.handle })).status).toBe(204);
 
@@ -235,8 +234,8 @@ describe('a stale access token on every /api/v1/me route', () => {
         // refused by the JSON parser before any handler runs.
         headers:
           body === undefined
-            ? { cookie: `learn_at=${staleToken}` }
-            : { cookie: `learn_at=${staleToken}`, 'content-type': contentType ?? 'application/json' },
+            ? { cookie: `session=${staleToken}` }
+            : { cookie: `session=${staleToken}`, 'content-type': contentType ?? 'application/json' },
         body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
       });
       expect(res.status, `${method} ${path}`).toBe(403);

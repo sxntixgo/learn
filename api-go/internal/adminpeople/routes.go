@@ -43,12 +43,12 @@ const exclusionViolation = "23P01"
 
 // Register mounts the admin people, audit and degree routes. Same shape as
 // every other package: caller builds the router and passes it in.
-func Register(rt *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	rt.GET("/api/v1/admin/audit", listAudit(pool, keys))
-	rt.GET("/api/v1/admin/users", listUsers(pool, keys))
-	rt.POST("/api/v1/admin/users/:userId/roles", assignRole(pool, keys))
-	rt.POST("/api/v1/admin/users/:userId/invite-budget", grantBudget(pool, keys))
-	rt.GET("/api/v1/admin/degrees", listDegrees(pool, keys))
+func Register(rt *httpx.Router, pool *db.Pool) {
+	rt.GET("/api/v1/admin/audit", listAudit(pool))
+	rt.GET("/api/v1/admin/users", listUsers(pool))
+	rt.POST("/api/v1/admin/users/:userId/roles", assignRole(pool))
+	rt.POST("/api/v1/admin/users/:userId/invite-budget", grantBudget(pool))
+	rt.GET("/api/v1/admin/degrees", listDegrees(pool))
 }
 
 // ---------------------------------------------------------------------------
@@ -189,12 +189,12 @@ func loadUser(ctx context.Context, q db.Querier, userID string) (adminUserRow, b
 // GET /api/v1/admin/users — the roster the two mutations below act on
 // ---------------------------------------------------------------------------
 
-func listUsers(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func listUsers(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Roles are re-read from the database, not trusted from the JWT: a
 		// demoted admin must lose this route with their role, not when their
 		// token expires (design §13 applied to reads too).
-		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if err != nil { // never fall back to the token's roles
 			fail(w, err)
 			return
@@ -293,12 +293,12 @@ func auditRoleChange(ctx context.Context, pool *db.Pool, actorID string, target 
 	return err
 }
 
-func assignRole(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func assignRole(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Design §13: a privileged mutation re-reads its own roles first. When
 		// the actor's row is gone the fresh set is empty and the policy check
 		// below denies it — the same deliberate choice as invites.
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if !policy.Can(actor, "role:assign", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -434,9 +434,9 @@ type budgetMetaJSON struct {
 	Budget         int     `json:"budget"`
 }
 
-func grantBudget(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func grantBudget(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if !policy.Can(actor, "invite:budget:grant", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -508,9 +508,9 @@ type auditEntryJSON struct {
 	OccurredAt  string          `json:"occurredAt"`
 }
 
-func listAudit(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func listAudit(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if err != nil { // never fall back to the token's roles
 			fail(w, err)
 			return
@@ -592,9 +592,9 @@ type degreeAdminJSON struct {
 	AwardCount     int                  `json:"awardCount"`
 }
 
-func listDegrees(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func listDegrees(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "degree:list", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return

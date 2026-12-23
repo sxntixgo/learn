@@ -78,6 +78,27 @@ func (rt *Router) lookup(method, path string) (http.HandlerFunc, map[string]stri
 	}
 
 	segs := splitPath(path)
+	best := rt.bestParam(method, segs)
+	if best == nil {
+		return nil, nil
+	}
+
+	var params map[string]string
+	for j, s := range best.segments {
+		if strings.HasPrefix(s, ":") {
+			if params == nil {
+				params = map[string]string{}
+			}
+			params[s[1:]] = segs[j]
+		}
+	}
+	return best.handler, params
+}
+
+// bestParam finds the most specific registered `:param` pattern for method and
+// segments: more static segments win; a tie keeps the earlier registration
+// (find-my-way's order among equals). nil when none matches.
+func (rt *Router) bestParam(method string, segs []string) *paramRoute {
 	var best *paramRoute
 	bestStatic := -1
 	for i := range rt.params {
@@ -100,26 +121,25 @@ func (rt *Router) lookup(method, path string) (http.HandlerFunc, map[string]stri
 		if !match {
 			continue
 		}
-		// More static segments = more specific; a tie keeps the earlier
-		// registration (find-my-way's order among equals).
 		if best == nil || staticCount > bestStatic {
 			best, bestStatic = cand, staticCount
 		}
 	}
-	if best == nil {
-		return nil, nil
-	}
+	return best
+}
 
-	var params map[string]string
-	for j, s := range best.segments {
-		if strings.HasPrefix(s, ":") {
-			if params == nil {
-				params = map[string]string{}
-			}
-			params[s[1:]] = segs[j]
-		}
+// Pattern returns the registered route pattern that would serve method+path —
+// "POST /api/v1/courses/:courseSlug" — or "" when no route matches. The audit
+// trail's RouteFromMux hook uses it so events carry stable routes, not raw
+// paths with ids in them.
+func (rt *Router) Pattern(method, path string) string {
+	if _, ok := rt.routes[method+" "+path]; ok {
+		return method + " " + path
 	}
-	return best.handler, params
+	if best := rt.bestParam(method, splitPath(path)); best != nil {
+		return method + " /" + strings.Join(best.segments, "/")
+	}
+	return ""
 }
 
 func splitPath(path string) []string {

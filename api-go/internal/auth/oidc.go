@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	goidc "github.com/sxntixgo/gokit/oidc"
+
+	"github.com/sxntixgo/gokit/audit"
 
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 )
@@ -125,6 +128,17 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 		redirectTo(w, "/login?sso_error="+code)
 	}
 
+	// failCallback is the callback's failure path with the audit trail wired
+	// in: the sso_* codes are already short machine reasons, so they travel
+	// into gokit's SignInFailed verbatim. The login route's failures (a broken
+	// provider, SSO off) never got as far as an identity and stay unrecorded.
+	failCallback := func(w http.ResponseWriter, r *http.Request, code string) {
+		audit.Activity(r.Context(), d.auditSink, audit.Event{
+			Type: audit.SignInFailed, Method: "oidc", Reason: code,
+		})
+		fail(w, code)
+	}
+
 	// GET /auth/oidc/config — whether to render the SSO button, and under what
 	// label. Says nothing secret; anonymous by design.
 	rt.GET("/api/v1/auth/oidc/config", func(w http.ResponseWriter, r *http.Request) {
@@ -168,14 +182,14 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 
 	rt.GET("/api/v1/auth/oidc/callback", func(w http.ResponseWriter, r *http.Request) {
 		if config == nil || client == nil {
-			fail(w, "sso_disabled")
+			failCallback(w, r, "sso_disabled")
 			return
 		}
 		q := r.URL.Query()
 		// The provider's own error comes before anything of ours is examined:
 		// the visitor denied consent, there is no flow to speak of.
 		if q.Get("error") != "" {
-			fail(w, "sso_denied")
+			failCallback(w, r, "sso_denied")
 			return
 		}
 
@@ -188,13 +202,13 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 		// than the cookie's own Max-Age.
 		flow, err := goidc.OpenFlow(raw, flowKey(config.ClientSecret), flowTTL)
 		if err != nil {
-			fail(w, "sso_expired") // no cookie, junk in it, or a state we did not start
+			failCallback(w, r, "sso_expired") // no cookie, junk in it, or a state we did not start
 			return
 		}
 		code, state := q.Get("code"), q.Get("state")
 		// SameState is constant-time and refuses to match two empty values.
 		if code == "" || !goidc.SameState(state, flow.State) {
-			fail(w, "sso_state")
+			failCallback(w, r, "sso_state")
 			return
 		}
 
@@ -206,7 +220,7 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 		}
 		if err != nil {
 			log.Printf("oidc: OIDC code exchange or userinfo failed: %v", err)
-			fail(w, "sso_failed") // never expose the provider's wording
+			failCallback(w, r, "sso_failed") // never expose the provider's wording
 			return
 		}
 
@@ -215,11 +229,11 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			email = strings.ToLower(strings.TrimSpace(e))
 		}
 		if email == "" {
-			fail(w, "sso_failed") // no address to match an account by
+			failCallback(w, r, "sso_failed") // no address to match an account by
 			return
 		}
 		if verified, present := claims["email_verified"]; present && verified == false {
-			fail(w, "sso_unverified") // explicit false only: absent is not "unverified"
+			failCallback(w, r, "sso_unverified") // explicit false only: absent is not "unverified"
 			return
 		}
 
@@ -229,7 +243,7 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			Scan(&userID, &handle)
 		if errors.Is(err, pgx.ErrNoRows) {
 			log.Printf("oidc: OIDC sign-in for an e-mail with no account here")
-			fail(w, "sso_no_account") // the one thing the visitor may be told: ask for an invite
+			failCallback(w, r, "sso_no_account") // the one thing the visitor may be told: ask for an invite
 			return
 		} else if err != nil {
 			d.fail(w, err)
@@ -241,11 +255,16 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			d.fail(w, err)
 			return
 		}
-		// deviceLabel null: the provider did not send one and guessing beats
-		// nothing. Same session a password login starts.
-		if err := startSession(ctx, d.pool, d.keys, w, userID, roles, nil, time.Now()); err != nil {
+		// The same session a password login starts. device: no label was
+		// negotiated with the provider, so it gets the UA string — what the
+		// refresh row used to hold when the client sent none.
+		if _, s, err := d.sessions.Start(ctx, w, userID, sessionDevice(nil, r)); err != nil {
 			d.fail(w, err)
 			return
+		} else {
+			audit.Activity(ctx, d.auditSink, audit.Event{
+				Type: audit.SignInOK, UserID: userID, Login: email, Method: "oidc", SessionID: ShortSessionID(s.ID),
+			})
 		}
 
 		meta, _ := json.Marshal(oidcAuditMeta{Method: "oidc", Provider: config.Name, Roles: roles})
@@ -273,4 +292,28 @@ type oidcAuditMeta struct {
 func redirectTo(w http.ResponseWriter, to string) {
 	w.Header().Set("Location", to)
 	w.WriteHeader(http.StatusFound)
+}
+
+// FlowCookieSet/Clear are the OIDC state cookie: same hardening flags as the
+// session cookie had in the JWT era, scoped to /api/v1/auth/oidc so only
+// those two routes ever send it. (They moved here from cookies.go when the
+// access/refresh pair did; the flow cookie outlived them.)
+func FlowCookieSet(w http.ResponseWriter, value string) {
+	w.Header().Add("Set-Cookie", fmt.Sprintf(
+		"%s=%s; Max-Age=%d; Path=%s; HttpOnly; Secure; SameSite=Lax",
+		flowCookieName, value, flowTTLSeconds, flowCookiePath))
+}
+
+func FlowCookieClear(w http.ResponseWriter) {
+	w.Header().Add("Set-Cookie", clearedCookie(flowCookieName, flowCookiePath))
+}
+
+// @fastify/cookie's clearCookie is setCookie with an empty value and opts
+// overridden by expires (epoch) plus maxAge 0 — and the package serializes
+// Expires via toUTCString(), which for the epoch is that exact literal.
+const clearedExpires = "Thu, 01 Jan 1970 00:00:00 GMT"
+
+func clearedCookie(name, path string) string {
+	return fmt.Sprintf("%s=; Max-Age=0; Path=%s; Expires=%s; HttpOnly; Secure; SameSite=Lax",
+		name, path, clearedExpires)
 }

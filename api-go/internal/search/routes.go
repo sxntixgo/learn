@@ -17,8 +17,8 @@ import (
 )
 
 // Register adds the search route to r.
-func Register(r *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	r.GET("/api/v1/search", searchHandler(pool, keys))
+func Register(r *httpx.Router, pool *db.Pool) {
+	r.GET("/api/v1/search", searchHandler(pool))
 }
 
 const (
@@ -77,9 +77,9 @@ type courseGroup struct {
 	Lessons     []hitOut `json:"lessons"`
 }
 
-func searchHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func searchHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 
 		// The floor check, exactly as course:list does it: search spans
 		// courses, so there is no single resource to scope this to. Per-result

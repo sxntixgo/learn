@@ -127,7 +127,7 @@ async function setBudget(userId: string, value: number): Promise<void> {
 // escape hatch.
 async function dropUser(userId: string): Promise<void> {
   await db.query('delete from enrollments where user_id = $1', [userId]);
-  await db.query('delete from refresh_tokens where user_id = $1', [userId]);
+  await db.query('delete from sessions where user_id = $1', [userId]);
   await db.query('delete from users where id = $1', [userId]);
 }
 

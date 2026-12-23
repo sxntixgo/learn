@@ -11,15 +11,13 @@ import { AuthRequiredError, ForbiddenError, classifyStatus } from './api-errors'
  * because web's calls were server-to-server; there is no middle hop any more,
  * which also means the per-IP rate limiter of design 13 now sees the visitor
  * directly. Cookie relay (web's auth-cookies.ts) is gone for the same reason:
- * Set-Cookie from login/refresh/logout lands in the browser jar on its own.
+ * Set-Cookie from login/logout lands in the browser jar on its own.
  *
- * The one genuinely new behaviour: a 401 triggers ONE refresh attempt, shared
- * across concurrent callers (a single in-flight promise here, a Web-Lock
- * across tabs), and the failed request is replayed once against the renewed
- * access token - web's proxy.ts used to do this on the server hop. A refresh
- * that fails is `AuthRequiredError`, so loaders still route to /login. Some
- * doc comments below still say "the Next.js server"; that phrasing is a port
- * artifact, every function's error posture is unchanged from web's client.
+ * Sessions are server-side (gokit): there is no access token to renew and no
+ * refresh endpoint, so a 401 here means exactly "signed out" and becomes an
+ * `AuthRequiredError` - loaders route to /login from it, as they always did.
+ * Some doc comments below still say "the Next.js server"; that phrasing is a
+ * port artifact, every function's error posture is unchanged from web's client.
  */
 
 export type CourseSummary = components['schemas']['CourseSummary'];
@@ -99,80 +97,14 @@ function rawFetch(path: string, init: RequestInit = {}): Promise<Response> {
 }
 
 /**
- * One refresh at a time. Concurrent 401s share this promise; the Web Lock
- * additionally serialises across tabs, because the API rotates the refresh
- * token on use and two tabs refreshing in parallel would burn each other's
- * new token (design 13 rotation).
- */
-let refreshInFlight: Promise<boolean> | null = null;
-
-function refreshSession(): Promise<boolean> {
-  if (!refreshInFlight) {
-    // The cast is load-bearing typing-wise, not behaviourally: this lib.dom
-    // types LockGrantedCallback<T> synchronously and request() as Promise<T>,
-    // so an async callback infers Promise<Promise<boolean>>. At runtime the
-    // lock resolves with whatever the callback's promise resolved to — a
-    // plain boolean.
-    const attempt = navigator.locks
-      ? (navigator.locks.request('learn-refresh', () =>
-          postRefresh()
-        ) as unknown as Promise<boolean>)
-      : postRefresh();
-    refreshInFlight = attempt.finally(() => {
-      refreshInFlight = null;
-    });
-  }
-  return refreshInFlight;
-}
-
-async function postRefresh(): Promise<boolean> {
-  const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
-    method: 'POST',
-    cache: 'no-store',
-    credentials: 'same-origin',
-  });
-  // Consume the body on every outcome, success included: this returns a
-  // boolean, so nobody downstream will ever read it — and an unread fetch
-  // response stays open in Chromium forever (see apiFetch's drain).
-  await res.text().catch(() => undefined);
-  return res.ok;
-}
-
-/**
  * The one place every session-bearing GET/probe goes through - same contract
  * as web's apiFetch (401/403 become AuthRequiredError/ForbiddenError, other
- * statuses are left to callers), plus the retry-once-on-refresh above.
+ * statuses are left to callers). With server-side sessions a 401 is final:
+ * the cookie is http-only and sliding-expiry is the API's middleware's job,
+ * so there is nothing for this client to retry.
  */
-// The API answers 403, not 401, to a caller whose access token has expired
-// (it is simply anonymous then), so a 403 alone cannot say "expired" vs
-// "forbidden". Page loads are covered server-side (api-go/internal/webui/
-// refresh.go spends the refresh token before the SPA boots). What remains is a
-// tab left open past the 15-minute access TTL: if this tab has seen a signed-in
-// /me and its last renewal is older than RENEW_AFTER_MS, a 403 earns ONE
-// refresh and a retry. Inside that window a 403 is a real refusal, so a
-// signed-in user opening a page they may not see costs no rotation.
-const RENEW_AFTER_MS = 5 * 60 * 1000;
-let signedIn = false;
-let renewedAt = Date.now();
-
-function noteSignedIn(value: boolean): void {
-  signedIn = value;
-  if (value) renewedAt = Date.now();
-}
-
 async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  let res = await rawFetch(path, init);
-  const maybeExpired = res.status === 403 && signedIn && Date.now() - renewedAt > RENEW_AFTER_MS;
-  if (res.status === 401 || maybeExpired) {
-    const refreshed = await refreshSession();
-    if (!refreshed) {
-      noteSignedIn(false);
-      await res.text().catch(() => undefined); // same drain contract as below
-      throw new AuthRequiredError();
-    }
-    renewedAt = Date.now();
-    res = await rawFetch(path, init);
-  }
+  const res = await rawFetch(path, init);
   const outcome = classifyStatus(res.status);
   if (outcome === 'auth-required' || outcome === 'forbidden') {
     // Drain before throwing: the thrown error carries no Response, so this is
@@ -468,17 +400,10 @@ export async function fetchCourseProgress(
 
 /** The actor's own profile — id, display name, and effective timezone (design §15). */
 export async function fetchMe(): Promise<Me> {
-  let res: Response;
-  try {
-    res = await apiFetch('/api/v1/me');
-  } catch (err) {
-    if (err instanceof AuthRequiredError) noteSignedIn(false);
-    throw err;
-  }
+  const res = await apiFetch('/api/v1/me');
   if (!res.ok) {
     throw new Error(`Failed to fetch me: ${res.status}`);
   }
-  if (!signedIn) noteSignedIn(true);
   return (await res.json()) as Me;
 }
 
@@ -1217,7 +1142,6 @@ export async function login(
   });
 
   if (res.ok) {
-    noteSignedIn(true);
     const body = (await res.json()) as components['schemas']['AuthSessionResponse'];
     return { ok: true, user: body.user };
   }
@@ -1240,13 +1164,13 @@ export type ChangePasswordResult =
 /**
  * Changes the signed-in account's password.
  *
- * IN THE BROWSER THIS IS AUTOMATIC. The API revokes every refresh-token
- * family on success and issues a fresh pair for this device; the credentialed
- * same-origin fetch lets those Set-Cookie headers land in the jar directly,
- * which is what web had to relay by hand across its server hop (web's comment
- * described the symptom of losing them: "changing my password logs me out a
- * quarter of an hour later"). The session therefore CONTINUES after a
- * password change here, exactly as on web - no sign-out.
+ * IN THE BROWSER THIS IS AUTOMATIC. The API ends every OTHER session of the
+ * account on success and rotates this one (new id, same login) so the stolen-
+ * credential case cannot keep a foothold; the credentialed same-origin fetch
+ * lets the rotated Set-Cookie land in the jar directly. The session therefore
+ * CONTINUES after a password change here, exactly as on web - no sign-out
+ * (web's comment described the symptom of losing it: "changing my password
+ * logs me out a quarter of an hour later").
  *
  * Forwarded address for the same reason as login: the route is rate-limited
  * per IP as well as per account, and without it every attempt on the
@@ -1280,12 +1204,11 @@ export async function changePassword(
 }
 
 /**
- * Ends the current session (Task D's Sign-out control). Keyed off the
- * refresh cookie by the API itself, not the actor, so this always succeeds —
- * signing out is never an error (api-go/internal/auth) — and always clears
- * web's own cookies to match, even if the API had nothing to revoke.
+ * Ends the current session (Task D's Sign-out control). Keyed off the session
+ * cookie by the API itself, not the actor, so this always succeeds — signing
+ * out is never an error (api-go/internal/auth) — and always clears the cookie
+ * to match, even if the API had nothing to revoke.
  */
 export async function logout(): Promise<void> {
-  noteSignedIn(false);
   await rawFetch(`/api/v1/auth/logout`, { method: 'POST', cache: 'no-store' });
 }

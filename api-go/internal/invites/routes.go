@@ -53,21 +53,21 @@ var reservedHandles = map[string]bool{
 	"system": true, "u": true,
 }
 
-func Register(rt *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	rt.GET("/api/v1/invites", listInvites(pool, keys))
-	rt.POST("/api/v1/invites", createInvite(pool, keys))
-	rt.POST("/api/v1/invites/:inviteId/revoke", revokeRoute(pool, keys))
-	rt.GET("/api/v1/invites/lookup", lookupInvite(pool, keys))
-	rt.POST("/api/v1/invites/accept", acceptRoute(pool, keys))
+func Register(rt *httpx.Router, pool *db.Pool) {
+	rt.GET("/api/v1/invites", listInvites(pool))
+	rt.POST("/api/v1/invites", createInvite(pool))
+	rt.POST("/api/v1/invites/:inviteId/revoke", revokeRoute(pool))
+	rt.GET("/api/v1/invites/lookup", lookupInvite(pool))
+	rt.POST("/api/v1/invites/accept", acceptRoute(pool))
 }
 
 // ---------------------------------------------------------------------------
 // GET /api/v1/invites — the admin's whole-instance list, or a teacher's own
 // ---------------------------------------------------------------------------
 
-func listInvites(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func listInvites(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "invite:list", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -108,10 +108,10 @@ func listInvites(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 // POST /api/v1/invites — issue one
 // ---------------------------------------------------------------------------
 
-func createInvite(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func createInvite(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body := bodyObject(r)
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 
 		// §5: the CALLER is authorized before anything else runs. A caller who
 		// can never create an invite under any body (a student, an anonymous
@@ -270,9 +270,9 @@ func createInvite(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 // POST /api/v1/invites/:inviteId/revoke
 // ---------------------------------------------------------------------------
 
-func revokeRoute(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func revokeRoute(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if !policy.Can(actor, "invite:revoke", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -309,9 +309,9 @@ func revokeRoute(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 // THE TOKEN ARRIVES IN A HEADER, not a query parameter: req.url lands in the
 // container log and Caddy's access log; headers do not.
 
-func lookupInvite(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func lookupInvite(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "invite:preview", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -423,9 +423,9 @@ func lookupInvite(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 // POST /api/v1/invites/accept — register (and enrol) in one step
 // ---------------------------------------------------------------------------
 
-func acceptRoute(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func acceptRoute(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "invite:accept", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return

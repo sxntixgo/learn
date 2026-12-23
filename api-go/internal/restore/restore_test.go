@@ -542,7 +542,8 @@ var tableNames = []string{
 var notContentChecked = map[string]bool{
 	"schema_migrations":          true,
 	"instance_state":             true,
-	"refresh_tokens":             true,
+	"sessions":                   true,
+	"audit_events":               true,
 	"invites":                    true,
 	"audit_log":                  true,
 	"content_repos":              true,

@@ -27,12 +27,11 @@ func TestSsoRelayRescopesCookiesAndForwardsContext(t *testing.T) {
 		gotQuery = r.URL.RawQuery
 		gotCookie = r.Header.Get("Cookie")
 		gotXff = r.Header.Get("X-Forwarded-For")
-		// What api-go/internal/auth/oidc.go actually answers: a 302 plus the
-		// refresh cookie scoped to /api/v1/auth and the flow cookie scoped to
-		// its API path, alongside an access token that keeps its scope.
-		w.Header().Add("Set-Cookie", "learn_rt=RT; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000")
+		// What api-go/internal/auth/oidc.go actually answers: a 302 plus
+		// gokit's session cookie — already scoped to / where it is set — and
+		// the flow cookie scoped to its API path.
+		w.Header().Add("Set-Cookie", "session=TOK; Path=/; HttpOnly; Secure; SameSite=Lax")
 		w.Header().Add("Set-Cookie", "learn_oidc=FLO; Path=/api/v1/auth/oidc; HttpOnly; Secure; SameSite=Lax; Max-Age=600")
-		w.Header().Add("Set-Cookie", "learn_at=AT; Path=/; HttpOnly; Secure; SameSite=Lax")
 		w.Header().Set("Location", "/login?state=ok")
 		w.WriteHeader(http.StatusFound)
 	}
@@ -42,7 +41,7 @@ func TestSsoRelayRescopesCookiesAndForwardsContext(t *testing.T) {
 
 	for _, path := range []string{"/auth/sso/login?redirect=%2Fx", "/auth/sso/callback?code=c&state=s"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req.Header.Set("Cookie", "learn_at=visitor")
+		req.Header.Set("Cookie", "session=visitor")
 		req.Header.Set("X-Forwarded-For", "203.0.113.9")
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -61,7 +60,7 @@ func TestSsoRelayRescopesCookiesAndForwardsContext(t *testing.T) {
 		if gotQuery != wantQuery { // request.url's search forwarded verbatim
 			t.Errorf("%s: upstream saw query %q", path, gotQuery)
 		}
-		if gotCookie != "learn_at=visitor" {
+		if gotCookie != "session=visitor" {
 			t.Errorf("%s: upstream saw Cookie %q", path, gotCookie)
 		}
 		if gotXff != "203.0.113.9" {
@@ -69,9 +68,8 @@ func TestSsoRelayRescopesCookiesAndForwardsContext(t *testing.T) {
 		}
 
 		want := []string{
-			"learn_rt=RT; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000",
+			"session=TOK; Path=/; HttpOnly; Secure; SameSite=Lax", // not re-scoped: gokit scopes it at / itself
 			"learn_oidc=FLO; Path=/auth/sso; HttpOnly; Secure; SameSite=Lax; Max-Age=600",
-			"learn_at=AT; Path=/; HttpOnly; Secure; SameSite=Lax", // not re-scoped
 		}
 		got := rec.Header().Values("Set-Cookie")
 		if len(got) != len(want) {
@@ -336,7 +334,7 @@ func TestImportStreamProgressive(t *testing.T) {
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/octet-stream") // NOT forwarded: replaced by the route's own value
-	req.Header.Set("Cookie", "learn_at=admin")
+	req.Header.Set("Cookie", "session=admin")
 	resp, err := srv.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)

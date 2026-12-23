@@ -31,12 +31,12 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/progression"
 )
 
-func Register(r *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	r.GET("/api/v1/me/activity", activityHandler(pool, keys))
-	r.GET("/api/v1/me/heatmap", heatmapHandler(pool, keys))
-	r.GET("/api/v1/me/badges", badgesHandler(pool, keys))
-	r.GET("/api/v1/me/degrees", degreesHandler(pool, keys))
-	r.GET("/api/v1/me/export", exportHandler(pool, keys))
+func Register(r *httpx.Router, pool *db.Pool) {
+	r.GET("/api/v1/me/activity", activityHandler(pool))
+	r.GET("/api/v1/me/heatmap", heatmapHandler(pool))
+	r.GET("/api/v1/me/badges", badgesHandler(pool))
+	r.GET("/api/v1/me/degrees", degreesHandler(pool))
+	r.GET("/api/v1/me/export", exportHandler(pool))
 }
 
 func fail(w http.ResponseWriter, err error) {
@@ -96,9 +96,9 @@ type activityEntry struct {
 	Lesson     *activityRef `json:"lesson"`
 }
 
-func activityHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func activityHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "me:activity:read", policy.SelfContext(actor.ID)) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -199,9 +199,9 @@ type heatmapOut struct {
 	LongestStreak  int                   `json:"longestStreak"`
 }
 
-func heatmapHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func heatmapHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "me:heatmap:read", policy.SelfContext(actor.ID)) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -301,9 +301,9 @@ func heatmapHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 // Both take one pooled connection rather than querying the pool directly:
 // the view loads several bundles in sequence and they must all see the same
 // snapshot of the world, which separate pool checkouts cannot promise (me.ts).
-func badgesHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func badgesHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "me:badges:read", policy.SelfContext(actor.ID)) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -333,9 +333,9 @@ func badgesHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 	}
 }
 
-func degreesHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func degreesHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "me:degrees:read", policy.SelfContext(actor.ID)) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -437,9 +437,9 @@ type accountExport struct {
 	Activity     []orderedRow  `json:"activity"`
 }
 
-func exportHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func exportHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "me:export", policy.SelfContext(actor.ID)) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return

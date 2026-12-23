@@ -40,13 +40,13 @@ const (
 // Register mounts the exercise-submission + grading routes. Declared in
 // openapi/openapi.yaml under /courses/{courseSlug}/lessons/{lessonSlug}/* and
 // /grading/queue.
-func Register(r *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", getSelfHandler(pool, keys))
-	r.PUT("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", putDraftHandler(pool, keys))
-	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission/submit", submitHandler(pool, keys))
-	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId", teacherGetHandler(pool, keys))
-	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId/grade", gradeHandler(pool, keys))
-	r.GET("/api/v1/grading/queue", queueHandler(pool, keys))
+func Register(r *httpx.Router, pool *db.Pool) {
+	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", getSelfHandler(pool))
+	r.PUT("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", putDraftHandler(pool))
+	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission/submit", submitHandler(pool))
+	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId", teacherGetHandler(pool))
+	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId/grade", gradeHandler(pool))
+	r.GET("/api/v1/grading/queue", queueHandler(pool))
 }
 
 func fail(w http.ResponseWriter, err error) {
@@ -881,9 +881,9 @@ func matchRubricScores(criteria []rubricCriterion, inputs []rubricScoreInput) ([
 // GET — the actor's own submission. "You have not started this exercise" is a
 // 404 on the SUBMISSION (the web client maps it to null), never an empty
 // object.
-func getSelfHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func getSelfHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
 		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
@@ -951,9 +951,9 @@ func replaceAnnotations(ctx context.Context, tx pgx.Tx, submission *storedSubmis
 }
 
 // PUT — save a draft.
-func putDraftHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func putDraftHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
 		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
@@ -1084,9 +1084,9 @@ func (s *storedSubmission) snapshotOrPresent(lesson *resolvedLesson) json.RawMes
 // drafts are written through PUT, and keeping the two apart is what makes both
 // "submitting is idempotent" and "a submitted submission cannot be edited by
 // any request at all" provable at once.
-func submitHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func submitHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
 		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
@@ -1240,9 +1240,9 @@ func courseContext(ownerID *string) policy.Resource {
 }
 
 // GET .../submissions/:userId — a teacher's view of one student's submission.
-func teacherGetHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func teacherGetHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		courseSlug, lessonSlug, userId := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug"), httpx.Param(r, "userId")
 
 		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
@@ -1319,9 +1319,9 @@ func anchorsOfGrade(writes []gradeWrite) []anchor {
 // header justifies re-grading in place), annotations only ever INSERT, so a
 // grade call can never edit or delete feedback already given — "the student
 // cannot silently lose feedback they have read" holds by construction.
-func gradeHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func gradeHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		courseSlug, lessonSlug, userId := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug"), httpx.Param(r, "userId")
 
 		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
@@ -1595,9 +1595,9 @@ type queueEntry struct {
 // already been graded. Joined through modules to exclude archived content (so
 // an entry always resolves when the teacher clicks into it), oldest submitted
 // first with submission id as stable tiebreaker.
-func queueHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func queueHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 
 		if !policy.Can(actor, "submission:queue:read", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")

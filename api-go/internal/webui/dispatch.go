@@ -156,15 +156,13 @@ func copyCookies(dst http.Header, src *http.Request) {
 	}
 }
 
-// rescopeForWeb is sso-relay.ts's rescopeForWeb: the refresh cookie moves to
-// `/` (the API scopes it to /api/v1/auth, a path this origin serves nothing
-// under), and the sign-in flow cookie from the API's scope to /auth/sso, where
-// the browser will bring it back to the callback. Any other cookie — notably
-// learn_at — passes through verbatim.
+// rescopeForWeb is sso-relay.ts's rescopeForWeb, minus the refresh cookie it
+// used to lift to `/`: the session cookie gokit sets is scoped to / at the
+// source and needs no help. What remains is the sign-in flow cookie, moved
+// from the API's scope to /auth/sso, where the browser will bring it back to
+// the callback. Any other cookie passes through verbatim.
 func rescopeForWeb(header string) string {
 	switch {
-	case strings.HasPrefix(header, refreshCookie+"="):
-		return withPath(header, "/")
 	case strings.HasPrefix(header, flowCookie+"="):
 		return withPath(header, ssoWebPath)
 	default:
@@ -173,9 +171,8 @@ func rescopeForWeb(header string) string {
 }
 
 const (
-	refreshCookie = "learn_rt"
-	flowCookie    = "learn_oidc"
-	ssoWebPath    = "/auth/sso"
+	flowCookie = "learn_oidc"
+	ssoWebPath = "/auth/sso"
 )
 
 // pathAttr is the relay's /;\s*Path=[^;]*/i. JS replace() with a non-global

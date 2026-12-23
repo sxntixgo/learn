@@ -31,9 +31,9 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/policy"
 )
 
-func Register(rt *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	rt.POST("/api/v1/admin/imports", importRepo(pool, keys))
-	rt.GET("/api/v1/admin/import-runs", listImportRuns(pool, keys))
+func Register(rt *httpx.Router, pool *db.Pool) {
+	rt.POST("/api/v1/admin/imports", importRepo(pool))
+	rt.GET("/api/v1/admin/import-runs", listImportRuns(pool))
 }
 
 // ---------------------------------------------------------------------------
@@ -70,7 +70,7 @@ func bodyObject(r *http.Request) map[string]any {
 // POST /api/v1/admin/imports
 // ---------------------------------------------------------------------------
 
-func importRepo(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func importRepo(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body := bodyObject(r)
 
@@ -81,7 +81,7 @@ func importRepo(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 		// Authorization runs BEFORE any body validation: like every other
 		// admin route, an unauthorized caller learns only that they are
 		// refused, never what a valid body would have looked like.
-		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if err != nil {
 			fail(w, err)
 			return
@@ -206,11 +206,11 @@ type importRunLog struct {
 	Problems []string `json:"problems"`
 }
 
-func listImportRuns(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func listImportRuns(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Reads trust the JWT's roles; only writes re-read them (adminbadges'
 		// rule, same here: admin.ts does NOT call actorWithFreshRoles on GET).
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "import:history:read", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return

@@ -24,6 +24,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/sxntixgo/gokit/audit"
 
 	"github.com/sxntixgo/learn/api-go/internal/auth"
 	"github.com/sxntixgo/learn/api-go/internal/content"
@@ -42,12 +43,12 @@ const badgeSelect = `
 // Register mounts the badge routes. Same shape as every other package:
 // caller builds the router and passes it in. GET /admin/degrees — the fifth
 // route of admin-badges.ts — already lives in internal/adminpeople.
-func Register(rt *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	rt.GET("/api/v1/admin/badges", listBadges(pool, keys))
-	rt.POST("/api/v1/admin/badges", createBadge(pool, keys))
-	rt.PATCH("/api/v1/admin/badges/:badgeSlug", updateBadge(pool, keys))
-	rt.DELETE("/api/v1/admin/badges/:badgeSlug", deleteBadge(pool, keys))
-	rt.GET("/api/v1/admin/badges/:badgeSlug/export", exportBadge(pool, keys))
+func Register(rt *httpx.Router, pool *db.Pool, auditSink audit.Sink) {
+	rt.GET("/api/v1/admin/badges", listBadges(pool))
+	rt.POST("/api/v1/admin/badges", createBadge(pool))
+	rt.PATCH("/api/v1/admin/badges/:badgeSlug", updateBadge(pool))
+	rt.DELETE("/api/v1/admin/badges/:badgeSlug", deleteBadge(pool, auditSink))
+	rt.GET("/api/v1/admin/badges/:badgeSlug/export", exportBadge(pool))
 }
 
 // ---------------------------------------------------------------------------
@@ -193,9 +194,9 @@ func courseIDBySlug(ctx context.Context, pool *db.Pool, slug string) (string, er
 // GET /api/v1/admin/badges — the admin's badge table (§9.3)
 // ---------------------------------------------------------------------------
 
-func listBadges(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func listBadges(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		if !policy.Can(actor, "badge:list", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -244,10 +245,10 @@ func buildBadgeCandidate(body map[string]any) map[string]any {
 	return out
 }
 
-func createBadge(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func createBadge(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Design §13: a privileged mutation re-reads its own roles first.
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if !policy.Can(actor, "badge:global:define", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -332,9 +333,9 @@ func createBadge(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 // PATCH /api/v1/admin/badges/:badgeSlug — edit an admin badge (§9.3)
 // ---------------------------------------------------------------------------
 
-func updateBadge(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func updateBadge(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if !policy.Can(actor, "badge:update", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -473,9 +474,9 @@ func hasKey(m map[string]any, k string) bool {
 // DELETE /api/v1/admin/badges/:badgeSlug — refuse what is earned (§9.3)
 // ---------------------------------------------------------------------------
 
-func deleteBadge(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func deleteBadge(pool *db.Pool, sink audit.Sink) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if !policy.Can(actor, "badge:delete", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return
@@ -520,6 +521,12 @@ func deleteBadge(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 			fail(w, err)
 			return
 		}
+		audit.Activity(r.Context(), sink, audit.Event{
+			Type:   audit.ActivityType,
+			Action: "badge.delete",
+			UserID: actor.ID,
+			Target: "badge:" + badgeSlug,
+		})
 		w.WriteHeader(http.StatusNoContent) // reply.code(204).send(): no body
 	}
 }
@@ -528,9 +535,9 @@ func deleteBadge(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
 // GET /api/v1/admin/badges/:badgeSlug/export — the git bridge (§9.3)
 // ---------------------------------------------------------------------------
 
-func exportBadge(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func exportBadge(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys) // a read: the JWT's roles are enough
+		actor := auth.ResolveActor(r, pool) // a read: the JWT's roles are enough
 		if !policy.Can(actor, "badge:export", policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return

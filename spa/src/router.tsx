@@ -48,8 +48,8 @@ async function rootLoader(): Promise<RootData> {
   const theme = readThemePreference();
   applyTheme(theme);
 
-  // fetchMeOrNull turns "no session" — including a failed refresh inside the
-  // api client — into null rather than throwing, so the shell renders for
+  // fetchMeOrNull turns "no session" — the api client reads any 401 as
+  // signed out — into null rather than throwing, so the shell renders for
   // every visitor (Task D). Pages that REQUIRE a session say so themselves
   // via withAuthRedirect.
   const user = await fetchMeOrNull();

@@ -18,8 +18,15 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	_ "time/tzdata" // so time.LoadLocation works in scratch images without tz files
+
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/sxntixgo/gokit/audit"
+	"github.com/sxntixgo/gokit/audit/sqlaudit"
+	"github.com/sxntixgo/gokit/session"
+	"github.com/sxntixgo/gokit/session/sqlstore"
 
 	"github.com/sxntixgo/learn/api-go/internal/adminbadges"
 	"github.com/sxntixgo/learn/api-go/internal/adminimports"
@@ -96,13 +103,25 @@ func main() {
 
 	pool := db.New(cfg.DatabaseURL)
 
-	// Resolved at boot rather than on first login: a misconfigured signing
-	// key must stop the process here, and the ephemeral-key warning belongs
-	// where an operator will see it (LoadKeys logs it).
-	keys, err := auth.LoadKeys(os.Getenv)
-	if err != nil {
-		log.Fatalf("signing keys: %v", err)
-	}
+	// gokit sessions and the audit trail share the app's own pool (migration
+	// 0021 creates `sessions` and `audit_events`; learn's own `audit_log`
+	// stays separate). The *sql.DB is a view of the pgxpool, not more
+	// connections.
+	appDB := stdlib.OpenDBFromPool(pool)
+	sessStore := sqlstore.New(appDB, sqlstore.Postgres, "sessions")
+	trail := sqlaudit.New(appDB, sqlstore.Postgres, "audit_events")
+	auditSink := audit.Multi(trail, audit.NewSlog(nil))
+
+	// Cookie hardening matches the JWT-era cookies these replace: Secure is
+	// unconditional (learn behind plain HTTP is not a deployment). IdleTTL
+	// 30d sliding / AbsoluteTTL 90d are gokit's defaults; ClientIP reuses the
+	// trusted-proxy helper the login limiter already keys on.
+	sessions := session.New(session.Config{
+		Store:    sessStore,
+		Secure:   true,
+		Audit:    auditSink,
+		ClientIP: httpx.ClientIP,
+	})
 
 	rt := httpx.NewRouter()
 	rt.GET("/api/v1/health", func(w http.ResponseWriter, _ *http.Request) {
@@ -121,18 +140,18 @@ func main() {
 	}
 
 	setup.Register(rt, pool)
-	auth.Register(rt, pool, keys)
-	courses.Register(rt, pool, keys)
-	progress.Register(rt, pool, keys)
-	quiz.Register(rt, pool, keys)
-	submissions.Register(rt, pool, keys)
-	search.Register(rt, pool, keys)
-	profiles.Register(rt, pool, keys, profileLimiter)
-	medata.Register(rt, pool, keys)
-	invites.Register(rt, pool, keys)
-	adminpeople.Register(rt, pool, keys)
-	adminbadges.Register(rt, pool, keys)
-	adminimports.Register(rt, pool, keys)
+	auth.Register(rt, pool, sessions, sessStore, auditSink)
+	courses.Register(rt, pool)
+	progress.Register(rt, pool)
+	quiz.Register(rt, pool)
+	submissions.Register(rt, pool)
+	search.Register(rt, pool)
+	profiles.Register(rt, pool, profileLimiter)
+	medata.Register(rt, pool)
+	invites.Register(rt, pool)
+	adminpeople.Register(rt, pool)
+	adminbadges.Register(rt, pool, auditSink)
+	adminimports.Register(rt, pool)
 
 	// A failure here (database not up yet, migrations not run) must not stop
 	// the API from listening: /health is what an operator needs to diagnose
@@ -141,6 +160,27 @@ func main() {
 		if err := setup.Ensure(context.Background(), pool, func(line string) { fmt.Fprintln(os.Stdout, line) }); err != nil {
 			log.Printf("could not issue the first-run setup token: %v", err)
 		}
+	}
+
+	// Hourly janitor for the two gokit tables: expired sessions and audit
+	// events past the 180-day retention window. The JWT era pruned refresh
+	// tokens opportunistically at login; nothing per-request does that now.
+	if pool != nil {
+		go func() {
+			for now := range time.NewTicker(time.Hour).C {
+				ctx := context.Background()
+				if n, err := sessStore.DeleteExpired(ctx, now); err != nil {
+					log.Printf("session sweep: %v", err)
+				} else if n > 0 {
+					log.Printf("session sweep: deleted %d expired sessions", n)
+				}
+				if n, err := trail.DeleteBefore(ctx, now.AddDate(0, 0, -180)); err != nil {
+					log.Printf("audit sweep: %v", err)
+				} else if n > 0 {
+					log.Printf("audit sweep: deleted %d events past retention", n)
+				}
+			}
+		}()
 	}
 
 	addr := fmt.Sprintf("0.0.0.0:%d", cfg.Port)
@@ -154,6 +194,34 @@ func main() {
 	if webDir := os.Getenv("LEARN_WEB_DIR"); webDir != "" {
 		handler = webui.New(webDir, rt)
 	}
+
+	// The audit trail records routes by pattern ("POST /api/v1/courses/:id")
+	// instead of raw paths, via the router's own matcher.
+	audit.RouteFromMux = func(r *http.Request) string { return rt.Pattern(r.Method, r.URL.Path) }
+
+	// Sessions resolve outermost — the audit trail's Who reads them from the
+	// request context — and both wrap whichever handler answers: a /admin
+	// write proxied by webui is as auditable an API call as one that arrives
+	// at /api directly. Health is skipped (noise); login records its own
+	// sign-in outcomes (audit.SignInOK/SignInFailed carry the typed login).
+	handler = sessions.Middleware(audit.Middleware(audit.MiddlewareConfig{
+		Sink:     auditSink,
+		ClientIP: httpx.ClientIP,
+		Who: func(r *http.Request) (string, string, string) {
+			s, ok := session.FromContext(r.Context())
+			if !ok {
+				return "", "", ""
+			}
+			return s.UserID, auth.ShortSessionID(s.ID), "cookie"
+		},
+		Skip: func(r *http.Request) bool {
+			switch r.URL.Path {
+			case "/api/v1/health", "/api/v1/auth/login":
+				return true
+			}
+			return false
+		},
+	})(handler))
 
 	if err := http.ListenAndServe(addr, handler); err != nil {
 		log.Fatal(err)

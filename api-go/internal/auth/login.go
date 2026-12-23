@@ -7,9 +7,10 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/sxntixgo/gokit/audit"
+	"github.com/sxntixgo/gokit/session"
 
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
@@ -29,15 +30,19 @@ const (
 
 type loginDeps struct {
 	pool        *db.Pool
-	keys        *Keys
+	sessions    *session.Manager
+	sessStore   session.Store
+	auditSink   audit.Sink
 	rateLimiter *LoginRateLimiter
 }
 
-// Register wires POST /api/v1/auth/login. The refresh/logout routes stay on
-// the Node side for now; only what bootstrap's lifecycle test drives moves
-// first (setup.test.ts logs in after claiming).
-func Register(rt *httpx.Router, pool *db.Pool, keys *Keys) {
-	d := &loginDeps{pool: pool, keys: keys, rateLimiter: NewLoginRateLimiter(RateLimitOptions{})}
+// Register wires the whole of internal/auth onto the router: password login
+// here, session-lifecycle routes in session_routes.go, OIDC in oidc.go — all
+// share these deps and this order. The login limiter is built once for the
+// set, because a failed sign-in attempt counts once regardless of which door
+// it knocked on.
+func Register(rt *httpx.Router, pool *db.Pool, sessions *session.Manager, sessStore session.Store, auditSink audit.Sink) {
+	d := &loginDeps{pool: pool, sessions: sessions, sessStore: sessStore, auditSink: auditSink, rateLimiter: NewLoginRateLimiter(RateLimitOptions{})}
 
 	rt.POST("/api/v1/auth/login", func(w http.ResponseWriter, r *http.Request) {
 		body := bodyFields(httpx.BodyOf(r))
@@ -72,6 +77,9 @@ func Register(rt *httpx.Router, pool *db.Pool, keys *Keys) {
 			// Checked BEFORE the lookup and the hash, so a locked-out attacker
 			// cannot use the endpoint as a CPU sink either.
 			w.Header().Set("Retry-After", strconv.Itoa(decision.RetryAfterSeconds))
+			audit.Activity(r.Context(), d.auditSink, audit.Event{
+				Type: audit.SignInFailed, Login: email, Method: "password", Reason: "rate_limited",
+			})
 			httpx.WriteMessage(w, http.StatusTooManyRequests, "Too many login attempts. Try again later.")
 			return
 		}
@@ -91,6 +99,9 @@ func Register(rt *httpx.Router, pool *db.Pool, keys *Keys) {
 		ok, _ := password.Verify(pass, stored)
 		if user == nil || !ok {
 			d.rateLimiter.RecordFailure(throttleKeys)
+			audit.Activity(r.Context(), d.auditSink, audit.Event{
+				Type: audit.SignInFailed, Login: email, Method: "password", Reason: "bad_password",
+			})
 			httpx.WriteMessage(w, http.StatusUnauthorized, invalidCreds)
 			return
 		}
@@ -103,9 +114,13 @@ func Register(rt *httpx.Router, pool *db.Pool, keys *Keys) {
 			return
 		}
 
-		if err := startSession(r.Context(), d.pool, d.keys, w, user.ID, roles, deviceLabel, time.Now()); err != nil {
+		if _, s, err := d.sessions.Start(r.Context(), w, user.ID, sessionDevice(deviceLabel, r)); err != nil {
 			d.fail(w, err)
 			return
+		} else {
+			audit.Activity(r.Context(), d.auditSink, audit.Event{
+				Type: audit.SignInOK, UserID: user.ID, Login: email, Method: "password", SessionID: ShortSessionID(s.ID),
+			})
 		}
 
 		meta, _ := json.Marshal(auditMeta{DeviceLabel: deviceLabel, Roles: roles})
@@ -123,6 +138,29 @@ func Register(rt *httpx.Router, pool *db.Pool, keys *Keys) {
 	registerSessionRoutes(rt, d)
 	registerOIDCRoutes(rt, d)
 	registerMeRoutes(rt, d)
+}
+
+// sessionDevice names the new session row: a normalized deviceLabel from the
+// body when the client sent one (the devices list is its screen), else the UA
+// string capped at 64 chars — what routes/auth.ts stored on the refresh row.
+func sessionDevice(label *string, r *http.Request) string {
+	if label != nil {
+		return *label
+	}
+	ua := strings.TrimSpace(r.Header.Get("User-Agent"))
+	if len([]rune(ua)) > maxDeviceLabelLen {
+		return utf16Slice(ua, maxDeviceLabelLen)
+	}
+	return ua
+}
+
+// ShortSessionID is gokit's convention for putting a session in the audit
+// trail without putting the session in it: first 12 hex chars of the ID hash.
+func ShortSessionID(id string) string {
+	if len(id) > 12 {
+		return id[:12]
+	}
+	return id
 }
 
 // loginResponse is { user }: struct fields marshal in declaration order like
@@ -180,7 +218,7 @@ func findUserByEmail(ctx context.Context, pool *db.Pool, email string) (*userRow
 }
 
 // knownRoles is can.ts's KNOWN_ROLES: nothing outside the vocabulary may
-// reach a token claim, whatever a future signer puts in user_roles.
+// reach an actor, whatever a future migration puts in user_roles.
 var knownRoles = map[string]bool{"student": true, "teacher": true, "admin": true}
 
 func loadRoles(ctx context.Context, pool *db.Pool, userID string) ([]string, error) {
@@ -201,28 +239,6 @@ func loadRoles(ctx context.Context, pool *db.Pool, userID string) ([]string, err
 		}
 	}
 	return roles, rows.Err()
-}
-
-// startSession is routes/auth.ts startSession: supersede this device's old
-// family, mint a refresh row and an access token, set both cookies. `now` is
-// injectable so a test can pin iat/exp exactly; production passes time.Now.
-func startSession(ctx context.Context, pool *db.Pool, keys *Keys, w http.ResponseWriter,
-	userID string, roles []string, deviceLabel *string, now time.Time) error {
-	if err := RevokeDeviceSessions(ctx, pool, userID, deviceLabel); err != nil {
-		return err
-	}
-	refreshToken, expiresAt, err := IssueRefreshToken(ctx, pool, userID, deviceLabel)
-	if err != nil {
-		return err
-	}
-	accessToken, err := SignAccessToken(keys, userID, roles, AccessTokenTTLSeconds, now.Unix())
-	if err != nil {
-		return err
-	}
-	// like setSessionCookies, which samples the clock AFTER issuing the row:
-	// the cookie must die with the family, not a hair before it.
-	SetSessionCookies(w, accessToken, refreshToken, expiresAt, time.Now())
-	return nil
 }
 
 // limitKeys: the client address and the account being reached for. Both,

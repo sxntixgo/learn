@@ -64,41 +64,33 @@ test('a student is unaffected — the catalog still opens', async ({ page }) => 
   await expect(page).not.toHaveURL(/no-access|login/);
 });
 
-test('an expired access token is refreshed instead of ending the session', async ({ page, context }) => {
-  // THE BUG: the API has issued rotating refresh tokens since Phase 6 and the
-  // web app never spent one. After fifteen minutes the access cookie expired
-  // and the session was simply over.
+test('the session survives navigation — one cookie covering the whole site', async ({ page, context }) => {
+  // The defect this spec was written for: rotating refresh tokens no client
+  // spent, so the access cookie simply expired after fifteen minutes and the
+  // session was over. Server-side sessions remove both halves of that design:
+  // ONE `session` cookie, scoped to / so every request carries it, with a
+  // sliding idle window instead of an expiry nobody refreshed.
   //
-  // Simulated by deleting the access cookie, which is exactly what the
-  // browser does at its maxAge — the refresh cookie outlives it by design.
-  // A DEDICATED ACCOUNT. `login` revokes the same device's previous session
-  // (api-go/internal/auth's revokeDeviceSessions), and six other specs sign
-  // in as viewportUser — any of them running concurrently revokes the family
-  // this test is about, and the refresh then correctly 401s. Verified: this
-  // passed alone and failed in the full suite until the account was split out.
+  // A DEDICATED ACCOUNT: signing out everywhere (or deleting the account) in
+  // any other spec ends sessions by USER, and specs run concurrently — this
+  // cookie must belong only to this test.
   await signIn(page, fixtures.sessionUser.email, fixtures.sessionUser.password, '/');
 
   const before = await context.cookies();
-  expect(before.map((c) => c.name), 'login should set both cookies').toEqual(
-    expect.arrayContaining(['learn_at', 'learn_rt']),
-  );
+  const names = before.map((c) => c.name);
+  expect(names, 'login sets the session cookie').toContain('session');
+  expect(names, 'the JWT-era cookies are gone').not.toContain('learn_at');
+  expect(names).not.toContain('learn_rt');
 
-  // The refresh cookie has to be reachable on this origin, or nothing can
-  // ever spend it. The API scopes it to /api/v1/auth, which does not exist here.
-  const refresh = before.find((c) => c.name === 'learn_rt');
-  expect(refresh?.path, 'the refresh cookie is scoped to a path the browser will never request').toBe('/');
+  // Scoped to / — a path-scoped auth cookie is what the browser never sent.
+  const sessionCookie = before.find((c) => c.name === 'session');
+  expect(sessionCookie?.path).toBe('/');
 
-  await context.clearCookies({ name: 'learn_at' });
-  expect((await context.cookies()).map((c) => c.name)).not.toContain('learn_at');
+  await page.goto('/'); // a full reload rides on the same stored session
 
-  await page.goto('/');
-
-  // Still signed in, and holding a NEW access token.
   await expect(page).not.toHaveURL(/login/);
-  const after = await context.cookies();
-  expect(after.map((c) => c.name)).toContain('learn_at');
-  // Rotation: the refresh token is single-use, so it must have changed too.
-  expect(after.find((c) => c.name === 'learn_rt')?.value).not.toBe(refresh?.value);
+  const after = (await context.cookies()).find((c) => c.name === 'session');
+  expect(after?.value, 'an ordinary request does not rotate the session').toBe(sessionCookie?.value);
 });
 
 test('a signed-out visitor still goes to sign in, not to no-access', async ({ page }) => {

@@ -24,15 +24,15 @@ import (
 // Register adds the course routes to r. The httpx router prefers static
 // segments over params, so /courses/manage can never be shadowed by a course
 // literally slugged "manage" (find-my-way's rule, ported in G2).
-func Register(r *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	r.GET("/api/v1/courses", catalogHandler(pool, keys))
-	r.GET("/api/v1/courses/manage", manageListHandler(pool, keys))
-	r.GET("/api/v1/courses/:courseSlug", courseHandler(pool, keys))
-	r.PATCH("/api/v1/courses/:courseSlug", patchCourseHandler(pool, keys))
-	r.GET("/api/v1/courses/:courseSlug/manage", manageDetailHandler(pool, keys))
-	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug", lessonHandler(pool, keys))
-	r.POST("/api/v1/courses/:courseSlug/enrolments", enrolHandler(pool, keys))
-	r.DELETE("/api/v1/courses/:courseSlug/enrolments", unenrolHandler(pool, keys))
+func Register(r *httpx.Router, pool *db.Pool) {
+	r.GET("/api/v1/courses", catalogHandler(pool))
+	r.GET("/api/v1/courses/manage", manageListHandler(pool))
+	r.GET("/api/v1/courses/:courseSlug", courseHandler(pool))
+	r.PATCH("/api/v1/courses/:courseSlug", patchCourseHandler(pool))
+	r.GET("/api/v1/courses/:courseSlug/manage", manageDetailHandler(pool))
+	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug", lessonHandler(pool))
+	r.POST("/api/v1/courses/:courseSlug/enrolments", enrolHandler(pool))
+	r.DELETE("/api/v1/courses/:courseSlug/enrolments", unenrolHandler(pool))
 }
 
 type courseRow struct {
@@ -123,9 +123,9 @@ type catalogItem struct {
 	Visibility  string   `json:"visibility"`
 }
 
-func catalogHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func catalogHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 
 		// The FLOOR check: a list response has no single natural resource, so
 		// the resource is omitted. An actor failing it never reaches the query.
@@ -183,9 +183,9 @@ type manageSummary struct {
 	OwnerHandle *string `json:"ownerHandle"`
 }
 
-func manageListHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func manageListHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 
 		// course:manage:list is a role floor (teacher or admin at all). A
 		// denial is 404 — this listing is not a screen for anyone it refuses.
@@ -265,9 +265,9 @@ type courseDetail struct {
 	CanPublish  bool        `json:"canPublish"`
 }
 
-func courseHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func courseHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		slug := httpx.Param(r, "courseSlug")
 
 		c, err := loadCourse(r.Context(), pool, slug)
@@ -402,9 +402,9 @@ type manageDetail struct {
 	Visibility  string  `json:"visibility"`
 }
 
-func manageDetailHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func manageDetailHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		slug := httpx.Param(r, "courseSlug")
 
 		c, err := loadCourse(r.Context(), pool, slug)
@@ -449,14 +449,14 @@ type auditMeta struct {
 	CourseID string `json:"courseId"`
 }
 
-func patchCourseHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func patchCourseHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		slug := httpx.Param(r, "courseSlug")
 
 		// Design §13: privileged mutations re-check the database — a role
 		// revoked a minute ago must not still be able to publish on a
 		// still-valid access token.
-		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, keys))
+		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
 		if err != nil {
 			fail(w, err)
 			return
@@ -598,9 +598,9 @@ type enrolResult struct {
 	EnrolledAt time.Time `json:"enrolledAt"`
 }
 
-func enrolHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func enrolHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		slug := httpx.Param(r, "courseSlug")
 
 		f, err := loadCourseFacts(r.Context(), pool, slug)
@@ -647,9 +647,9 @@ type unenrolResult struct {
 	Enrolled bool `json:"enrolled"`
 }
 
-func unenrolHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func unenrolHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		slug := httpx.Param(r, "courseSlug")
 
 		f, err := loadCourseFacts(r.Context(), pool, slug)
@@ -721,9 +721,9 @@ type liveLesson struct {
 	Blocks          json.RawMessage
 }
 
-func lessonHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func lessonHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		slug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
 		f, err := loadCourseFacts(r.Context(), pool, slug)

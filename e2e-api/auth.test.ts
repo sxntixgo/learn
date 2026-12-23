@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import './lib/context.ts';
@@ -23,9 +24,9 @@ afterAll(async () => {
   await db.end();
 });
 
-/** The refresh cookie lives under Path=/api/v1/auth — read it from there. */
-const refreshTokenOf = (client: ReturnType<typeof createClient>) =>
-  client.peekCookie('learn_rt', '/api/v1/auth');
+/** The session cookie lives under Path=/ — the whole site sends it. */
+const sessionTokenOf = (client: ReturnType<typeof createClient>) =>
+  client.peekCookie('session');
 
 function cookieNamed(res: ApiResponse, name: string) {
   const found = setCookies(res).find((c) => c.name === name);
@@ -73,7 +74,7 @@ describe('POST /api/v1/auth/login', () => {
     expect(res.json).toEqual({ message: 'Invalid email or password.' });
   });
 
-  it('starts a session and sets both cookies with their exact attributes', async () => {
+  it('starts a session and sets the session cookie with its exact attributes', async () => {
     const user = await createUser(db, { displayName: 'Contract Student' });
 
     // Uppercase in, lowercase back out: the identity is normalized.
@@ -84,95 +85,50 @@ describe('POST /api/v1/auth/login', () => {
       user: { id: user.id, email: user.email, handle: user.handle, displayName: 'Contract Student', roles: ['student'] },
     });
 
-    const at = cookieNamed(res, 'learn_at');
+    const at = cookieNamed(res, 'session');
     expect(at.value).not.toBe('');
     expect(at.path).toBe('/');
-    expect(at.maxAge).toBe(900); // ACCESS_TOKEN_TTL_SECONDS
+    // IdleTTL 30d sliding window (gokit's default), written as the Max-Age.
+    expect(at.maxAge).toBeGreaterThan(30 * 86_400 - 60);
+    expect(at.maxAge).toBeLessThanOrEqual(30 * 86_400);
     expect({ httpOnly: at.httpOnly, secure: at.secure, sameSite: at.sameSite }).toEqual(SESSION_FLAGS);
-
-    const rt = cookieNamed(res, 'learn_rt');
-    expect(rt.value).not.toBe('');
-    expect(rt.path).toBe('/api/v1/auth'); // scoped to the auth routes only
-    expect(rt.maxAge).toBeGreaterThan(30 * 86_400 - 60); // ~REFRESH_TOKEN_TTL_DAYS, derived from the row
-    expect(rt.maxAge).toBeLessThanOrEqual(30 * 86_400);
-    expect({ httpOnly: rt.httpOnly, secure: rt.secure, sameSite: rt.sameSite }).toEqual(SESSION_FLAGS);
-  });
-});
-
-describe('POST /api/v1/auth/refresh', () => {
-  it('without a refresh cookie answers 401 "Not signed in." and clears both cookies', async () => {
-    const res = await createClient(url()).post('/api/v1/auth/refresh');
-    expect(res.status).toBe(401);
-    expect(res.json).toEqual({ message: 'Not signed in.' });
-    expectCleared(cookieNamed(res, 'learn_at'));
-    expectCleared(cookieNamed(res, 'learn_rt'));
-  });
-
-  it('rotates the refresh token; replaying a spent one kills the family', async () => {
-    const user = await createUser(db);
-    const client = createClient(url());
-    await login(client, user.email, user.password);
-    const presented = refreshTokenOf(client) as string;
-    expect(presented).toBeTruthy();
-
-    const rotated = await client.post('/api/v1/auth/refresh');
-    expect(rotated.status).toBe(200);
-    expect(rotated.json).toEqual({
-      user: { id: user.id, email: user.email, handle: user.handle, displayName: null, roles: ['student'] },
-    });
-    const renewed = refreshTokenOf(client);
-    expect(renewed).toBeTruthy();
-    expect(renewed).not.toBe(presented);
-
-    // The spent token replays from a different client: same 401 as every
-    // other dead token, both cookies cleared.
-    const replay = createClient(url());
-    replay.seedCookie('learn_rt', presented, '/api/v1/auth');
-    const reused = await replay.post('/api/v1/auth/refresh');
-    expect(reused.status).toBe(401);
-    expect(reused.json).toEqual({ message: 'Your session has expired. Please sign in again.' });
-    expectCleared(cookieNamed(reused, 'learn_at'));
-    expectCleared(cookieNamed(reused, 'learn_rt'));
-
-    // And the reuse revoked the WHOLE family — the rotated token is dead too.
-    const rotatedToo = await client.post('/api/v1/auth/refresh');
-    expect(rotatedToo.status).toBe(401);
-    expect(rotatedToo.json).toEqual({ message: 'Your session has expired. Please sign in again.' });
-  });
-
-  it('answers the same 401 for a token that never existed', async () => {
-    const client = createClient(url());
-    client.seedCookie('learn_rt', `not-a-real-token-${uniqueSuffix()}`, '/api/v1/auth');
-    const res = await client.post('/api/v1/auth/refresh');
-    expect(res.status).toBe(401);
-    expect(res.json).toEqual({ message: 'Your session has expired. Please sign in again.' });
   });
 });
 
 describe('POST /api/v1/auth/logout', () => {
-  it('is 204 even for an anonymous caller, and clears both cookies', async () => {
+  it('is 204 even for an anonymous caller, and changes no cookies', async () => {
     const res = await createClient(url()).post('/api/v1/auth/logout');
     expect(res.status).toBe(204);
     expect(res.text).toBe('');
-    expectCleared(cookieNamed(res, 'learn_at'));
-    expectCleared(cookieNamed(res, 'learn_rt'));
+    // Nothing was sent to sign out, so nothing is expired: a clearing
+    // Set-Cookie rides only on a request that actually carried the cookie.
+    expect(setCookies(res)).toEqual([]);
   });
 
-  it('revokes the session: after logout the refresh token is dead', async () => {
+  it('revokes the session: after logout its cookie is dead', async () => {
     const user = await createUser(db);
     const client = createClient(url());
     await login(client, user.email, user.password);
-    const presented = refreshTokenOf(client) as string;
+    const presented = sessionTokenOf(client) as string;
 
     const res = await client.post('/api/v1/auth/logout');
     expect(res.status).toBe(204);
-    expect(refreshTokenOf(client)).toBeUndefined(); // jar absorbed the clears
+    expect(sessionTokenOf(client)).toBeUndefined(); // jar absorbed the clear
 
+    // The stolen-or-left-behind cookie no longer resolves anybody: refused
+    // exactly as an anonymous caller is (policy 403), not with a distinct
+    // "this token was revoked" answer.
     const replay = createClient(url());
-    replay.seedCookie('learn_rt', presented, '/api/v1/auth');
-    const refreshAfterLogout = await replay.post('/api/v1/auth/refresh');
-    expect(refreshAfterLogout.status).toBe(401);
-    expect(refreshAfterLogout.json).toEqual({ message: 'Your session has expired. Please sign in again.' });
+    replay.seedCookie('session', presented);
+    const meAfterLogout = await replay.get('/api/v1/me');
+    expect(meAfterLogout.status).toBe(403);
+    expect(meAfterLogout.json).toEqual({ message: 'Forbidden' });
+
+    // And the row is gone from the store, not merely marked.
+    const rows = await db.query('select count(*)::int as n from sessions where id = $1', [
+      createHash('sha256').update(presented).digest('hex'),
+    ]);
+    expect(rows.rows[0].n).toBe(0);
   });
 });
 
@@ -184,7 +140,7 @@ describe('POST /api/v1/auth/logout-all', () => {
     expect(setCookies(res)).toEqual([]); // refused by can() before any cookie work
   });
 
-  it('revokes every device and clears the caller\'s cookies', async () => {
+  it('revokes every device and clears the caller\'s cookie', async () => {
     const user = await createUser(db);
     const laptop = createClient(url());
     // Distinct device labels: same-label logins supersede each other by design.
@@ -193,27 +149,22 @@ describe('POST /api/v1/auth/logout-all', () => {
     const res = await laptop.post('/api/v1/auth/logout-all');
     expect(res.status).toBe(204);
     expect(res.text).toBe('');
-    expectCleared(cookieNamed(res, 'learn_at'));
-    expectCleared(cookieNamed(res, 'learn_rt'));
+    expectCleared(cookieNamed(res, 'session'));
   });
 
-  it('revokes every family, so no device can refresh afterwards', async () => {
+  it('revokes every session, so no device is signed in afterwards', async () => {
     const user = await createUser(db);
     const first = createClient(url());
     const second = createClient(url());
     await first.post('/api/v1/auth/login', { email: user.email, password: user.password, deviceLabel: 'one' });
     await second.post('/api/v1/auth/login', { email: user.email, password: user.password, deviceLabel: 'two' });
-    const firstToken = refreshTokenOf(first) as string;
-    const secondToken = refreshTokenOf(second) as string;
 
     expect((await first.post('/api/v1/auth/logout-all')).status).toBe(204);
 
-    for (const token of [firstToken, secondToken]) {
-      const replay = createClient(url());
-      replay.seedCookie('learn_rt', token, '/api/v1/auth');
-      const res = await replay.post('/api/v1/auth/refresh');
-      expect(res.status).toBe(401);
-      expect(res.json).toEqual({ message: 'Your session has expired. Please sign in again.' });
+    for (const client of [first, second]) {
+      const res = await client.get('/api/v1/me'); // its own jar holds the old cookie
+      expect(res.status).toBe(403);
+      expect(res.json).toEqual({ message: 'Forbidden' });
     }
   });
 });
@@ -276,15 +227,16 @@ describe('POST /api/v1/auth/password', () => {
     });
     expect(changed.status).toBe(204);
     expect(changed.text).toBe('');
-    // The person who changed it is NOT signed out by their own action.
-    const at = cookieNamed(changed, 'learn_at');
+    // The person who changed it is NOT signed out by their own action: the
+    // cookie is re-issued (rotated id) on the 204.
+    const at = cookieNamed(changed, 'session');
     expect(at.value).not.toBe('');
-    expect(cookieNamed(changed, 'learn_rt').value).not.toBe('');
 
-    // Every OTHER session went.
-    const staleDevice = await attackerWatch.post('/api/v1/auth/refresh');
-    expect(staleDevice.status).toBe(401);
-    expect(staleDevice.json).toEqual({ message: 'Your session has expired. Please sign in again.' });
+    // Every OTHER session went: the second device's old cookie now resolves
+    // nobody and gets the anonymous refusal.
+    const staleDevice = await attackerWatch.get('/api/v1/me');
+    expect(staleDevice.status).toBe(403);
+    expect(staleDevice.json).toEqual({ message: 'Forbidden' });
 
     // The old credential is dead and the new one works (this success also
     // resets the shared IP's failure counters — see the lockout block).

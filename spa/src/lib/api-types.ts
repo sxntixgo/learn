@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with email and password
-         * @description Verifies the credential and, on success, starts a session: sets the httpOnly access-token and refresh-token cookies (design §13) and records an `auth.login` audit_log row. There is no account oracle (design §13/auth.ts) — an unknown email, a wrong password, and an account with no credential (`password_hash is null`) all produce the identical 401 body, the identical status, and the same Argon2id work. Rate-limited per IP and per account, with doubling backoff (design §13); a locked-out attempt is refused with 429 before the lookup or the hash, so lockout cannot be used as a CPU sink either.
+         * @description Verifies the credential and, on success, starts a server-side session: sets the `session` cookie (design §13) and records an `auth.login` audit_log row. There is no account oracle (design §13/auth.ts) — an unknown email, a wrong password, and an account with no credential (`password_hash is null`) all produce the identical 401 body, the identical status, and the same Argon2id work. Rate-limited per IP and per account, with doubling backoff (design §13); a locked-out attempt is refused with 429 before the lookup or the hash, so lockout cannot be used as a CPU sink either.
          */
         post: operations["login"];
         delete?: never;
@@ -57,29 +57,9 @@ export interface paths {
          * Change the signed-in account's own password
          * @description The ONLY way any account can change its credential. There is no reset flow: design §2 excludes password-reset mail and SMTP from the compose file entirely, so an account that loses its password has no recovery path and one that suspects compromise has no rotation path — this route is both.
          *     Requires the current password, verified with the same Argon2id comparison as login. Possession of a valid session is not sufficient: a borrowed laptop should not be able to lock its owner out.
-         *     ON SUCCESS EVERY OTHER SESSION IS REVOKED. Changing a password because it may be known to someone else is pointless if their session keeps working, so all refresh-token families are killed and a fresh one is issued for the caller's own device — they stay signed in here and nowhere else.
+         *     ON SUCCESS EVERY OTHER SESSION IS REVOKED. Changing a password because it may be known to someone else is pointless if their session keeps working, so every other session of the account is ended and this one is rotated (new id, same login) — they stay signed in here and nowhere else.
          */
         post: operations["changeMyPassword"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Rotate the refresh token and mint a new access token
-         * @description Reads the `learn_rt` cookie, rotates it, and re-reads the caller's roles from the database (design §13: "role is in the token for cheap reads; privileged mutations re-check the database, so a demotion takes effect immediately rather than at next refresh" — refresh is the other place a stale role claim gets a chance to correct itself). Presenting an already-spent refresh token is treated as token theft (design §13 reuse detection): the whole token family is revoked, an `auth.refresh_reuse_detected` audit_log row is written, and both cookies are cleared, killing the session everywhere until the next password login. Every failure — missing cookie, unknown token, expired token, revoked token, or reuse — answers with the identical 401 body, and always clears both cookies, so a client holding a dead token is never left retrying it forever.
-         */
-        post: operations["refreshSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -97,7 +77,7 @@ export interface paths {
         put?: never;
         /**
          * End the current session
-         * @description Revokes the session named by the `learn_rt` cookie (if any) and clears both cookies. Keyed off the refresh cookie rather than the actor so signing out still works once the access token has already expired — exactly when a visitor reaches for this control. Always succeeds, including with no cookie at all: signing out is never an error.
+         * @description Ends the session named by the `session` cookie (if any) and clears the cookie. Keyed off the cookie rather than the actor so signing out always works — exactly when a visitor reaches for this control. Always succeeds, including with no cookie at all: signing out is never an error.
          */
         post: operations["logout"];
         delete?: never;
@@ -117,7 +97,7 @@ export interface paths {
         put?: never;
         /**
          * End every session on every device
-         * @description Revokes every refresh-token family belonging to the caller (design §13's "sign out everywhere" control) and clears the caller's own cookies. Gated by `session:revoke:all`, decided by `can()` like every other route — an unauthenticated caller is refused with 403, not a locally written 401 check (CLAUDE.md rule 2).
+         * @description Ends every session belonging to the caller (design §13's "sign out everywhere" control) and clears the caller's own cookie. Gated by `session:revoke:all`, decided by `can()` like every other route — an unauthenticated caller is refused with 403, not a locally written 401 check (CLAUDE.md rule 2).
          */
         post: operations["logoutAll"];
         delete?: never;
@@ -175,7 +155,7 @@ export interface paths {
         };
         /**
          * Finish single sign-on
-         * @description Where the provider sends the browser back (to the web app's /auth/sso/callback, which relays here). Checks `state` against the `learn_oidc` cookie, exchanges the code server to server with the PKCE verifier, reads the e-mail from userinfo and signs in the EXISTING account with that e-mail — nobody is ever created, the instance stays invite-only. Starts exactly the session a password login does (both cookies, an `auth.login` audit row with `method: oidc`) and redirects to the saved `next`. Every failure redirects to `/login?sso_error=<code>`: sso_disabled, sso_denied (refused at the provider), sso_expired (no or unreadable flow cookie), sso_state (state mismatch), sso_failed (exchange or userinfo failed), sso_unverified (the provider says the e-mail is unverified), sso_no_account (no account here has that e-mail).
+         * @description Where the provider sends the browser back (to the web app's /auth/sso/callback, which relays here). Checks `state` against the `learn_oidc` cookie, exchanges the code server to server with the PKCE verifier, reads the e-mail from userinfo and signs in the EXISTING account with that e-mail — nobody is ever created, the instance stays invite-only. Starts exactly the session a password login does (the session cookie, an `auth.login` audit row with `method: oidc`) and redirects to the saved `next`. Every failure redirects to `/login?sso_error=<code>`: sso_disabled, sso_denied (refused at the provider), sso_expired (no or unreadable flow cookie), sso_state (state mismatch), sso_failed (exchange or userinfo failed), sso_unverified (the provider says the e-mail is unverified), sso_no_account (no account here has that e-mail).
          */
         get: operations["finishOidcLogin"];
         put?: never;
@@ -2033,14 +2013,14 @@ export interface components {
             /** @description Optional human label for this device/session (design §13: "one per device"). A fresh login with the same label supersedes that device's previous session. */
             deviceLabel?: string | null;
         };
-        /** @description The signed-in account, returned by login and refresh. Not the same shape as Me (design §15's learner profile) — this is the session's identity claim, roles included, and email/handle/displayName may be null exactly when the underlying users row has them unset. */
+        /** @description The signed-in account, returned by login. Not the same shape as Me (design §15's learner profile) — this is the session's identity claim, roles included, and email/handle/displayName may be null exactly when the underlying users row has them unset. */
         AuthUser: {
             /** Format: uuid */
             id: string;
             email: ((string | null) | null) | null;
             handle: ((string | null) | null) | null;
             displayName: ((string | null) | null) | null;
-            /** @description The actor's current roles, re-read from the database at login/refresh time (design §5.1: admin is exclusive). */
+            /** @description The actor's current roles, re-read from the database at login time (design §5.1: admin is exclusive). */
             roles: ("student" | "teacher" | "admin")[];
         };
         /** @description Single sign-on as the login page needs to know it. */
@@ -2410,10 +2390,10 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signed in. Both session cookies are set. */
+            /** @description Signed in. The session cookie is set. */
             200: {
                 headers: {
-                    /** @description learn_at (path=/) and learn_rt (path=/api/v1/auth), both httpOnly, Secure, SameSite=Lax. */
+                    /** @description session (path=/), httpOnly, Secure, SameSite=Lax. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -2470,7 +2450,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Changed. Both session cookies are re-issued for this device; every other session is gone. */
+            /** @description Changed. The session cookie is re-issued for this device; every other session is gone. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2513,37 +2493,6 @@ export interface operations {
             };
         };
     };
-    refreshSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A fresh session. Both cookies are re-set. */
-            200: {
-                headers: {
-                    /** @description learn_at (path=/) and learn_rt (path=/api/v1/auth), both httpOnly, Secure, SameSite=Lax. */
-                    "Set-Cookie"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthSessionResponse"];
-                };
-            };
-            /** @description No refresh cookie, or it is unknown, expired, revoked, or reused. Both session cookies are cleared on this response. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     logout: {
         parameters: {
             query?: never;
@@ -2553,7 +2502,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Signed out. Both session cookies are cleared. */
+            /** @description Signed out. The session cookie is cleared. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2571,7 +2520,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every session is revoked. The caller's own cookies are cleared. */
+            /** @description Every session is revoked. The caller's own cookie is cleared. */
             204: {
                 headers: {
                     [name: string]: unknown;

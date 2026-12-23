@@ -42,10 +42,10 @@ func New(dir string, rt *httpx.Router) *Handler {
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	if strings.HasPrefix(p, "/api/") {
-		// Unknown /api paths keep Fastify's 404 envelope. The refresh cookie is
-		// re-scoped to / so a page load can spend it (refresh.go) — exactly
-		// what Next's auth-cookies.ts / proxy.ts did on this same origin.
-		h.api.ServeHTTP(&refreshScopeWriter{ResponseWriter: w}, r)
+		// Unknown /api paths keep Fastify's 404 envelope. Nothing rewrites
+		// cookies on the way out any more: gokit sets its session cookie at
+		// path /, where learn_rt's re-scoping (refresh.go) used to live.
+		h.api.ServeHTTP(w, r)
 		return
 	}
 
@@ -134,9 +134,6 @@ func (h *Handler) serveStaticOrFallback(w http.ResponseWriter, r *http.Request) 
 		// same 404 envelope an unset LEARN_WEB_DIR would.
 		h.api.ServeHTTP(w, r)
 		return
-	}
-	if shouldRefresh(r) {
-		h.refreshSession(w, r)
 	}
 	setHTMLHeaders(w.Header(), r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

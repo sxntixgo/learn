@@ -25,8 +25,8 @@ import (
 
 // Register mounts the quiz scoring route. Declared in openapi/openapi.yaml as
 // POST /courses/{courseSlug}/lessons/{lessonSlug}/quiz.
-func Register(r *httpx.Router, pool *db.Pool, keys *auth.Keys) {
-	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz", submitHandler(pool, keys))
+func Register(r *httpx.Router, pool *db.Pool) {
+	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz", submitHandler(pool))
 }
 
 func fail(w http.ResponseWriter, err error) {
@@ -100,9 +100,9 @@ type attempt struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-func submitHandler(pool *db.Pool, keys *auth.Keys) http.HandlerFunc {
+func submitHandler(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, keys)
+		actor := auth.ResolveActor(r, pool)
 		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
 		courseId, err := findCourseId(r.Context(), pool, courseSlug)

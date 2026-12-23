@@ -195,17 +195,17 @@ describe('GET /api/v1/me/profile', () => {
 
   it('refuses a session whose user row is gone with the same 403 as an anonymous caller', async () => {
     const { user, client } = await session();
-    // The API's own erasure path — the stateless access token outlives the
-    // row unless the response clears it. Peek FIRST: deletion sends cleared
-    // cookies, and this asserts what a stale (not-yet-cleared) cookie sees:
-    // every /api/v1/me route refuses such a caller exactly as it refuses an
-    // anonymous one — 403 Forbidden, never a lookup result or status that
-    // leaks the id behind the token.
-    const staleToken = client.peekCookie('learn_at');
+    // The API's own erasure path ends the account's sessions, but a cookie
+    // captured BEFORE deletion still rides along on a raw request. Peek
+    // FIRST: this asserts what such a dead (not-yet-cleared client-side)
+    // cookie sees: every /api/v1/me route refuses such a caller exactly as it
+    // refuses an anonymous one — 403 Forbidden, never a lookup result or
+    // status that leaks the id behind the token.
+    const staleToken = client.peekCookie('session');
     expect(staleToken).toBeTruthy();
     expect((await client.del('/api/v1/me/account', { confirmHandle: user.handle })).status).toBe(204);
 
-    const res = await createClient(url).get('/api/v1/me/profile', { headers: { cookie: `learn_at=${staleToken}` } });
+    const res = await createClient(url).get('/api/v1/me/profile', { headers: { cookie: `session=${staleToken}` } });
     expect(res.status).toBe(403);
     expect(res.json).toEqual({ message: 'Forbidden' });
   });
