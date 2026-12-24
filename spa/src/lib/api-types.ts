@@ -115,7 +115,7 @@ export interface paths {
         };
         /**
          * Whether single sign-on is on, and the provider's name for the button
-         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, both set by the operator (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME); nothing about any account.
+         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, set either by the operator through environment variables (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME — which win) or by an admin on /admin/sso when APP_SECRET is configured; nothing about any account.
          */
         get: operations["getOidcConfig"];
         put?: never;
@@ -1075,6 +1075,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the single sign-on settings
+         * @description The admin screen's view of SSO (gokit ssoconfig): where the effective settings come from (`env` when OIDC_ISSUER configures it — then it wins and PUT is refused; `app` for in-app settings; `off` while nothing is configured), the issuer, client id, button label, scopes, whether a client secret is stored (`has_secret` — the secret itself is NEVER returned), whether the stored secret could not be decrypted after an APP_SECRET change (`secret_unreadable`), and the redirect URI to paste into the IdP. Requires `instance:settings:read`. Without APP_SECRET configured there are no in-app settings, so this answers 404 (env-configured SSO keeps working through the env path alone).
+         */
+        get: operations["getAdminSso"];
+        /**
+         * Save the single sign-on settings
+         * @description Applies an admin's edits through ssoconfig: validation, OIDC discovery when SSO becomes enabled or the issuer changed, one save, atomic provider swap — a failure at any step changes nothing. A nil field keeps its stored value; `client_secret` omitted keeps the stored secret (an explicit empty string is a 400). When OIDC_ISSUER sets the issuer in the environment, the env wins and this refuses with 409. Requires `instance:settings:update`. The save itself is audited by ssoconfig (`sso.settings.changed`, changed field names only — never values).
+         */
+        put: operations["updateAdminSso"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sso/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an issuer's OIDC discovery before saving it
+         * @description Fetches `issuer`'s OpenID configuration (the same discovery a save does) and reports the authorization endpoint, so an operator can fix a typo without committing to it. Changes nothing. Requires `instance:settings:update` — if you may save it, you may test it.
+         */
+        post: operations["testAdminSso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2028,6 +2072,53 @@ export interface components {
             enabled: boolean;
             /** @description The provider's name for "Sign in with <name>"; null when single sign-on is off. */
             name: ((string | null) | null) | null;
+        };
+        /** @description The admin screen's view of SSO (gokit ssoconfig.View). There is no client-secret field by design; has_secret says whether one exists. */
+        SsoSettingsView: {
+            /**
+             * @description Where the effective settings come from. env means OIDC_ISSUER wins and saves are refused.
+             * @enum {string}
+             */
+            source: "env" | "app" | "off";
+            enabled: boolean;
+            issuer: string;
+            client_id: string;
+            /** @description The effective label, default filled in ("Continue with SSO"). */
+            button_label: string;
+            /** @description null or empty means the default openid email profile. */
+            scopes?: string[] | null;
+            has_secret: boolean;
+            /** @description The stored secret could not be decrypted (APP_SECRET changed); re-enter it. */
+            secret_unreadable: boolean;
+            /** @description Paste this into the IdP's client setup. */
+            redirect_url: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Account id of whoever saved last; empty while never saved. */
+            updated_by: string;
+        };
+        /** @description A partial update; an omitted field keeps its stored value. Omitting client_secret keeps the stored secret — sending "" is a 400, clearing SSO means disabling it. */
+        SsoSettingsPatch: {
+            enabled?: boolean;
+            issuer?: string;
+            client_id?: string;
+            client_secret?: string;
+            button_label?: string;
+            scopes?: string[];
+        };
+        /** @description A refused field, named without quoting values — one of them may be the client secret. */
+        SsoFieldError: {
+            /** @description "issuer", "client_id", "client_secret", "button_label" or "scopes" */
+            field: string;
+            reason: string;
+        };
+        SsoTestRequest: {
+            issuer: string;
+        };
+        /** @description An issuer that answered discovery. */
+        SsoTestResult: {
+            ok: boolean;
+            authorization_endpoint: string;
         };
         /** @description The body of a successful login or refresh. */
         AuthSessionResponse: {
@@ -4661,6 +4752,173 @@ export interface operations {
             };
             /** @description No such account */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current single sign-on settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoSettingsView"];
+                };
+            };
+            /** @description The actor may not read instance settings */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description In-app SSO settings are unavailable (APP_SECRET is not configured) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateAdminSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description The settings as now live */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoSettingsView"];
+                };
+            };
+            /** @description A field was refused; names it without quoting values */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoFieldError"];
+                };
+            };
+            /** @description The actor may not change instance settings */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description In-app SSO settings are unavailable (APP_SECRET is not configured) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SSO is managed by the environment; change its configuration instead */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description OIDC discovery against the issuer failed; nothing was saved */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    testAdminSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoTestRequest"];
+            };
+        };
+        responses: {
+            /** @description The issuer answered discovery */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoTestResult"];
+                };
+            };
+            /** @description No issuer given */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The actor may not change instance settings */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description In-app SSO settings are unavailable (APP_SECRET is not configured) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Discovery failed; the message says why, values unquoted */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

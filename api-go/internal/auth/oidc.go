@@ -18,6 +18,7 @@ import (
 	goidc "github.com/sxntixgo/gokit/oidc"
 
 	"github.com/sxntixgo/gokit/audit"
+	"github.com/sxntixgo/gokit/ssoconfig"
 
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 )
@@ -35,6 +36,10 @@ import (
 const (
 	flowCookieName = "learn_oidc"
 	flowCookiePath = "/api/v1/auth/oidc"
+	// oidcCallbackPath is this package's own callback route, spelled once: the
+	// registration below and SSORedirectURL's PUBLIC_URL fallback must never
+	// disagree about what an IdP should be told.
+	oidcCallbackPath = "/api/v1/auth/oidc/callback"
 	// The cookie outlives nothing except a slow human: ten minutes is
 	// generous for one redirect through the provider. It is both Max-Age and
 	// — since gokit adopted sealed flow values — OpenFlow's freshness bound.
@@ -72,6 +77,54 @@ func oidcConfigFromEnv() *oidcConfig {
 		name = "SSO"
 	}
 	return &oidcConfig{issuer, clientID, clientSecret, redirectURI, name}
+}
+
+// SSOEnvSettings is oidcConfigFromEnv expressed as ssoconfig.Settings, so the
+// process-wide manager sees EXACTLY what the env path would: enabled only when
+// all four OIDC_* variables are set (a half-configured env must not 409 saves
+// while offering no SSO), and with this app's label default and scope order —
+// gokit's own defaults ("Continue with SSO", openid email profile) would
+// change what the login page and the IdP request see.
+func SSOEnvSettings() ssoconfig.Settings {
+	config := oidcConfigFromEnv()
+	if config == nil {
+		return ssoconfig.Settings{}
+	}
+	return ssoconfig.Settings{
+		Enabled: true, Issuer: config.Issuer, ClientID: config.ClientID,
+		ClientSecret: config.ClientSecret, ButtonLabel: config.Name,
+		Scopes: strings.Fields(oidcScope),
+	}
+}
+
+// SSORedirectURL is the callback an IdP must send visitors back to — reported
+// by /admin/sso and used for app-managed SSO. OIDC_REDIRECT_URI states it
+// outright (env mode requires it); with only PUBLIC_URL set it is that origin
+// plus this route's own path, so managing SSO in the admin screen needs one
+// variable that says where the instance lives rather than a hand-written URL.
+// Neither set means there is nothing to show: the screen offers an empty
+// redirect URI, which is why .env.example tells operators to set one of them
+// before configuring SSO in the app.
+func SSORedirectURL() string {
+	if explicit := strings.TrimSpace(os.Getenv("OIDC_REDIRECT_URI")); explicit != "" {
+		return explicit
+	}
+	base := strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_URL")), "/")
+	if base == "" {
+		return ""
+	}
+	return base + oidcCallbackPath
+}
+
+// clientSecret is nil-safe: the flow seal key is computed at registration,
+// when env config may be absent (a manager's SSO can still arrive later). The
+// empty-string key guards no provider then — there is none until a save adds
+// one, and by then APP_SECRET has taken over.
+func (c *oidcConfig) clientSecret() string {
+	if c == nil {
+		return ""
+	}
+	return c.ClientSecret
 }
 
 // flowKey derives the flow cookie's seal key: HMAC-SHA256 with the client
@@ -112,20 +165,51 @@ func newOIDCClient(config oidcConfig) *goidc.Provider {
 
 // --- routes -----------------------------------------------------------------------
 
-// registerOIDCRoutes is registerOidcRoutes: config and client are resolved
-// once at registration (env either yields a provider or turns SSO off), the
-// three endpoints all run before there is an actor — the provider's answer
-// IS the authentication, so NoPolicy is honest here.
+// registerOIDCRoutes mounts config, login and callback. With a manager the
+// provider and label are resolved PER REQUEST (d.providerFor): saving new SSO
+// settings swaps the live value in-process, so nothing here may cache one at
+// registration any more. Without a manager this is the old env-only path:
+// env either yields a provider or turns SSO off, once, at startup. The three
+// endpoints all run before there is an actor — the provider's answer IS the
+// authentication, so NoPolicy is honest here.
 func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 	config := oidcConfigFromEnv()
-	var client oidcClient
+	var envClient oidcClient
 	if config != nil {
-		client = newOIDCClient(*config)
+		envClient = newOIDCClient(*config)
 	}
 
 	fail := func(w http.ResponseWriter, code string) {
 		FlowCookieClear(w)
 		redirectTo(w, "/login?sso_error="+code)
+	}
+
+	// providerFor answers "how does SSO work for THIS request": a manager's
+	// live provider (nil while settings say off — or after an APP_SECRET
+	// change made the stored secret unreadable, which ssoconfig treats as
+	// off), else the env one resolved above. The label rides along: the
+	// config endpoint shows it and the callback records it.
+	providerFor := func() (oidcClient, string) {
+		if d.ssoMgr != nil {
+			if p := d.ssoMgr.Provider(); p != nil {
+				return p, d.ssoMgr.ButtonLabel()
+			}
+			return nil, ""
+		}
+		if config == nil {
+			return nil, ""
+		}
+		return envClient, config.Name
+	}
+
+	// sealKey: while a manager can rotate the client secret through a save,
+	// the flow cookie must not ride on it — an in-flight login would die at
+	// the callback with sso_expired. APP_SECRET (present exactly when a
+	// manager is) is process-static and already guards the sealed settings;
+	// without one this stays the env client secret's HMAC, as ever.
+	sealKey := flowKey(config.clientSecret())
+	if d.appSecret != "" {
+		sealKey = flowKey(d.appSecret)
 	}
 
 	// failCallback is the callback's failure path with the audit trail wired
@@ -142,18 +226,20 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 	// GET /auth/oidc/config — whether to render the SSO button, and under what
 	// label. Says nothing secret; anonymous by design.
 	rt.GET("/api/v1/auth/oidc/config", func(w http.ResponseWriter, r *http.Request) {
+		client, label := providerFor()
 		res := struct {
 			Enabled bool    `json:"enabled"`
 			Name    *string `json:"name"`
-		}{Enabled: config != nil}
-		if config != nil {
-			res.Name = &config.Name
+		}{Enabled: client != nil}
+		if client != nil {
+			res.Name = &label
 		}
 		httpx.WriteJSON(w, http.StatusOK, res)
 	})
 
 	rt.GET("/api/v1/auth/oidc/login", func(w http.ResponseWriter, r *http.Request) {
-		if config == nil || client == nil {
+		client, _ := providerFor()
+		if client == nil {
 			fail(w, "sso_disabled")
 			return
 		}
@@ -171,7 +257,7 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			fail(w, "sso_unavailable") // a broken provider is not the user's problem
 			return
 		}
-		sealed, err := goidc.SealFlow(flow, flowKey(config.ClientSecret))
+		sealed, err := goidc.SealFlow(flow, sealKey)
 		if err != nil {
 			fail(w, "sso_unavailable")
 			return
@@ -180,8 +266,9 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 		redirectTo(w, target)
 	})
 
-	rt.GET("/api/v1/auth/oidc/callback", func(w http.ResponseWriter, r *http.Request) {
-		if config == nil || client == nil {
+	rt.GET(oidcCallbackPath, func(w http.ResponseWriter, r *http.Request) {
+		client, label := providerFor()
+		if client == nil {
 			failCallback(w, r, "sso_disabled")
 			return
 		}
@@ -200,7 +287,7 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 		// OpenFlow checks the HMAC seal (a plain or forged cookie fails),
 		// that state and verifier are present, and that the flow is younger
 		// than the cookie's own Max-Age.
-		flow, err := goidc.OpenFlow(raw, flowKey(config.ClientSecret), flowTTL)
+		flow, err := goidc.OpenFlow(raw, sealKey, flowTTL)
 		if err != nil {
 			failCallback(w, r, "sso_expired") // no cookie, junk in it, or a state we did not start
 			return
@@ -267,7 +354,7 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			})
 		}
 
-		meta, _ := json.Marshal(oidcAuditMeta{Method: "oidc", Provider: config.Name, Roles: roles})
+		meta, _ := json.Marshal(oidcAuditMeta{Method: "oidc", Provider: label, Roles: roles})
 		if _, err := d.pool.Exec(ctx,
 			`insert into audit_log (actor_id, action, target, meta)
        values ($1, 'auth.login', $2, $3::jsonb)`,

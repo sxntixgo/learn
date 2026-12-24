@@ -66,6 +66,14 @@ services:
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
       OIDC_NAME: ${OIDC_NAME:-}
+      # The two variables the ADMIN-managed side of SSO needs
+      # (api-go/internal/auth/adminsso.go): the client secret an admin saves is
+      # sealed under APP_SECRET, so without it /admin/sso says in-app settings are
+      # unavailable; PUBLIC_URL is where this instance is seen from outside, and
+      # with OIDC_REDIRECT_URI empty /admin/sso derives the callback address from
+      # it. Neither is needed for password sign-in or for the env SSO above.
+      APP_SECRET: ${APP_SECRET:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
     # No healthcheck override. api-go.Dockerfile declares one, pointing at the
     # compiled-in `learn-api healthcheck` subcommand — see the note there for
     # why an inline probe in a compose file is a bad idea.

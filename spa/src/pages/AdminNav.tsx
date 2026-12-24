@@ -19,6 +19,7 @@ const ADMIN_SCREENS: ReadonlyArray<{ href: string; label: string }> = [
   { href: '/admin/courses', label: 'Courses' },
   { href: '/admin/people', label: 'People' },
   { href: '/admin/audit', label: 'Audit log' },
+  { href: '/admin/sso', label: 'Single sign-on' },
   { href: '/invites', label: 'Invitations' },
 ];
 

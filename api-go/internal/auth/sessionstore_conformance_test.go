@@ -25,6 +25,9 @@ import (
 	"github.com/sxntixgo/gokit/session"
 	"github.com/sxntixgo/gokit/session/sessiontest"
 	"github.com/sxntixgo/gokit/session/sqlstore"
+	"github.com/sxntixgo/gokit/ssoconfig"
+	"github.com/sxntixgo/gokit/ssoconfig/sqlsso"
+	"github.com/sxntixgo/gokit/ssoconfig/ssotest"
 
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/migrate"
@@ -148,5 +151,51 @@ func TestMigrationCopiedGokitDDL(t *testing.T) {
 	}
 	if !strings.Contains(found, "drop table if exists refresh_tokens") {
 		t.Errorf("migration 0021 must drop the JWT-era refresh_tokens table")
+	}
+}
+
+// TestSSOStoreConformance runs gokit's ssoconfig store contract against the
+// migrated sso_settings table — including that the client secret round-trips
+// only through sqlsso's sealing (ssotest.Conformance covers seal-on-save,
+// open-on-load and tamper refusal). APP_SECRET here is test-only material.
+func TestSSOStoreConformance(t *testing.T) {
+	ctx := context.Background()
+	pool := db.New(conformanceDatabase(t))
+	defer pool.Close()
+	sqlDB := pgxstdlib.OpenDBFromPool(pool)
+
+	sealer, err := ssoconfig.NewSealer([]byte(testAppSecret))
+	if err != nil {
+		t.Fatalf("NewSealer: %v", err)
+	}
+	ssotest.Conformance(t, func() ssoconfig.Store {
+		if _, err := sqlDB.ExecContext(ctx, "truncate table sso_settings"); err != nil {
+			t.Fatalf("truncating sso_settings: %v", err)
+		}
+		return sqlsso.New(sqlDB, sqlstore.Postgres, "sso_settings", sealer)
+	})
+}
+
+// TestMigrationCopiedSSOConfigDDL is the 0022 half of the drift guard.
+func TestMigrationCopiedSSOConfigDDL(t *testing.T) {
+	names, err := fs.ReadDir(migrate.Embedded(), ".")
+	if err != nil {
+		t.Fatalf("reading embedded sql: %v", err)
+	}
+	var found string
+	for _, e := range names {
+		if strings.HasPrefix(e.Name(), "0022_") && strings.HasSuffix(e.Name(), ".sql") {
+			b, err := fs.ReadFile(migrate.Embedded(), e.Name())
+			if err != nil {
+				t.Fatalf("reading %s: %v", e.Name(), err)
+			}
+			found = string(b)
+		}
+	}
+	if found == "" {
+		t.Fatalf("no 0022_*.sql migration embeds the sso_settings schema")
+	}
+	if want := sqlsso.Schema(sqlstore.Postgres, "sso_settings"); !strings.Contains(found, want) {
+		t.Errorf("migration 0022 does not contain gokit's DDL verbatim:\n%s", want)
 	}
 }

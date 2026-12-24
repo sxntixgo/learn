@@ -322,6 +322,33 @@ func TestOIDCCallbackUnverifiedEmail(t *testing.T) {
 	locationAndCleared(t, res, "/login?sso_error=sso_unverified")
 }
 
+// The callback address the admin screen shows and an app-managed provider is
+// built with: OIDC_REDIRECT_URI verbatim when set, else PUBLIC_URL plus this
+// route's own path — an operator who manages SSO in the app should not have to
+// also spell out a URL the binary already knows.
+func TestSSORedirectURL(t *testing.T) {
+	tests := []struct {
+		name        string
+		redirectURI string
+		publicURL   string
+		want        string
+	}{
+		{"explicit wins", "https://idp.example.com/callback", "https://learn.example.com", "https://idp.example.com/callback"},
+		{"derived from PUBLIC_URL", "", "https://learn.example.com", "https://learn.example.com/api/v1/auth/oidc/callback"},
+		{"trailing slash trimmed once", "", "https://learn.example.com///", "https://learn.example.com/api/v1/auth/oidc/callback"},
+		{"nothing set", "", "", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("OIDC_REDIRECT_URI", tc.redirectURI)
+			t.Setenv("PUBLIC_URL", tc.publicURL)
+			if got := SSORedirectURL(); got != tc.want {
+				t.Errorf("SSORedirectURL() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestOIDCConfigReportsProviderToTheLoginForm(t *testing.T) {
 	rt := configureOIDC(t, &fakeIdP{})
 	res := get(t, rt, "/api/v1/auth/oidc/config", nil)

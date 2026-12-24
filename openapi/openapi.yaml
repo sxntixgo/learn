@@ -197,9 +197,11 @@ paths:
       summary: Whether single sign-on is on, and the provider's name for the button
       description: >-
         Anonymous by necessity: the login page asks before anyone is signed
-        in. One bit plus a display name, both set by the operator
-        (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI,
-        OIDC_NAME); nothing about any account.
+        in. One bit plus a display name, set either by the operator through
+        environment variables (OIDC_ISSUER, OIDC_CLIENT_ID,
+        OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME — which win) or by
+        an admin on /admin/sso when APP_SECRET is configured; nothing about
+        any account.
       operationId: getOidcConfig
       tags:
         - auth
@@ -2521,6 +2523,154 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: No such account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/sso:
+    get:
+      summary: Read the single sign-on settings
+      description: >-
+        The admin screen's view of SSO (gokit ssoconfig): where the effective
+        settings come from (`env` when OIDC_ISSUER configures it — then it
+        wins and PUT is refused; `app` for in-app settings; `off` while
+        nothing is configured), the issuer, client id, button label, scopes,
+        whether a client secret is stored (`has_secret` — the secret itself is
+        NEVER returned), whether the stored secret could not be decrypted
+        after an APP_SECRET change (`secret_unreadable`), and the redirect URI
+        to paste into the IdP. Requires `instance:settings:read`. Without
+        APP_SECRET configured there are no in-app settings, so this answers
+        404 (env-configured SSO keeps working through the env path alone).
+      operationId: getAdminSso
+      tags:
+        - admin
+      responses:
+        '200':
+          description: The current single sign-on settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SsoSettingsView'
+        '403':
+          description: The actor may not read instance settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: >-
+            In-app SSO settings are unavailable (APP_SECRET is not configured)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Save the single sign-on settings
+      description: >-
+        Applies an admin's edits through ssoconfig: validation, OIDC discovery
+        when SSO becomes enabled or the issuer changed, one save, atomic
+        provider swap — a failure at any step changes nothing. A nil field
+        keeps its stored value; `client_secret` omitted keeps the stored
+        secret (an explicit empty string is a 400). When OIDC_ISSUER sets the
+        issuer in the environment, the env wins and this refuses with 409.
+        Requires `instance:settings:update`. The save itself is audited by
+        ssoconfig (`sso.settings.changed`, changed field names only — never
+        values).
+      operationId: updateAdminSso
+      tags:
+        - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SsoSettingsPatch'
+      responses:
+        '200':
+          description: The settings as now live
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SsoSettingsView'
+        '400':
+          description: A field was refused; names it without quoting values
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SsoFieldError'
+        '403':
+          description: The actor may not change instance settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: >-
+            In-app SSO settings are unavailable (APP_SECRET is not configured)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: SSO is managed by the environment; change its configuration instead
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: OIDC discovery against the issuer failed; nothing was saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/sso/test:
+    post:
+      summary: Check an issuer's OIDC discovery before saving it
+      description: >-
+        Fetches `issuer`'s OpenID configuration (the same discovery a save
+        does) and reports the authorization endpoint, so an operator can fix
+        a typo without committing to it. Changes nothing. Requires
+        `instance:settings:update` — if you may save it, you may test it.
+      operationId: testAdminSso
+      tags:
+        - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SsoTestRequest'
+      responses:
+        '200':
+          description: The issuer answered discovery
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SsoTestResult'
+        '400':
+          description: No issuer given
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The actor may not change instance settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: >-
+            In-app SSO settings are unavailable (APP_SECRET is not configured)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Discovery failed; the message says why, values unquoted
           content:
             application/json:
               schema:
@@ -4963,6 +5113,119 @@ components:
       required:
         - enabled
         - name
+
+    SsoSettingsView:
+      type: object
+      description: >-
+        The admin screen's view of SSO (gokit ssoconfig.View). There is no
+        client-secret field by design; has_secret says whether one exists.
+      properties:
+        source:
+          type: string
+          enum:
+            - env
+            - app
+            - off
+          description: Where the effective settings come from. env means OIDC_ISSUER wins and saves are refused.
+        enabled:
+          type: boolean
+        issuer:
+          type: string
+        client_id:
+          type: string
+        button_label:
+          type: string
+          description: The effective label, default filled in ("Continue with SSO").
+        scopes:
+          type:
+            - array
+            - "null"
+          items:
+            type: string
+          description: null or empty means the default openid email profile.
+        has_secret:
+          type: boolean
+        secret_unreadable:
+          type: boolean
+          description: The stored secret could not be decrypted (APP_SECRET changed); re-enter it.
+        redirect_url:
+          type: string
+          description: Paste this into the IdP's client setup.
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+          description: Account id of whoever saved last; empty while never saved.
+      required:
+        - source
+        - enabled
+        - issuer
+        - client_id
+        - button_label
+        - has_secret
+        - secret_unreadable
+        - redirect_url
+        - updated_at
+        - updated_by
+
+    SsoSettingsPatch:
+      type: object
+      description: >-
+        A partial update; an omitted field keeps its stored value. Omitting
+        client_secret keeps the stored secret — sending "" is a 400, clearing
+        SSO means disabling it.
+      properties:
+        enabled:
+          type: boolean
+        issuer:
+          type: string
+        client_id:
+          type: string
+        client_secret:
+          type: string
+        button_label:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+
+    SsoFieldError:
+      type: object
+      description: >-
+        A refused field, named without quoting values — one of them may be
+        the client secret.
+      properties:
+        field:
+          type: string
+          description: '"issuer", "client_id", "client_secret", "button_label" or "scopes"'
+        reason:
+          type: string
+      required:
+        - field
+        - reason
+
+    SsoTestRequest:
+      type: object
+      properties:
+        issuer:
+          type: string
+      required:
+        - issuer
+
+    SsoTestResult:
+      type: object
+      description: An issuer that answered discovery.
+      properties:
+        ok:
+          type: boolean
+        authorization_endpoint:
+          type: string
+      required:
+        - ok
+        - authorization_endpoint
 
     AuthSessionResponse:
       type: object

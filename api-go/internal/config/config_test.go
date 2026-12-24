@@ -31,6 +31,24 @@ func TestPort(t *testing.T) {
 	}
 }
 
+func TestAppSecret(t *testing.T) {
+	// Unset is the supported "no in-app SSO" state; too short refuses boot.
+	cfg, err := load(env(map[string]string{}))
+	if err != nil || cfg.AppSecret != "" {
+		t.Fatalf("unset APP_SECRET: got (%q, %v), want (\"\", nil)", cfg.AppSecret, err)
+	}
+	long := "0123456789abcdef0123456789abcdef"
+	cfg, err = load(env(map[string]string{"APP_SECRET": long}))
+	if err != nil || cfg.AppSecret != long {
+		t.Fatalf("valid APP_SECRET: got (%q, %v)", cfg.AppSecret, err)
+	}
+	for _, short := range []string{"x", "0123456789abcdef0123456789abcde"} { // 1 and 31 bytes
+		if _, err := load(env(map[string]string{"APP_SECRET": short})); err == nil {
+			t.Errorf("APP_SECRET of %d bytes must refuse boot", len(short))
+		}
+	}
+}
+
 func TestTrustProxySpellings(t *testing.T) {
 	cases := map[string]string{
 		"":                "false",

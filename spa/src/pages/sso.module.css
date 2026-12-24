@@ -1,0 +1,200 @@
+/*
+ * The admin single-sign-on screen. Same column-of-cards posture as the rest
+ * of /admin (imports.module.css, people.module.css) — one idiom for the
+ * section, not three — and the same rules: every control clears 44px, nothing
+ * is revealed on hover, no colour carries meaning alone.
+ *
+ * No `color-mix()` anywhere here, deliberately: CLAUDE.md's retired-SSR note
+ * says a mix inside a CSS module is measured by nothing (check-css-tokens.mjs
+ * is satisfied once every part is a var()), and this screen has no contrast
+ * test of its own to give it a floor. Every surface below is therefore a bare
+ * token — page, raised surface, hairline — which the theme files define for
+ * both light and dark.
+ */
+
+.page {
+  max-width: 44rem;
+}
+
+.title {
+  font-size: clamp(1.5rem, 4vw + 0.5rem, 2.25rem);
+  margin: 0 0 0.75rem;
+  line-height: 1.2;
+}
+
+.intro {
+  margin: 0 0 1.5rem;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+  max-width: var(--measure-prose, 46ch);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--color-border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-card);
+}
+
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--color-border-hairline);
+  font-family: var(--font-mono), 'IBM Plex Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--color-text);
+  background: var(--color-page);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.label {
+  font-family: var(--font-sans), 'Plus Jakarta Sans', sans-serif;
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.input {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-sans), 'Plus Jakarta Sans', sans-serif;
+  font-size: 1rem;
+  width: 100%;
+}
+
+/* The issuer and the redirect URI are machine values an admin reads
+   character by character, so they get the mono face the invite token does. */
+.mono {
+  font-family: var(--font-mono), 'IBM Plex Mono', monospace;
+  font-size: 0.85rem;
+}
+
+.input:disabled {
+  opacity: 0.65;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 1px;
+}
+
+/* The enable switch is a real checkbox at the row's own height, not a custom
+   control: it is one boolean and its state must be readable without colour. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-link);
+}
+
+.redirectRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.redirectRow .input {
+  flex: 1 1 16rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.6rem 1.25rem;
+  border: 1px solid var(--color-border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-sans), 'Plus Jakarta Sans', sans-serif;
+  font-weight: 500;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+}
+
+.button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+/* A failed save, test or field refusal. Marked by a border AND the API's own
+   sentence, never by colour alone (design §14.2). */
+.error {
+  margin: 0;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--color-error);
+  font-size: 0.9rem;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+/* "Saved." and "Discovery answered." — the same left-border idiom as .error,
+   in the section's structural accent rather than red. */
+.ok {
+  margin: 0;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--color-accent-gold);
+  font-size: 0.9rem;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.note {
+  margin: 0;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--color-border-hairline);
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+}

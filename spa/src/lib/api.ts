@@ -826,6 +826,82 @@ export async function setInviteBudget(userId: string, budget: number): Promise<A
   );
 }
 
+// =============================================================================
+// IN-APP SSO SETTINGS (gokit ssoconfig, api-go/internal/auth/adminsso.go).
+//
+// The read goes through `apiFetch` like every admin screen: a signed-out
+// visitor or a student who types /admin/sso meets the shell's own redirect.
+// The two WRITES do not — "this instance configures SSO by environment",
+// "the issuer answers no discovery" and "that client_secret is empty" are
+// ordinary outcomes the form shows without discarding what the admin typed,
+// same bypass as the invite and role mutations above.
+// =============================================================================
+
+export type SsoSettings = components['schemas']['SsoSettingsView'];
+export type SsoPatch = components['schemas']['SsoSettingsPatch'];
+
+/**
+ * The instance's in-app single sign-on settings. Null answers "this instance
+ * cannot offer in-app settings at all" — the API 404s exactly when APP_SECRET
+ * is unset (there is no key to seal a client secret under). Env-configured
+ * SSO still works then; the page says so rather than pretending to edit it.
+ */
+export async function fetchSsoSettings(): Promise<SsoSettings | null> {
+  const res = await apiFetch('/api/v1/admin/sso');
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(`Failed to fetch SSO settings: ${res.status}`);
+  }
+  return (await res.json()) as SsoSettings;
+}
+
+export type SsoSaveResult = { ok: true; settings: SsoSettings } | { ok: false; message: string };
+
+/**
+ * Saves a patch of the in-app SSO settings. An omitted client_secret keeps
+ * the stored one — the wire never carries a secret back out, so "unchanged"
+ * and "cleared" can only be expressed by absence. A 409 (managed by env), a
+ * 400 naming a field and a 502 discovery failure all come back as `message`.
+ */
+export async function saveSsoSettings(patch: SsoPatch): Promise<SsoSaveResult> {
+  const res = await rawFetch('/api/v1/admin/sso', {
+    method: 'PUT',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      message: await errorMessage(res, `Could not save SSO settings: ${res.status}`),
+    };
+  }
+  return { ok: true, settings: (await res.json()) as SsoSettings };
+}
+
+export type SsoTestResult =
+  { ok: true; authorizationEndpoint: string } | { ok: false; message: string };
+
+/** Runs OIDC discovery against an issuer without saving anything. */
+export async function testSsoIssuer(issuer: string): Promise<SsoTestResult> {
+  const res = await rawFetch('/api/v1/admin/sso/test', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ issuer }),
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      message: await errorMessage(res, `Could not reach that issuer: ${res.status}`),
+    };
+  }
+  const body = (await res.json()) as components['schemas']['SsoTestResult'];
+  return { ok: true, authorizationEndpoint: body.authorization_endpoint ?? '' };
+}
+
 /**
  * The actor's own profile, or null if there is no session — used by the
  * shell (Task D) to decide between "Sign in" and a Sign-out control without

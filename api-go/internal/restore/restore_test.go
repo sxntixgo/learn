@@ -540,9 +540,13 @@ var tableNames = []string{
 // and tableColumns. Bookkeeping tables are listed first; the rest hold only
 // types already exercised above (text, uuid, timestamptz, jsonb).
 var notContentChecked = map[string]bool{
-	"schema_migrations":          true,
-	"instance_state":             true,
-	"sessions":                   true,
+	"schema_migrations": true,
+	"instance_state":    true,
+	"sessions":          true,
+	// One row at most; the fixture seeds none. The full pg_dump restore still
+	// carries it (settings must survive a DR), but its only content is a
+	// sealed blob whose bytes legitimately change on every save.
+	"sso_settings":               true,
 	"audit_events":               true,
 	"invites":                    true,
 	"audit_log":                  true,

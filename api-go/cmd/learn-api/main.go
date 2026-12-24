@@ -27,6 +27,8 @@ import (
 	"github.com/sxntixgo/gokit/audit/sqlaudit"
 	"github.com/sxntixgo/gokit/session"
 	"github.com/sxntixgo/gokit/session/sqlstore"
+	"github.com/sxntixgo/gokit/ssoconfig"
+	"github.com/sxntixgo/gokit/ssoconfig/sqlsso"
 
 	"github.com/sxntixgo/learn/api-go/internal/adminbadges"
 	"github.com/sxntixgo/learn/api-go/internal/adminimports"
@@ -112,6 +114,29 @@ func main() {
 	trail := sqlaudit.New(appDB, sqlstore.Postgres, "audit_events")
 	auditSink := audit.Multi(trail, audit.NewSlog(nil))
 
+	// In-app SSO settings (gokit ssoconfig) exist exactly when APP_SECRET does:
+	// it is the sealing key for the stored client secret, so without one there
+	// is nothing safe to store and /admin/sso stays unavailable — env-configured
+	// OIDC keeps working untouched either way. New tolerates a secret sealed
+	// under an older APP_SECRET (SSO off + SecretUnreadable until re-entered);
+	// any other load failure is a boot failure like the sessions store's.
+	var ssoMgr *ssoconfig.Manager
+	if cfg.AppSecret != "" {
+		sealer, err := ssoconfig.NewSealer([]byte(cfg.AppSecret))
+		if err != nil {
+			log.Fatalf("APP_SECRET: %v", err) // config.Load already enforced the length
+		}
+		ssoMgr, err = ssoconfig.New(context.Background(), ssoconfig.Config{
+			Store:       sqlsso.New(appDB, sqlstore.Postgres, "sso_settings", sealer),
+			Env:         auth.SSOEnvSettings(), // env wins whenever OIDC_* configures SSO
+			RedirectURL: auth.SSORedirectURL(),
+			Audit:       auditSink, // sso.settings.changed: field names only, never the secret
+		})
+		if err != nil {
+			log.Fatalf("sso settings: %v", err)
+		}
+	}
+
 	// Cookie hardening matches the JWT-era cookies these replace: Secure is
 	// unconditional (learn behind plain HTTP is not a deployment). IdleTTL
 	// 30d sliding / AbsoluteTTL 90d are gokit's defaults; ClientIP reuses the
@@ -140,7 +165,7 @@ func main() {
 	}
 
 	setup.Register(rt, pool)
-	auth.Register(rt, pool, sessions, sessStore, auditSink)
+	auth.Register(rt, pool, sessions, sessStore, auditSink, ssoMgr, cfg.AppSecret)
 	courses.Register(rt, pool)
 	progress.Register(rt, pool)
 	quiz.Register(rt, pool)

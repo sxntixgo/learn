@@ -11,10 +11,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/sxntixgo/gokit/audit"
 	"github.com/sxntixgo/gokit/session"
+	"github.com/sxntixgo/gokit/ssoconfig"
 
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
 	"github.com/sxntixgo/learn/api-go/internal/password"
+	"github.com/sxntixgo/learn/api-go/internal/policy"
 )
 
 // POST /api/v1/auth/login — routes/auth.ts's login route, order of operations
@@ -34,15 +36,30 @@ type loginDeps struct {
 	sessStore   session.Store
 	auditSink   audit.Sink
 	rateLimiter *LoginRateLimiter
+	// ssoMgr is the live SSO settings (gokit ssoconfig), nil when APP_SECRET
+	// is unset — then env config is the only source and /admin/sso 404s.
+	ssoMgr *ssoconfig.Manager
+	// appSecret seals the OIDC flow cookie while a manager exists, so saving
+	// settings (which rotates the CLIENT secret) cannot invalidate an
+	// in-flight login. Empty falls back to the env client secret, as before.
+	appSecret string
+	// ssoActor resolves the admin actor for /admin/sso; Register wires it to
+	// ResolveActor + ActorWithFreshRoles, tests inject a decided actor.
+	ssoActor func(*http.Request) (policy.Actor, error)
 }
 
 // Register wires the whole of internal/auth onto the router: password login
-// here, session-lifecycle routes in session_routes.go, OIDC in oidc.go — all
-// share these deps and this order. The login limiter is built once for the
-// set, because a failed sign-in attempt counts once regardless of which door
-// it knocked on.
-func Register(rt *httpx.Router, pool *db.Pool, sessions *session.Manager, sessStore session.Store, auditSink audit.Sink) {
-	d := &loginDeps{pool: pool, sessions: sessions, sessStore: sessStore, auditSink: auditSink, rateLimiter: NewLoginRateLimiter(RateLimitOptions{})}
+// here, session-lifecycle routes in session_routes.go, OIDC in oidc.go and
+// the admin SSO settings in adminsso.go — all share these deps and this
+// order. The login limiter is built once for the set, because a failed
+// sign-in attempt counts once regardless of which door it knocked on.
+// sso may be nil (no APP_SECRET: env-only SSO); appSecret must then be empty.
+func Register(rt *httpx.Router, pool *db.Pool, sessions *session.Manager, sessStore session.Store, auditSink audit.Sink, sso *ssoconfig.Manager, appSecret string) {
+	d := &loginDeps{pool: pool, sessions: sessions, sessStore: sessStore, auditSink: auditSink, rateLimiter: NewLoginRateLimiter(RateLimitOptions{}), ssoMgr: sso, appSecret: appSecret}
+	d.ssoActor = func(r *http.Request) (policy.Actor, error) {
+		actor, err := ActorWithFreshRoles(r.Context(), pool, ResolveActor(r, pool))
+		return actor, err
+	}
 
 	rt.POST("/api/v1/auth/login", func(w http.ResponseWriter, r *http.Request) {
 		body := bodyFields(httpx.BodyOf(r))
@@ -137,6 +154,7 @@ func Register(rt *httpx.Router, pool *db.Pool, sessions *session.Manager, sessSt
 
 	registerSessionRoutes(rt, d)
 	registerOIDCRoutes(rt, d)
+	registerSSOAdminRoutes(rt, d)
 	registerMeRoutes(rt, d)
 }
 

@@ -23,6 +23,7 @@ import AdminImportsPage, { adminImportsLoader } from './pages/admin-imports';
 import AdminCoursesPage, { adminCoursesLoader } from './pages/admin-courses';
 import AdminPeoplePage, { peopleLoader } from './pages/admin-people';
 import AdminAuditPage, { adminAuditLoader } from './pages/admin-audit';
+import AdminSsoPage, { adminSsoLoader } from './pages/admin-sso';
 import GradingQueuePage, { gradingLoader } from './pages/grading';
 import KitchenSinkPage from './pages/kitchen-sink/page';
 
@@ -124,6 +125,7 @@ export const router = createBrowserRouter([
       { path: 'admin/courses', element: <AdminCoursesPage />, loader: adminCoursesLoader },
       { path: 'admin/people', element: <AdminPeoplePage />, loader: peopleLoader },
       { path: 'admin/audit', element: <AdminAuditPage />, loader: adminAuditLoader },
+      { path: 'admin/sso', element: <AdminSsoPage />, loader: adminSsoLoader },
       { path: 'grading', element: <GradingQueuePage />, loader: gradingLoader },
       { path: 'kitchen-sink', element: <KitchenSinkPage /> },
       { path: '*', element: <NotFoundPage /> },

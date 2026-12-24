@@ -12,6 +12,12 @@ import (
 type Config struct {
 	Port        int
 	DatabaseURL string
+	// AppSecret is the raw APP_SECRET: set, in-app SSO settings are possible
+	// (gokit ssoconfig seals the client secret under it); unset, they are not
+	// and env-configured SSO stays the only way. A value present but too short
+	// refuses boot — silently running without a usable seal would let an admin
+	// save settings nothing can decrypt later.
+	AppSecret string
 	// TrustProxy is the resolved API_TRUST_PROXY mode: "false", "true",
 	// "private", or a raw IP/CIDR list. G1 never resolves an ip from it —
 	// the login limiter keys off the socket address, as Fastify does with
@@ -36,6 +42,12 @@ func load(getenv func(string) string) (Config, error) {
 		}
 		cfg.Port = port
 	}
+
+	rawSecret := getenv("APP_SECRET")
+	if len(rawSecret) > 0 && len(rawSecret) < 32 {
+		return Config{}, fmt.Errorf("APP_SECRET must be at least 32 bytes — generate one with `openssl rand -base64 48` (got %d bytes)", len(rawSecret))
+	}
+	cfg.AppSecret = rawSecret
 
 	mode, err := ParseTrustProxy(getenv("API_TRUST_PROXY"))
 	if err != nil {

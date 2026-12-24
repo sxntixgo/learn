@@ -89,6 +89,43 @@ To run the full stack with Docker Compose:
    cat docker/Caddyfile.example
    ```
 
+## Single sign-on
+
+Two ways to configure OIDC (authorization code + PKCE), and one of them always
+wins: **environment variables first, admin screen second.** SSO is another door
+into an **existing** account — the provider's verified e-mail must match an
+account here, nobody is created by it.
+
+*By environment* (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
+`OIDC_REDIRECT_URI`, optional `OIDC_NAME`; see `.env.example`): on as soon as the
+first four are set, and while `OIDC_ISSUER` is set the admin screen shows those
+values read-only and refuses every save with 409.
+
+*By admin* (`/admin/sso`, admin-only, `instance:settings:*` in the §5 matrix):
+issuer, client ID, client secret, button label, enable switch, a Test button that
+runs discovery without saving, and the redirect URI to paste into the provider —
+`https://<this instance>/api/v1/auth/oidc/callback`. Saving takes effect on the
+next request; no restart. That address comes from `OIDC_REDIRECT_URI`, or is
+derived from `PUBLIC_URL` (that origin plus the callback path) when only
+`PUBLIC_URL` is set — one of the two is needed for in-app SSO, since there is no
+other way for the app to know where it lives.
+
+**In-app settings need `APP_SECRET`** — it is the key the stored client secret is
+sealed under:
+
+```bash
+openssl rand -base64 48    # generate one; at least 32 bytes or the API refuses to boot
+```
+
+Without it `/admin/sso` says in-app settings are unavailable and every
+`/api/v1/admin/sso` route answers 404. Env-configured SSO needs no `APP_SECRET`
+and is untouched either way, as is password sign-in. Changing `APP_SECRET` does
+not rotate anything: the old client secret can no longer be opened, so the API
+starts with SSO off and says so on `/admin/sso` until you re-enter it.
+
+The secret itself never leaves the API — the settings endpoint reports
+`has_secret`, never a value — and audit entries record changed field *names* only.
+
 ## Backups
 
 Postgres is the only stateful service (`CLAUDE.md`). Content, progress, avatars,
