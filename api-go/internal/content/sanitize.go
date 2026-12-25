@@ -499,50 +499,19 @@ func (s *sanitizer) childNodes(n *html.Node, space int, ancestors []string) {
 
 // numberToString renders a float the way String(n) does in JavaScript: hastscript
 // decoded e.g. stroke-miterlimit="4" into a number and hast-util-to-html prints
-// it back with ToString, which is not Go's formatting (1e-7 not 1e-07, no
-// exponent below 1e21), so the ECMA rule is spelled out here.
+// it back with ToString. encoding/json writes the same digits; only the numbers
+// JSON has no form for are spelled out here.
 func numberToString(n float64) string {
 	switch {
 	case math.IsNaN(n):
 		return "NaN"
-	case math.IsInf(n, 1):
-		return "Infinity"
-	case math.IsInf(n, -1):
-		return "-Infinity"
+	case math.IsInf(n, 0):
+		return strings.TrimPrefix(strconv.FormatFloat(n, 'f', 0, 64), "+") + "inity"
+	case n == 0:
+		return "0" // -0 too
 	}
-	if n == math.Trunc(n) && math.Abs(n) < 1e21 {
-		return strconv.FormatInt(int64(n), 10) // integers: plain digits
-	}
-	mant, expText, _ := strings.Cut(strconv.FormatFloat(n, 'e', -1, 64), "e")
-	exp, err := strconv.Atoi(expText)
-	if err != nil {
-		return mant // unreachable for finite n
-	}
-	sign := ""
-	if strings.HasPrefix(mant, "-") {
-		sign, mant = "-", mant[1:]
-	}
-	digits := strings.ReplaceAll(mant, ".", "")
-	k := exp + 1 // how many digits sit before the decimal point
-	switch {
-	case k > 21 || k <= -6: // exponential form
-		frac := ""
-		if len(digits) > 1 {
-			frac = "." + digits[1:]
-		}
-		expSign := "+"
-		if exp < 0 {
-			expSign, exp = "-", -exp
-		}
-		return sign + digits[:1] + frac + "e" + expSign + strconv.Itoa(exp)
-	case k > 0:
-		if len(digits) <= k { // integers never reach here; pad defensively
-			return sign + digits + strings.Repeat("0", k-len(digits))
-		}
-		return sign + digits[:k] + "." + digits[k:]
-	default: // -6 < k <= 0: leading zeros after "0."
-		return sign + "0." + strings.Repeat("0", -k) + digits
-	}
+	text, _ := json.Marshal(n) // cannot fail for a finite number
+	return string(text)
 }
 
 // value validates one attribute value against the schema's protocol list, its

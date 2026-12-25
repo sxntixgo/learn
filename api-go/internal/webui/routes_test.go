@@ -255,6 +255,66 @@ func TestInviteDeadLinkRedirectsWithoutCookie(t *testing.T) {
 	}
 }
 
+// --- /invite/claim ---
+
+func TestInviteClaimStaysInItsCookie(t *testing.T) {
+	var claim, forwarded string
+	var accepted map[string]any
+	answer := http.StatusConflict
+	rt := httpx.NewRouter()
+	rt.GET("/api/v1/invites/lookup", func(w http.ResponseWriter, r *http.Request) {
+		claim, forwarded = r.Header.Get("X-Invite-Claim"), r.Header.Get("X-Forwarded-For")
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"email": "new@example.com"})
+	})
+	rt.POST("/api/v1/invites/accept", func(w http.ResponseWriter, r *http.Request) {
+		accepted, _ = httpx.BodyOf(r).Value.(map[string]any)
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: "s"})
+		httpx.WriteJSON(w, answer, map[string]any{})
+	})
+	h := testHandler(t, rt)
+	send := func(method, path, body string, withClaim bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("X-Forwarded-For", "203.0.113.9")
+		if withClaim {
+			req.AddCookie(&http.Cookie{Name: "learn_invite", Value: "clm_9Zq"})
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if rec := send("GET", "/invite/claim/lookup", "", false); rec.Code != http.StatusBadRequest || claim != "" {
+		t.Errorf("without an invitation: %d, asked for %q", rec.Code, claim)
+	}
+	rec := send("GET", "/invite/claim/lookup", "", true)
+	if rec.Code != http.StatusOK || claim != "clm_9Zq" || forwarded != "203.0.113.9" || !strings.Contains(rec.Body.String(), "new@example.com") {
+		t.Errorf("lookup: %d, claim %q from %q: %s", rec.Code, claim, forwarded, rec.Body)
+	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Error("an invitation may be cached")
+	}
+
+	// A page cannot choose the claim: what it sends is replaced by the cookie's.
+	body := `{"handle":"new","token":"stolen","claimToken":"other"}`
+	rec = send("POST", "/invite/claim/accept", body, true)
+	if accepted["claimToken"] != "clm_9Zq" || accepted["token"] != nil || accepted["handle"] != "new" {
+		t.Errorf("sent on: %v", accepted)
+	}
+	if cookies := rec.Header().Values("Set-Cookie"); rec.Code != http.StatusConflict || len(cookies) != 1 {
+		t.Errorf("a refusal keeps the invitation: %d %v", rec.Code, cookies)
+	}
+	answer = http.StatusCreated
+	rec = send("POST", "/invite/claim/accept", body, true)
+	if cookies := rec.Header().Values("Set-Cookie"); len(cookies) != 2 || !strings.HasPrefix(cookies[1], "learn_invite=; Max-Age=0") {
+		t.Errorf("a used invitation is not cleared: %v", cookies)
+	}
+	for _, bad := range []string{"", "null", "[1]"} {
+		if rec := send("POST", "/invite/claim/accept", bad, true); rec.Code != http.StatusBadRequest {
+			t.Errorf("body %q: %d", bad, rec.Code)
+		}
+	}
+}
+
 // --- /settings/account/export ---------------------------------------------------
 
 func TestExportPassthroughKeepsStatusAndDisposition(t *testing.T) {
