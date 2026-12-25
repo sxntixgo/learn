@@ -537,19 +537,9 @@ func badgeToYAML(row badgeJSON) exportResult {
 			strings.Join(joinErrs(result.Errors), "; ")}
 	}
 
-	criteriaYAML, err := parseOrdered(row.Criteria) // key order straight from the jsonb text
+	fragment, err := badgeFragment(row)
 	if err != nil {
 		return exportResult{error: "Badge \"" + row.Slug + "\" cannot be exported: criteria is not valid JSON"}
 	}
-
-	item := yobj{{key: "slug", val: row.Slug}, {key: "title", val: row.Title}}
-	if row.Description != nil {
-		item = append(item, ykvp{key: "description", val: *row.Description})
-	}
-	if row.CourseSlug != nil {
-		item = append(item, ykvp{key: "course", val: *row.CourseSlug})
-	}
-	item = append(item, ykvp{key: "criteria", val: criteriaYAML})
-
-	return exportResult{yaml: indentFragment(emitYAML([]any{item}))}
+	return exportResult{yaml: fragment}
 }
