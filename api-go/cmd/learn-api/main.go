@@ -38,6 +38,7 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/config"
 	"github.com/sxntixgo/learn/api-go/internal/content"
 	"github.com/sxntixgo/learn/api-go/internal/courses"
+	"github.com/sxntixgo/learn/api-go/internal/daylight"
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/e2eseed"
 	"github.com/sxntixgo/learn/api-go/internal/healthcheck"
@@ -248,7 +249,7 @@ func main() {
 		},
 	})(handler))
 
-	if err := http.ListenAndServe(addr, handler); err != nil {
+	if err := http.ListenAndServe(addr, daylight.Learn.Pages(handler)); err != nil {
 		log.Fatal(err)
 	}
 }
