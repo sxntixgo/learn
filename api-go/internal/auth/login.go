@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/sxntixgo/gokit/audit"
+	"github.com/sxntixgo/gokit/rolemap"
 	"github.com/sxntixgo/gokit/session"
 	"github.com/sxntixgo/gokit/ssoconfig"
 
@@ -46,6 +47,8 @@ type loginDeps struct {
 	// ssoActor resolves the admin actor for /admin/sso; Register wires it to
 	// ResolveActor + ActorWithFreshRoles, tests inject a decided actor.
 	ssoActor func(*http.Request) (policy.Actor, error)
+	// roles maps the IdP's groups claim to a learn role (ssoaccount.go).
+	roles rolemap.Map
 }
 
 // Register wires the whole of internal/auth onto the router: password login
@@ -55,7 +58,7 @@ type loginDeps struct {
 // sign-in attempt counts once regardless of which door it knocked on.
 // sso may be nil (no APP_SECRET: env-only SSO); appSecret must then be empty.
 func Register(rt *httpx.Router, pool *db.Pool, sessions *session.Manager, sessStore session.Store, auditSink audit.Sink, sso *ssoconfig.Manager, appSecret string) {
-	d := &loginDeps{pool: pool, sessions: sessions, sessStore: sessStore, auditSink: auditSink, rateLimiter: NewLoginRateLimiter(RateLimitOptions{}), ssoMgr: sso, appSecret: appSecret}
+	d := &loginDeps{pool: pool, sessions: sessions, sessStore: sessStore, auditSink: auditSink, rateLimiter: NewLoginRateLimiter(RateLimitOptions{}), ssoMgr: sso, appSecret: appSecret, roles: ssoRolesFromEnv()}
 	d.ssoActor = func(r *http.Request) (policy.Actor, error) {
 		actor, err := ActorWithFreshRoles(r.Context(), pool, ResolveActor(r, pool))
 		return actor, err

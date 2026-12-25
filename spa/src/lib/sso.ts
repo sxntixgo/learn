@@ -18,7 +18,7 @@ const MESSAGES: Record<string, string> = {
   sso_state: 'That sign-in could not be verified. Please try again.',
   sso_failed: 'The sign-in provider did not confirm who you are. Please try again.',
   sso_unverified: 'Your e-mail address is not verified at the sign-in provider.',
-  sso_no_account: 'There is no account here with your e-mail address. Ask for an invitation first.',
+  sso_no_group: 'Your sign-in account is not in a group that may use this site. Ask an administrator to add you.',
 };
 
 /** The message for an sso_error code, or null for no code or an unknown one. */

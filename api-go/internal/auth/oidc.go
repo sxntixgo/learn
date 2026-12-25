@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -14,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	goidc "github.com/sxntixgo/gokit/oidc"
 
 	"github.com/sxntixgo/gokit/audit"
@@ -324,17 +322,20 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			return
 		}
 
-		var userID string
-		var handle *string
-		err = d.pool.QueryRow(ctx, `select id, handle from users where email = $1`, email).
-			Scan(&userID, &handle)
-		if errors.Is(err, pgx.ErrNoRows) {
-			log.Printf("oidc: OIDC sign-in for an e-mail with no account here")
-			failCallback(w, r, "sso_no_account") // the one thing the visitor may be told: ask for an invite
+		role, err := d.roles.Resolve(claims)
+		if err != nil { // rolemap.ErrNoGroup: membership in a learn group is the invitation
+			log.Printf("oidc: SSO sign-in refused: in no learn group")
+			failCallback(w, r, "sso_no_group")
 			return
-		} else if err != nil {
+		}
+		username, _ := claims["preferred_username"].(string)
+		userID, handle, created, err := ssoAccount(ctx, d.pool, email, username, role)
+		if err != nil {
 			d.fail(w, err)
 			return
+		}
+		if created {
+			audit.Activity(ctx, d.auditSink, audit.Event{Type: audit.ActivityType, Action: "user.sso_create", UserID: userID, Target: role})
 		}
 
 		roles, err := loadRoles(ctx, d.pool, userID)

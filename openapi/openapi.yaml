@@ -245,16 +245,19 @@ paths:
         Where the provider sends the browser back (to the web app's
         /auth/sso/callback, which relays here). Checks `state` against the
         `learn_oidc` cookie, exchanges the code server to server with the
-        PKCE verifier, reads the e-mail from userinfo and signs in the
-        EXISTING account with that e-mail — nobody is ever created, the
-        instance stays invite-only. Starts exactly the session a password
+        PKCE verifier and reads the e-mail and groups from userinfo. The
+        groups claim is the invitation: learn-admins → admin,
+        learn-teachers → teacher, learn-users → student (LEARN_SSO_GROUPS
+        overrides). It signs in the account with that e-mail, creating it on
+        the first SSO sign-in; accounts SSO created take their role from the
+        groups at every sign-in, invited accounts keep theirs. Starts exactly the session a password
         login does (the session cookie, an `auth.login` audit row with
         `method: oidc`) and redirects to the saved `next`. Every failure
         redirects to `/login?sso_error=<code>`: sso_disabled, sso_denied
         (refused at the provider), sso_expired (no or unreadable flow
         cookie), sso_state (state mismatch), sso_failed (exchange or
         userinfo failed), sso_unverified (the provider says the e-mail is
-        unverified), sso_no_account (no account here has that e-mail).
+        unverified), sso_no_group (in no group that may use learn).
       operationId: finishOidcLogin
       tags:
         - auth

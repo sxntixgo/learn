@@ -3,13 +3,13 @@ import { ssoErrorMessage, ssoLoginHref } from './sso';
 
 describe('ssoErrorMessage', () => {
   it('explains every code the API sends back', () => {
-    for (const code of ['sso_disabled', 'sso_unavailable', 'sso_denied', 'sso_expired', 'sso_state', 'sso_failed', 'sso_unverified', 'sso_no_account']) {
+    for (const code of ['sso_disabled', 'sso_unavailable', 'sso_denied', 'sso_expired', 'sso_state', 'sso_failed', 'sso_unverified', 'sso_no_group']) {
       expect(ssoErrorMessage(code), code).toMatch(/\w/);
     }
   });
 
-  it('tells someone without an account to ask for an invitation', () => {
-    expect(ssoErrorMessage('sso_no_account')).toMatch(/invitation/);
+  it('tells someone in no learn group to ask an administrator', () => {
+    expect(ssoErrorMessage('sso_no_group')).toMatch(/administrator/);
   });
 
   it('shows nothing for no code, an unknown code, or an inherited property name', () => {
