@@ -1,6 +1,16 @@
 # Learn App
 
-A self-hosted learning platform. See [docs/plans/](./docs/plans/) for design and phased implementation plan.
+A self-hosted place to take courses that live in git.
+
+- **Courses are folders of Markdown** with quizzes, exercises, charts, diagrams and annotated code. Import them from a
+  repository; `npm run validate` checks one and `npm run scaffold` starts one.
+- **Learn:** enrol, read, answer, and pick up where you stopped. Search covers every lesson you can see.
+- **Get reviewed:** open answers wait for a grader; attempts and feedback stay with the lesson.
+- **Badges and degrees**, a profile with an activity map, and settings for who sees it.
+- **People:** invitations, roles, course owners, single sign-on, and an audit log.
+- **Backups** that are checked, and that can be restored with one command.
+
+A Go server with Postgres serves the API and the React app. Design and plans: [docs/](docs/).
 
 ## Directory Layout
 
@@ -179,3 +189,7 @@ reject after a round trip through backup and restore.
 An untested restore is not a backup, it's a hope — restore this into a scratch
 database occasionally and confirm the app actually comes up against it, not just
 that `pg_restore` exited zero.
+
+## License
+
+[MIT](LICENSE). Security problems: [SECURITY.md](SECURITY.md). Changes: [CONTRIBUTING.md](CONTRIBUTING.md).
