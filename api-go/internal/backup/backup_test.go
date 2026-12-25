@@ -151,3 +151,60 @@ func TestKeepValue(t *testing.T) {
 		}
 	}
 }
+
+// fakeDump puts a pg_dump on the PATH that writes a file and then ends with code.
+func fakeDump(t *testing.T, code int) {
+	t.Helper()
+	dir := t.TempDir()
+	script := fmt.Sprintf("#!/bin/sh\nwhile [ \"$1\" != -f ]; do shift; done\nprintf dump > \"$2\"\n[ %d = 0 ] || echo 'server went away' >&2\nexit %d\n", code, code)
+	if err := os.WriteFile(filepath.Join(dir, "pg_dump"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+}
+
+func TestCommandReportsAndPrunes(t *testing.T) {
+	fakeDump(t, 0)
+	dir := t.TempDir()
+	old := "learn-app-20200101-000000.dump"
+	if err := os.WriteFile(filepath.Join(dir, old), []byte("good"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := func(string) string { return "postgres://u:secret@db.example.com/learn" }
+	var out, errs strings.Builder
+	if code := Command([]string{"--out", dir, "--keep", "1"}, env, &out, &errs); code != 0 {
+		t.Fatalf("exit %d: %s", code, errs.String())
+	}
+	if !strings.Contains(out.String(), "(4 B)") || !strings.Contains(out.String(), "Pruned 1 old backup(s): "+old) {
+		t.Errorf("said %q", out.String())
+	}
+
+	for args, says := range map[string]string{"--keep none": "positive integer", "--keep 0": "positive integer"} {
+		errs.Reset()
+		if code := Command(strings.Fields(args), env, &out, &errs); code != 1 || !strings.Contains(errs.String(), says) {
+			t.Errorf("%s: exit %d, %q", args, code, errs.String())
+		}
+	}
+	if code := Command(nil, func(string) string { return "" }, &out, &errs); code != 1 {
+		t.Errorf("without a database: exit %d", code)
+	}
+}
+
+// Half a dump must not stay: the next run would count it and prune a good one.
+func TestAFailedDumpLeavesNothingBehind(t *testing.T) {
+	fakeDump(t, 1)
+	dir := t.TempDir()
+	good := "learn-app-20200101-000000.dump"
+	if err := os.WriteFile(filepath.Join(dir, good), []byte("good"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errs strings.Builder
+	code := Command([]string{"--out", dir, "--keep", "1"}, func(string) string { return "postgres://u:secret@db.example.com/learn" }, &out, &errs)
+	if code != 1 || !strings.Contains(errs.String(), "server went away") || strings.Contains(errs.String(), "secret") {
+		t.Errorf("exit %d, %q", code, errs.String())
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 || entries[0].Name() != good {
+		t.Errorf("left behind: %v", entries)
+	}
+}

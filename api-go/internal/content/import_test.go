@@ -168,14 +168,27 @@ func TestImportArchivesWhatLeftAndBringsItBack(t *testing.T) {
 
 func TestImportLeavesTheOldVersionWhenTheNewOneIsRefused(t *testing.T) {
 	for name, change := range map[string]struct{ find, replace, says string }{
-		"the manifest breaks the schema": {"hue: teal", "hue: pink", "nothing was imported"},
-		"a lesson is missing":            {"modules/reef.md", "modules/sheet-bend.md", "nothing was imported"},
-		"a lesson is listed twice":       {"modules/reef.md", "modules/bowline.md", "duplicate lesson identity"},
+		"the manifest breaks the schema":  {"hue: teal", "hue: pink", "nothing was imported"},
+		"a lesson is missing":             {"modules/reef.md", "modules/sheet-bend.md", "nothing was imported"},
+		"a lesson is listed twice":        {"modules/reef.md", "modules/bowline.md", "duplicate lesson identity"},
+		"a module is listed twice":        {"badges:", "badges: #", "declared twice"},
+		"a lesson names an unknown track": {"modules/reef.md", "modules/lost.md", `track "nets" is not declared in course.yaml (declared tracks: rope)`},
+		"a rubric names an unknown track": {"modules/reef.md", "modules/graded.md", `names track "nets" which is not declared`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := newLibrary(t)
 			l.knots()
 			l.mustLoad()
+			l.write("modules/lost.md", "---\ntrack: nets\n---\n# Lost\n\nText.\n")
+			l.write("modules/graded.md", "# Graded\n\nText.\n\n```rubric\ncriteria:\n  - { name: Neat, max: 3, track: nets }\n```\n")
+			if name == "a module is listed twice" {
+				l.write("course.yaml", manifest+"  - id: basics\n    title: Again\n    lessons: [modules/lost.md]\n")
+				code, out := l.load()
+				if code != 1 || !strings.Contains(out, change.says) {
+					t.Errorf("exit %d, want 1 and %q in:\n%s", code, change.says, out)
+				}
+				return
+			}
 			l.write("course.yaml", strings.Replace(strings.Replace(manifest, "title: Knots", "title: Broken", 1), change.find, change.replace, 1))
 			code, out := l.load("--commit", "abc123")
 			if code != 1 || !strings.Contains(out, change.says) {
@@ -185,6 +198,21 @@ func TestImportLeavesTheOldVersionWhenTheNewOneIsRefused(t *testing.T) {
 			l.want("its lessons", l.one("select count(*) from lessons where archived_at is null"), "2")
 		})
 	}
+}
+
+func TestImportKeepsElectivesAndTheCourseOfABadge(t *testing.T) {
+	l := newLibrary(t)
+	l.knots()
+	l.write("course.yaml", strings.NewReplacer(
+		"required: [knots] }", "required: [knots], electives: { choose: 1, from: [sails, splices] } }",
+		"title: First knot,", "title: First knot, course: knots,",
+		"badges:\n", "badges:\n  - { slug: elsewhere, title: Elsewhere, course: not-here, criteria: { type: lessons_completed, count: 1 } }\n",
+	).Replace(manifest))
+	l.mustLoad("badges 2 created")
+	l.want("the electives", l.one("select electives_choose || ' of ' || array_to_string(electives_from, ',') from degrees"), "1 of sails,splices")
+	l.want("the badge's course", l.one("select c.slug from badges b join courses c on c.id = b.course_id where b.slug = 'first-knot'"), "knots")
+	l.want("a course not here yet", l.one("select course_id from badges where slug = 'elsewhere'"), "-")
+	l.mustLoad("degrees 0 created, 0 updated, 1 skipped", "badges 0 created, 0 updated, 2 skipped")
 }
 
 // A badge made in the app belongs to its admin: the import stops, whole, and says so.
