@@ -40,8 +40,6 @@ func fail(w http.ResponseWriter, err error) {
 
 type awardedNotice = progression.Notice
 
-func noAwards() awardedNotice { return progression.NoAwards() } // progress.ts's noAwards()
-
 // response key order = ProgressWriteRow (the RETURNING aliases) then awarded.
 type writeOut struct {
 	State        string        `json:"state"`
@@ -197,7 +195,7 @@ func writeHandler(pool *db.Pool) http.HandlerFunc {
 			return
 		}
 
-		out.Awarded = noAwards()
+		out.Awarded = progression.NoAwards()
 
 		if newState == "complete" && !wasComplete {
 			if _, err := tx.Exec(r.Context(),

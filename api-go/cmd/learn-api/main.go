@@ -249,7 +249,8 @@ func main() {
 		},
 	})(handler))
 
-	if err := http.ListenAndServe(addr, daylight.Learn.Pages(handler)); err != nil {
+	srv := &http.Server{Addr: addr, Handler: daylight.Learn.Pages(handler), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	if err := httpx.Serve(srv); err != nil {
 		log.Fatal(err)
 	}
 }

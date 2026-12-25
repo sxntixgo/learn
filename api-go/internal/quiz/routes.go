@@ -37,8 +37,6 @@ func fail(w http.ResponseWriter, err error) {
 // shape progress.ts, quiz.ts and submissions.ts all return).
 type awardedNotice = progression.Notice
 
-func noAwards() awardedNotice { return progression.NoAwards() } // quiz.ts's noAwards()
-
 type lessonRow struct {
 	ID, Slug, Kind string
 	Blocks         []byte

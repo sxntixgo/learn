@@ -57,8 +57,6 @@ func fail(w http.ResponseWriter, err error) {
 // submissions.ts all return); noAwards is "nothing was earned".
 type awardedNotice = progression.Notice
 
-func noAwards() awardedNotice { return progression.NoAwards() }
-
 // querier lets the child-row loaders run on the pool (plain reads) or on a tx
 // (inside a write), exactly as submissions.ts passes Pool | PoolClient.
 type querier interface {
@@ -532,7 +530,7 @@ func anchorError(blocks []any, annotations []anchor) string {
 			return "annotations[" + strconv.Itoa(i) + "]: block " + jsNum(a.blockIndex) +
 				" of this submission is not an annotatable code block."
 		}
-		lines := codeLineCount(source)
+		lines := content.CodeLineCount(source)
 		if a.endLine > float64(lines) {
 			return "annotations[" + strconv.Itoa(i) + "]: lines " + jsNum(a.startLine) + "-" + jsNum(a.endLine) +
 				" fall outside block " + jsNum(a.blockIndex) + ", which has " + strconv.Itoa(lines) + " lines."
@@ -549,17 +547,6 @@ func anchorsOfStudent(annotations []annotationInput) []anchor {
 		out = append(out, anchor{a.blockIndex, a.startLine, a.endLine})
 	}
 	return out
-}
-
-// codeLineCount counts source lines the way spa/src/lib/annotations.ts does —
-// a trailing newline does not add a line (shiki emits a final empty span; the
-// web splitter drops it).
-func codeLineCount(source string) int {
-	lines := strings.Split(source, "\n")
-	if len(lines) > 1 && lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	return max(1, len(lines))
 }
 
 // snapshotBlocks parses a jsonb array defensively: anything this function does
@@ -1146,7 +1133,7 @@ func submitHandler(pool *db.Pool) http.HandlerFunc {
 			}
 			// Nothing changed, so nothing was earned: a retried submit reports
 			// no awards, exactly as it emits no second activity event.
-			awarded := noAwards()
+			awarded := progression.NoAwards()
 			httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, submission, stored, storedRubricScores, &awarded))
 			return
 		}
