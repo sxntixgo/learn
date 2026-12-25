@@ -111,15 +111,6 @@ func TestAnchorErrorAgainstSnapshotBlocks(t *testing.T) {
 	}
 }
 
-func TestCodeLineCountDropsTrailingNewline(t *testing.T) {
-	if got := codeLineCount("a\nb\nc\n"); got != 3 {
-		t.Fatalf("trailing newline counted as a line: %d", got)
-	}
-	if got := codeLineCount(""); got != 1 { // Math.max(1, …) in TS
-		t.Fatalf("empty source: %d", got)
-	}
-}
-
 // ── grade-call annotations ────────────────────────────────────────────────
 
 func TestGradeAnnotationInputErrorReplyRules(t *testing.T) {

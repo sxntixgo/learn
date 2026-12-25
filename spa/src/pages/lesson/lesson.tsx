@@ -1,14 +1,23 @@
 import type { LoaderFunctionArgs } from 'react-router';
-import { Link, useLoaderData, useParams } from 'react-router';
+import { Link, useLoaderData, useNavigate, useParams } from 'react-router';
 import type { CourseDetail, CourseProgressSummary, Lesson, Submission } from '../../lib/api';
-import { fetchCourse, fetchCourseProgress, fetchLesson, fetchMe, fetchSubmission } from '../../lib/api';
+import {
+  fetchCourse,
+  fetchCourseProgress,
+  fetchLesson,
+  fetchMe,
+  fetchSubmission,
+} from '../../lib/api';
 import { withAuthRedirect } from '../../lib/require-auth';
 import type { components } from '../../lib/api-types';
 import type { AuthorAnnotationInput } from '../../lib/annotations';
 import { checkpointEyebrow } from '../../lib/quiz';
+import { PageHead } from '../../daylight/Shell';
+import { Icon } from '../../daylight/ui';
+import { lessonHref } from '../../lib/home';
 import AnnotatableCode from './AnnotatableCode';
 import Chart from './Chart';
-import { Contents, ContentsProvider, ContentsToggle, type ContentsModule } from './Contents';
+import { Contents, type ContentsModule } from './Contents';
 import ExercisePanel from './ExercisePanel';
 import Diagram from './Diagram';
 import Figure from './Figure';
@@ -17,7 +26,6 @@ import Quiz from './Quiz';
 import NotFoundPage from '../not-found';
 import { ProseHtml } from './prose-html';
 import { NO_BLOCKS, useHighlightedCodeBlocks } from './use-highlighted';
-import styles from './lesson.module.css';
 
 /*
  * THE LESSON READER (PL4/PL5 wide, P5/P6 narrow; PL6/P7 checkpoint). Ported
@@ -75,7 +83,9 @@ export async function lessonLoader({ params }: LoaderFunctionArgs): Promise<Less
   // version that existed when it was taken. Only a student who has never
   // started this exercise sees the live lesson at all. (web/page.tsx verbatim.)
   const submission =
-    lesson.kind === 'exercise' ? await withAuthRedirect(path, () => fetchSubmission(courseSlug, lesson.slug)) : null;
+    lesson.kind === 'exercise'
+      ? await withAuthRedirect(path, () => fetchSubmission(courseSlug, lesson.slug))
+      : null;
 
   // Only exercises need this — web fetched it unwrapped because a page that
   // got this far is authenticated; wrapped here so the SPA's loader still
@@ -87,7 +97,7 @@ export async function lessonLoader({ params }: LoaderFunctionArgs): Promise<Less
   // request. Degrades to absent (no panel, no mobile header) if the course
   // fetch comes back null — a reader can always still read.
   const [course, courseProgress] = await withAuthRedirect(path, () =>
-    Promise.all([fetchCourse(courseSlug), fetchCourseProgress(courseSlug)]),
+    Promise.all([fetchCourse(courseSlug), fetchCourseProgress(courseSlug)])
   );
 
   return { lesson, submission, meId: me?.id ?? null, course, courseProgress };
@@ -102,20 +112,51 @@ export default function LessonPage() {
   // Hooks run on every render of this route — including the notFound one,
   // where they see an empty block list (the same component instance serves
   // both, e.g. when a navigation lands on a missing lesson slug).
-  const blocks: Block[] = 'notFound' in data ? NO_BLOCKS : data.submission ? data.submission.snapshot : data.lesson.blocks;
+  const blocks: Block[] =
+    'notFound' in data
+      ? NO_BLOCKS
+      : data.submission
+        ? data.submission.snapshot
+        : data.lesson.blocks;
   const highlighted = useHighlightedCodeBlocks(blocks);
 
   if ('notFound' in data) {
     return <NotFoundPage />;
   }
+  const { lesson } = data;
+
+  // One lesson is one page: nothing (an answer, a draft, "Completed") carries over to the next.
+  return (
+    <LessonView
+      key={lesson.slug}
+      data={data}
+      courseSlug={courseSlug}
+      blocks={blocks}
+      highlighted={highlighted}
+    />
+  );
+}
+
+function LessonView({
+  data,
+  courseSlug,
+  blocks,
+  highlighted,
+}: {
+  data: Exclude<LessonData, { notFound: true }>;
+  courseSlug: string;
+  blocks: Block[];
+  highlighted: Record<string, string>;
+}) {
+  const navigate = useNavigate();
   const { lesson, submission, meId, course, courseProgress } = data;
 
   const contentsModules: ContentsModule[] =
-    course?.modules.map((mod) => ({
+    course?.modules.map((mod, index) => ({
       key: mod.key,
-      position: mod.position,
+      position: index + 1,
       title: mod.title,
-      lessons: mod.lessons.map((l) => ({ slug: l.slug, title: l.title, kind: l.kind })),
+      lessons: mod.lessons.map((l) => ({ slug: l.slug, title: l.title })),
     })) ?? [];
 
   const lessonStates = new Map((courseProgress?.lessons ?? []).map((l) => [l.slug, l.state]));
@@ -123,7 +164,9 @@ export default function LessonPage() {
   // Flattened in manifest order so the current lesson's overall position
   // ("6/12", P5's header) and its module ("MODULE 2", the back link) can be
   // read off one pass (web/page.tsx comment verbatim).
-  const flatLessons = contentsModules.flatMap((mod) => mod.lessons.map((l) => ({ ...l, module: mod })));
+  const flatLessons = contentsModules.flatMap((mod) =>
+    mod.lessons.map((l) => ({ ...l, module: mod }))
+  );
   const currentPosition = flatLessons.findIndex((l) => l.slug === lesson.slug);
   const currentModule = currentPosition >= 0 ? flatLessons[currentPosition]!.module : null;
   const totalLessons = flatLessons.length;
@@ -131,20 +174,19 @@ export default function LessonPage() {
   // artboard-spec §7 Q2: Checkpoint IS a quiz-kind lesson at this same route
   // — "CHECKPOINT · N QUESTIONS · PASS AT N" (PL6/P7) replaces the generic
   // "Lesson N · M min" eyebrow.
-  const quizBlock = lesson.kind === 'quiz' ? blocks.find((b): b is QuizBlock => b.type === 'quiz') : undefined;
+  const quizBlock =
+    lesson.kind === 'quiz' ? blocks.find((b): b is QuizBlock => b.type === 'quiz') : undefined;
 
-  const eyebrow = quizBlock
-    ? checkpointEyebrow(quizBlock.questions.length, quizBlock.pass)
-    : currentModule && lesson.estimateMinutes !== null
-      ? `Lesson ${currentPosition + 1} · ${lesson.estimateMinutes} min`
-      : currentModule
-        ? `Lesson ${currentPosition + 1}`
-        : null;
+  const facts = [
+    currentModule
+      ? `Module ${currentModule.position}, lesson ${currentPosition + 1} of ${totalLessons}`
+      : null,
+    quizBlock ? checkpointEyebrow(quizBlock.questions.length, quizBlock.pass) : null,
+    !quizBlock && lesson.estimateMinutes ? `${lesson.estimateMinutes} min` : null,
+  ].filter((fact) => fact !== null);
 
   // PL6/P7's own back link — to the PREVIOUS LESSON, not the module (web comment verbatim).
-  const previousLessonHref = lesson.prev
-    ? `/courses/${encodeURIComponent(courseSlug)}/lessons/${encodeURIComponent(lesson.prev.slug)}`
-    : undefined;
+  const previousLessonHref = lesson.prev ? lessonHref(courseSlug, lesson.prev.slug) : undefined;
 
   // artboard-spec §7 Q2: PL6/P7 show NO contents panel and no mobile header —
   // a focused lesson, not a destination with its own navigation chrome.
@@ -157,166 +199,142 @@ export default function LessonPage() {
   // the conservative default, not a copied artboard.
   const checkpointUngraded = isCheckpoint && lesson.progress?.state !== 'complete';
 
+  const done = lesson.progress?.state === 'complete';
+
   return (
-    <ContentsProvider>
-      <div className={styles.layout}>
-        {course && !isCheckpoint ? (
-          <Contents
-            courseSlug={courseSlug}
-            courseTitle={course.title}
-            modules={contentsModules}
-            lessonStates={lessonStates}
-            currentLessonSlug={lesson.slug}
-          />
-        ) : null}
-        <div className={styles.page}>
-          {course && currentModule && !isCheckpoint ? (
-            <div className={styles.mobileHeader}>
-              <div className={styles.mobileHeaderRow}>
-                <Link to={`/courses/${courseSlug}`} className={styles.mobileBack}>
-                  ← Module {currentModule.position}
-                </Link>
-                <span className={styles.mobileSpacer} />
-                <ContentsToggle variant="narrow" />
-                <span className={styles.mobileCount}>
-                  {currentPosition + 1}/{totalLessons}
-                </span>
-              </div>
-              <div
-                className={styles.mobileProgress}
-                role="img"
-                aria-label={`Lesson ${currentPosition + 1} of ${totalLessons}`}
-              >
-                <div
-                  className={styles.mobileProgressFill}
-                  style={{ width: `${totalLessons > 0 ? Math.round(((currentPosition + 1) / totalLessons) * 100) : 0}%` }}
-                />
-              </div>
+    <>
+      <PageHead
+        title={lesson.title}
+        sub={facts.join(', ')}
+        back={{
+          label: `Back to ${course?.title ?? 'the course'}`,
+          onClick: () => void navigate(`/courses/${encodeURIComponent(courseSlug)}`),
+        }}
+        aside={
+          course ? (
+            <Contents
+              courseSlug={courseSlug}
+              courseTitle={course.title}
+              modules={contentsModules}
+              lessonStates={lessonStates}
+              currentLessonSlug={lesson.slug}
+            />
+          ) : null
+        }
+      />
+      <div className="lesson">
+        <article className="dl-card">
+          {lesson.kind === 'exercise' ? (
+            <ExercisePanel
+              courseSlug={courseSlug}
+              lessonSlug={lesson.slug}
+              blocks={blocks}
+              highlighted={highlighted}
+              initialSubmission={submission}
+              progress={lesson.progress}
+              studentUserId={meId!}
+            />
+          ) : (
+            <div className="lessonbody">
+              {blocks.map((block, index) => {
+                if (block.type === 'prose') {
+                  // The API hands us HTML it parsed from our own markdown source.
+                  return <ProseHtml key={index} className="prose" html={block.html} />;
+                }
+                if (block.type === 'code') {
+                  // Design §9.4: the same block, two modes — this branch only
+                  // ever runs in "read" mode here (web comment verbatim).
+                  return (
+                    <div key={index} className="codeblock">
+                      <AnnotatableCode
+                        html={highlighted[String(index)] ?? ''}
+                        lang={block.lang ?? undefined}
+                        mode="read"
+                        authorAnnotations={(block as AnnotatedCodeBlock).annotations}
+                      />
+                    </div>
+                  );
+                }
+                if (block.type === 'quiz') {
+                  // Design §9.1: not markable — the Quiz component owns
+                  // scoring and completion for this lesson entirely through
+                  // the .../quiz endpoint, never through MarkCompleteButton.
+                  return (
+                    <Quiz
+                      key={index}
+                      courseSlug={courseSlug}
+                      lessonSlug={lesson.slug}
+                      quiz={block}
+                      progress={lesson.progress}
+                      previousLessonHref={previousLessonHref}
+                    />
+                  );
+                }
+                if (block.type === 'chart') {
+                  return (
+                    <Chart
+                      key={index}
+                      kind={block.kind}
+                      caption={block.caption}
+                      data={block.data}
+                    />
+                  );
+                }
+                if (block.type === 'diagram') {
+                  return <Diagram key={index} source={block.source} caption={block.caption} />;
+                }
+                if (block.type === 'figure') {
+                  return <Figure key={index} svg={block.svg} caption={block.caption} />;
+                }
+                // block.type === 'rubric' — nothing to grade outside an
+                // exercise; rendered as nothing rather than crashed on.
+                return null;
+              })}
             </div>
-          ) : null}
-          <article>
-            {isCheckpoint ? (
-              // PL6/P7's "← THE BASE CASE" — the previous LESSON, not the
-              // module — in place of the contents toggle a non-quiz lesson
-              // shows here, since there is no panel to toggle.
-              previousLessonHref ? (
-                <Link to={previousLessonHref} className={styles.checkpointBack}>
-                  ← {lesson.prev!.title}
-                </Link>
-              ) : null
-            ) : course ? (
-              <ContentsToggle variant="wide" />
-            ) : null}
-            {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
-            <h1 className={styles.title}>{lesson.title}</h1>
-            <div className={styles.titleRule} />
-            {lesson.kind === 'exercise' ? (
-              <ExercisePanel
+          )}
+
+          {/*
+           * PL6/P7 show nothing below CHECK ANSWERS / RETRY-LESSON (web
+           * comment verbatim). Both reappear once the checkpoint is passed.
+           */}
+          {/* A quiz or an exercise says itself how it gets done. */}
+          {lesson.kind !== 'lesson' && !done ? null : (
+            <div className="lessonend">
+              <MarkCompleteButton
                 courseSlug={courseSlug}
                 lessonSlug={lesson.slug}
-                blocks={blocks}
-                highlighted={highlighted}
-                initialSubmission={submission}
+                kind={lesson.kind}
                 progress={lesson.progress}
-                studentUserId={meId!}
               />
-            ) : (
-              <div className={styles.body}>
-                {blocks.map((block, index) => {
-                  if (block.type === 'prose') {
-                    // The API hands us HTML it parsed from our own markdown source.
-                    return (
-                      <ProseHtml key={index} className={styles.prose} html={block.html} />
-                    );
-                  }
-                  if (block.type === 'code') {
-                    // Design §9.4: the same block, two modes — this branch only
-                    // ever runs in "read" mode here (web comment verbatim).
-                    return (
-                      <div key={index} className={styles.code}>
-                        <AnnotatableCode
-                          html={highlighted[String(index)] ?? ''}
-                          lang={block.lang ?? undefined}
-                          mode="read"
-                          authorAnnotations={(block as AnnotatedCodeBlock).annotations}
-                        />
-                      </div>
-                    );
-                  }
-                  if (block.type === 'quiz') {
-                    // Design §9.1: not markable — the Quiz component owns
-                    // scoring and completion for this lesson entirely through
-                    // the .../quiz endpoint, never through MarkCompleteButton.
-                    return (
-                      <Quiz
-                        key={index}
-                        courseSlug={courseSlug}
-                        lessonSlug={lesson.slug}
-                        quiz={block}
-                        progress={lesson.progress}
-                        previousLessonHref={previousLessonHref}
-                      />
-                    );
-                  }
-                  if (block.type === 'chart') {
-                    return <Chart key={index} kind={block.kind} caption={block.caption} data={block.data} />;
-                  }
-                  if (block.type === 'diagram') {
-                    return <Diagram key={index} source={block.source} caption={block.caption} />;
-                  }
-                  if (block.type === 'figure') {
-                    return <Figure key={index} svg={block.svg} caption={block.caption} />;
-                  }
-                  // block.type === 'rubric' — nothing to grade outside an
-                  // exercise; rendered as nothing rather than crashed on.
-                  return null;
-                })}
-              </div>
-            )}
-
-            {/*
-             * PL6/P7 show nothing below CHECK ANSWERS / RETRY-LESSON (web
-             * comment verbatim). Both reappear once the checkpoint is passed.
-             */}
-            {checkpointUngraded ? null : (
-              <div className={styles.progress}>
-                <MarkCompleteButton
-                  courseSlug={courseSlug}
-                  lessonSlug={lesson.slug}
-                  kind={lesson.kind}
-                  progress={lesson.progress}
-                />
-              </div>
-            )}
-
-            {!checkpointUngraded && (lesson.prev || lesson.next) ? (
-              <nav className={styles.nav} aria-label="Lesson navigation">
-                {lesson.prev ? (
-                  <Link
-                    to={`/courses/${encodeURIComponent(courseSlug)}/lessons/${encodeURIComponent(lesson.prev.slug)}`}
-                    className={styles.navLink}
-                  >
-                    <span className={styles.navLabel}>Previous</span>
-                    <span className={styles.navTitle}>{lesson.prev.title}</span>
-                  </Link>
-                ) : (
-                  <span />
-                )}
-                {lesson.next ? (
-                  <Link
-                    to={`/courses/${encodeURIComponent(courseSlug)}/lessons/${encodeURIComponent(lesson.next.slug)}`}
-                    className={`${styles.navLink} ${styles.navNext}`}
-                  >
-                    <span className={styles.navLabel}>Next</span>
-                    <span className={styles.navTitle}>{lesson.next.title}</span>
-                  </Link>
-                ) : null}
-              </nav>
+            </div>
+          )}
+        </article>
+        {!checkpointUngraded && (lesson.prev || lesson.next) ? (
+          <nav className="lessonnav" aria-label="Lesson navigation">
+            {lesson.prev ? (
+              <Link to={lessonHref(courseSlug, lesson.prev.slug)} className="dl-btn on-ground">
+                <Icon name="back" />
+                <span>
+                  <span className="dl-sr">Previous lesson: </span>
+                  {lesson.prev.title}
+                </span>
+              </Link>
             ) : null}
-          </article>
-        </div>
+            {lesson.next ? (
+              <Link
+                to={lessonHref(courseSlug, lesson.next.slug)}
+                className={done ? 'dl-btn is-primary next' : 'dl-btn on-ground next'}
+              >
+                <span>
+                  <span className="dl-sr">Next lesson: </span>
+                  {lesson.next.title}
+                </span>
+                <Icon name="right" />
+              </Link>
+            ) : null}
+          </nav>
+        ) : null}
       </div>
-    </ContentsProvider>
+    </>
   );
 }
-

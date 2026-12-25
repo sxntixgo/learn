@@ -186,7 +186,10 @@ export default function AnnotatableCode({
   // always interactive — a teacher can flag any line, even one with nothing
   // on it yet.
   const interactive =
-    effectiveMode === 'annotate' || effectiveMode === 'grade' || topLevel.length > 0 || orphanedTopLevel.length > 0;
+    effectiveMode === 'annotate' ||
+    effectiveMode === 'grade' ||
+    topLevel.length > 0 ||
+    orphanedTopLevel.length > 0;
 
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -395,7 +398,9 @@ export default function AnnotatableCode({
   function startReply(annotation: Annotation) {
     setDraft('');
     setComposer({ kind: 'reply', parentId: annotation.id, range: annotation.range });
-    setStatus(`Replying to ${originLabel(annotation)}'s annotation on ${describeRange(annotation.range)}.`);
+    setStatus(
+      `Replying to ${originLabel(annotation)}'s annotation on ${describeRange(annotation.range)}.`
+    );
   }
 
   function deleteAnnotation(annotation: Annotation) {
@@ -466,7 +471,12 @@ export default function AnnotatableCode({
           }}
         />
         <div className={styles.composerActions}>
-          <button type="button" className={styles.primaryButton} onClick={saveComposer} disabled={!draft.trim()}>
+          <button
+            type="button"
+            className={styles.primaryButton}
+            onClick={saveComposer}
+            disabled={!draft.trim()}
+          >
             {isReply ? 'Save reply' : isFlag ? 'Save flag' : 'Save annotation'}
           </button>
           <button type="button" className={styles.button} onClick={cancelComposer}>
@@ -492,15 +502,19 @@ export default function AnnotatableCode({
     >
       <header className={styles.header}>
         <h2 className={styles.headerTitle} id={headerId}>
-          {mode === 'annotate' ? 'Code to annotate' : mode === 'grade' ? 'Code under review' : 'Code'}
+          {mode === 'annotate'
+            ? 'Code to annotate'
+            : mode === 'grade'
+              ? 'Code under review'
+              : 'Code'}
           {lang ? <span className={styles.langChip}>{lang}</span> : null}
         </h2>
         {interactive ? (
           <p className={styles.headerHint}>
             {readOnly
-              ? `Submitted — ${topLevel.length} annotation${topLevel.length === 1 ? '' : 's'}. Select a line to hear what is on it.`
+              ? `Submitted, ${topLevel.length} annotation${topLevel.length === 1 ? '' : 's'}. Select a line to hear what is on it.`
               : effectiveMode === 'annotate'
-                ? 'Select a line, then add a note. Arrow keys move; Shift+Arrow selects a range.'
+                ? 'Select a line, then add a note. Arrow keys move, Shift and an arrow key select more lines.'
                 : effectiveMode === 'grade'
                   ? 'Reply under any comment, or select a line to flag one the student missed.'
                   : `${topLevel.length} annotation${topLevel.length === 1 ? '' : 's'}. Select a line to hear what is on it.`}
@@ -540,7 +554,11 @@ export default function AnnotatableCode({
                   onClick={
                     interactive
                       ? (event) => {
-                          if (!event.currentTarget.ownerDocument.defaultView?.getSelection()?.isCollapsed) return;
+                          if (
+                            !event.currentTarget.ownerDocument.defaultView?.getSelection()
+                              ?.isCollapsed
+                          )
+                            return;
                           activate(line);
                         }
                       : undefined
@@ -576,7 +594,10 @@ export default function AnnotatableCode({
                       {line}
                     </span>
                   )}
-                  <code className={styles.lineCode} dangerouslySetInnerHTML={{ __html: lineHtml }} />
+                  <code
+                    className={styles.lineCode}
+                    dangerouslySetInnerHTML={{ __html: lineHtml }}
+                  />
                 </div>
 
                 {cards.map((annotation) => {
@@ -601,15 +622,27 @@ export default function AnnotatableCode({
                         aria-label={`${originLabel(annotation)}'s annotation on ${describeRange(annotation.range)}`}
                       >
                         <p className={styles.cardMeta}>
-                          <span className={styles.cardRange}>{formatRangeLabel(annotation.range)}</span>
+                          <span className={styles.cardRange}>
+                            {formatRangeLabel(annotation.range)}
+                          </span>
                           <span className={styles.cardOrigin}>{originLabel(annotation)}</span>
-                          {annotation.track ? <span className={styles.cardTrack}>{annotation.track}</span> : null}
+                          {annotation.track ? (
+                            <span className={styles.cardTrack}>{annotation.track}</span>
+                          ) : null}
                         </p>
                         <p className={styles.cardBody}>{annotation.body}</p>
                         {annotation.origin === 'student' && effectiveMode === 'annotate' ? (
                           <p className={styles.cardActions}>
-                            <button type="button" className={styles.button} onClick={() => startEdit(annotation)}>
-                              Edit<span className={styles.srOnly}> annotation on {describeRange(annotation.range)}</span>
+                            <button
+                              type="button"
+                              className={styles.button}
+                              onClick={() => startEdit(annotation)}
+                            >
+                              Edit
+                              <span className={styles.srOnly}>
+                                {' '}
+                                annotation on {describeRange(annotation.range)}
+                              </span>
                             </button>
                             <button
                               type="button"
@@ -617,7 +650,10 @@ export default function AnnotatableCode({
                               onClick={() => deleteAnnotation(annotation)}
                             >
                               Delete
-                              <span className={styles.srOnly}> annotation on {describeRange(annotation.range)}</span>
+                              <span className={styles.srOnly}>
+                                {' '}
+                                annotation on {describeRange(annotation.range)}
+                              </span>
                             </button>
                           </p>
                         ) : null}
@@ -629,8 +665,16 @@ export default function AnnotatableCode({
                          */}
                         {canReply ? (
                           <p className={styles.cardActions}>
-                            <button type="button" className={styles.button} onClick={() => startReply(annotation)}>
-                              Reply<span className={styles.srOnly}> to the annotation on {describeRange(annotation.range)}</span>
+                            <button
+                              type="button"
+                              className={styles.button}
+                              onClick={() => startReply(annotation)}
+                            >
+                              Reply
+                              <span className={styles.srOnly}>
+                                {' '}
+                                to the annotation on {describeRange(annotation.range)}
+                              </span>
                             </button>
                           </p>
                         ) : null}
@@ -646,7 +690,9 @@ export default function AnnotatableCode({
                               >
                                 <p className={styles.cardMeta}>
                                   <span className={styles.cardOrigin}>{originLabel(reply)}</span>
-                                  {reply.pending ? <span className={styles.cardPending}>Not sent yet</span> : null}
+                                  {reply.pending ? (
+                                    <span className={styles.cardPending}>Not sent yet</span>
+                                  ) : null}
                                 </p>
                                 <p className={styles.cardBody}>{reply.body}</p>
                               </article>
@@ -656,7 +702,9 @@ export default function AnnotatableCode({
                       ) : null}
 
                       {replyParentId === annotation.id ? (
-                        <div className={styles.cardSlot}>{renderComposer(annotation.range, null)}</div>
+                        <div className={styles.cardSlot}>
+                          {renderComposer(annotation.range, null)}
+                        </div>
                       ) : null}
                     </div>
                   );
@@ -762,7 +810,9 @@ export default function AnnotatableCode({
                   className={styles.primaryButton}
                   onClick={() => openComposer({ start: focusLine, end: focusLine })}
                 >
-                  {effectiveMode === 'grade' ? `Flag line ${focusLine}` : `Annotate line ${focusLine}`}
+                  {effectiveMode === 'grade'
+                    ? `Flag line ${focusLine}`
+                    : `Annotate line ${focusLine}`}
                 </button>
               </div>
             </>
@@ -778,7 +828,8 @@ export default function AnnotatableCode({
          */
         <section className={styles.orphans} aria-label="Annotations that no longer match this code">
           <h3 className={styles.orphansTitle}>
-            {orphanedTopLevel.length} annotation{orphanedTopLevel.length === 1 ? '' : 's'} no longer match this code
+            {orphanedTopLevel.length} annotation{orphanedTopLevel.length === 1 ? '' : 's'} no longer
+            match this code
           </h3>
           {orphanedTopLevel.map((annotation) => (
             <article key={annotation.id} className={styles.card} data-origin={annotation.origin}>

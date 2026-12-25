@@ -1,0 +1,378 @@
+/* Daylight: what the shell and the overlays need on top of daylight.css. */
+.dl-shell > .dl-sidebar {
+  position: sticky;
+  top: 16px;
+  height: calc(100vh - 32px);
+  height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.dl-main {
+  outline: none;
+  max-width: 100%;
+}
+.dl-sidebar .dl-appbtn {
+  width: 100%;
+}
+.dl-navhead {
+  padding: 20px 12px 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.dl-nav {
+  flex: none;
+}
+.dl-nav > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dl-spacer {
+  flex: 1;
+  min-height: 12px;
+}
+.dl-seg > [aria-checked='true'] {
+  background: var(--selected) !important;
+  color: var(--accent-text);
+  font-weight: 600;
+  box-shadow: var(--shadow-selected);
+}
+.dl-seg,
+.dl-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dl-seg > button,
+.dl-tabs > button {
+  flex: none;
+  white-space: nowrap;
+}
+.dl-seg.is-wrap {
+  flex-wrap: wrap;
+}
+.dl-seg.is-large > button {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 16px;
+}
+.dl-pagehead .dl-search {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+.dl-pagehead .dl-search .dl-input,
+.dl-pagehead .dl-btn {
+  min-height: 48px;
+}
+.dl-pagehead .dl-search .dl-icon {
+  top: 13px;
+}
+.dl-pagehead h1 {
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.dl-headrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dl-headrow > div {
+  min-width: 0;
+}
+.dl-iconbtn.on-ground {
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.dl-pagehead .dl-iconbtn.on-ground {
+  width: 48px;
+  height: 48px;
+}
+.dl-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.dl-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 24px;
+  align-items: start;
+}
+.dl-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  min-height: 60px;
+  padding: 8px 0;
+}
+.dl-setting + .dl-setting {
+  border-top: 1px solid var(--line);
+}
+.dl-setting > :first-child {
+  flex: 1 1 180px;
+  font-weight: 500;
+}
+.dl-setting small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.dl-setting > .dl-select {
+  flex: 0 1 220px;
+  width: 220px;
+}
+.dl-mark {
+  background: var(--accent-soft);
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+.dl-link {
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.dl-link:hover {
+  text-decoration: underline;
+}
+.dl-hide {
+  visibility: hidden;
+}
+
+/* Overlays */
+.dl-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--scrim);
+  display: grid;
+  animation: dl-fade var(--motion-base) var(--ease-out);
+}
+.dl-overlay.is-dialog {
+  place-items: center;
+  padding: 24px;
+}
+.dl-overlay.is-panel {
+  justify-items: end;
+  padding: 16px;
+}
+.dl-overlay.is-sidebar {
+  justify-items: start;
+  padding: 16px;
+}
+.dl-overlay.is-sheet {
+  align-items: end;
+}
+.dl-overlay > * {
+  outline: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dl-overlay > .dl-dialog {
+  max-height: calc(100dvh - 48px);
+}
+.dl-overlay > .dl-panel,
+.dl-overlay > .dl-sidebar {
+  height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 32px);
+}
+.dl-overlay > .dl-sheet {
+  max-height: 88dvh;
+  padding-bottom: max(34px, env(safe-area-inset-bottom));
+}
+.dl-overlay.is-page {
+  padding: 0;
+  background: var(--ground);
+}
+.dl-overlay.is-page > .dl-panel {
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--ground);
+  padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+}
+@keyframes dl-fade {
+  from {
+    opacity: 0;
+  }
+}
+.dl-menu.is-floating {
+  position: fixed;
+  z-index: 70;
+  max-height: min(480px, calc(100dvh - 24px));
+  max-width: calc(100vw - 24px);
+  overflow-y: auto;
+}
+.dl-menu [role^='menuitem'] > .end {
+  margin-left: auto;
+  color: inherit;
+}
+.dl-menu [aria-checked='true'] .dl-icon,
+.dl-menu [aria-current='true'] .dl-icon {
+  color: currentColor;
+}
+.dl-menu .dl-appicon {
+  flex: none;
+}
+.dl-appicon {
+  display: block;
+  flex: none;
+}
+.dl-apps > a {
+  min-height: 52px;
+}
+.dl-toasts {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 100;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+
+/* Sign-in */
+.dl-signin {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.dl-signin > main {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px;
+  border-radius: 32px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.dl-signin header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 26px;
+}
+.dl-signin h1 {
+  margin: 16px 0 0;
+  font-size: 30px;
+  line-height: 36px;
+  letter-spacing: -0.025em;
+  outline: none;
+}
+.dl-signin .dl-note > p {
+  margin: 0;
+}
+.dl-signin main > .dl-note {
+  margin-bottom: 16px;
+}
+.dl-signin form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dl-signin .dl-input {
+  min-height: 50px;
+}
+.dl-signin .last {
+  margin: 20px 0 0;
+  text-align: center;
+  color: var(--text-muted);
+}
+.dl-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 20px 0 16px;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.dl-or::before,
+.dl-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* Phone */
+.dl-dock {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.dl-dock > * {
+  pointer-events: auto;
+}
+.dl-dock > .dl-phonebar {
+  flex: 1;
+  min-width: 0;
+}
+.dl-dock .dl-fab {
+  box-shadow: var(--shadow-float);
+}
+.dl-dock > .slot {
+  display: contents;
+}
+@media (max-width: 999.98px) {
+  .dl-main {
+    padding: 8px 8px 12px;
+  }
+}
+@media (max-width: 719.98px) {
+  .dl-shell {
+    display: block;
+    padding: 0;
+  }
+  .dl-main {
+    padding: max(12px, env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  .dl-pagehead {
+    gap: 8px;
+  }
+  .dl-pagehead h1 {
+    font-size: 30px;
+    line-height: 36px;
+  }
+  .dl-pagehead .dl-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .dl-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .dl-stack {
+    gap: 14px;
+  }
+  .dl-card {
+    padding: 16px 18px;
+  }
+  .dl-signin {
+    padding: 16px;
+  }
+  .dl-signin > main {
+    padding: 32px 24px;
+  }
+  .dl-toasts {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}

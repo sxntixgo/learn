@@ -47,9 +47,12 @@ export function issuerLabel(invite: Invite): string {
  * paid a unit of budget for it.
  */
 export function inviteScopeLabel(invite: Invite): string {
-  const where = invite.kind === 'course' ? `Course: ${invite.courseTitle ?? invite.courseSlug ?? 'unknown'}` : 'Platform';
+  const where =
+    invite.kind === 'course'
+      ? `Course: ${invite.courseTitle ?? invite.courseSlug ?? 'unknown'}`
+      : 'Platform';
   const account = invite.createsAccount ? 'creates an account' : 'existing account';
-  return `${where} · ${account}`;
+  return `${where}, ${account}`;
 }
 
 /**
@@ -117,7 +120,9 @@ export function auditDetail(entry: AuditEntry): string {
   const parts: string[] = [];
   for (const [key, value] of Object.entries(meta)) {
     if (value === null || value === undefined || value === '') continue;
-    parts.push(`${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`);
+    parts.push(
+      `${key}: ${Array.isArray(value) ? value.join(' and ') : typeof value === 'object' ? JSON.stringify(value) : String(value)}`
+    );
   }
-  return parts.join(' · ');
+  return parts.join(', ');
 }

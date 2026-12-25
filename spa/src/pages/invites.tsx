@@ -1,10 +1,16 @@
 import { useLoaderData } from 'react-router';
-import { AuthRequiredError, fetchCourses, fetchInvites, fetchIsTeacher, fetchMe } from '../lib/api';
-import type { CourseSummary, Invite, Me } from '../lib/api';
+import {
+  AuthRequiredError,
+  fetchManageableCourses,
+  fetchInvites,
+  fetchIsTeacher,
+  fetchMe,
+} from '../lib/api';
+import type { CourseManageSummary, Invite, Me } from '../lib/api';
 import { withAuthRedirect } from '../lib/require-auth';
 import InviteForm from './InviteForm';
 import InviteList from './InviteList';
-import styles from './invites.module.css';
+import { PageHead } from '../daylight/Shell';
 
 /*
  * INVITATIONS — /invites. Ported from web/app/invites/page.tsx. A teacher
@@ -16,16 +22,21 @@ import styles from './invites.module.css';
  * the audience probes and this loader without breaking the rest of the page.
  */
 
-type InvitesData = { me: Me; invites: Invite[]; isTeacher: boolean; courses: CourseSummary[] };
+type InvitesData = {
+  me: Me;
+  invites: Invite[];
+  isTeacher: boolean;
+  courses: CourseManageSummary[];
+};
 
 export async function invitesLoader(): Promise<InvitesData> {
   const [me, invites, isTeacher] = await withAuthRedirect('/invites', () =>
-    Promise.all([fetchMe(), fetchInvites(200), fetchIsTeacher()]),
+    Promise.all([fetchMe(), fetchInvites(200), fetchIsTeacher()])
   );
-  let courses: CourseSummary[] = [];
+  let courses: CourseManageSummary[] = [];
   if (isTeacher) {
     try {
-      courses = await fetchCourses();
+      courses = await fetchManageableCourses();
     } catch (err) {
       if (!(err instanceof AuthRequiredError)) throw err;
     }
@@ -36,30 +47,20 @@ export async function invitesLoader(): Promise<InvitesData> {
 export default function InvitesPage() {
   const { me, invites, isTeacher, courses } = useLoaderData() as InvitesData;
   return (
-    <div className={styles.page}>
-      <div className={styles.heading}>
-        <h1 className={styles.title}>Invitations</h1>
-      </div>
-      <p className={styles.intro}>
-        Registration on this instance is by invitation only. One link both registers the person and enrols them in
-        the course it names.
-      </p>
-      <section className={styles.section} aria-labelledby="invite-form-heading">
-        <h2 className={styles.sectionTitle} id="invite-form-heading">
-          New invitation
-        </h2>
+    <>
+      <PageHead title="Invitations" sub="Nobody can register without one" />
+      <section className="dl-card" aria-labelledby="invite-form-heading">
+        <h2 id="invite-form-heading">New invitation</h2>
         <InviteForm
           courses={courses}
           canInviteToCourse={isTeacher}
           remainingBudget={isTeacher ? me.inviteBudget : null}
         />
       </section>
-      <section className={styles.section} aria-labelledby="invite-list-heading">
-        <h2 className={styles.sectionTitle} id="invite-list-heading">
-          {isTeacher ? 'Your invitations' : 'Every invitation'}
-        </h2>
+      <section className="dl-card" aria-labelledby="invite-list-heading">
+        <h2 id="invite-list-heading">{isTeacher ? 'Your invitations' : 'Every invitation'}</h2>
         <InviteList invites={invites} timezone={me.timezone} />
       </section>
-    </div>
+    </>
   );
 }

@@ -8,19 +8,23 @@ import type { E2eFixtures } from '../fixtures.ts';
  * that always signed in as the right role for the page it was testing never
  * saw either.
  */
-const fixtures: E2eFixtures = JSON.parse(readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'));
+const fixtures: E2eFixtures = JSON.parse(
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
+);
 
 test.describe.configure({ mode: 'serial' });
 
 async function signIn(page: Page, email: string, password: string, next: string) {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Username').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/^(?!.*\/login\?).*$/);
 }
 
-test('an admin landing on the catalog is told why, not bounced between two pages', async ({ page }) => {
+test('an admin landing on the catalog is told why, not bounced between two pages', async ({
+  page,
+}) => {
   // THE BUG: `course:list` is student-only (§5.1 — operator accounts have no
   // learner surface), so the catalog 403s for an admin. The web client mapped
   // 401 and 403 to the same outcome, so it redirected to /login; /login found
@@ -49,7 +53,7 @@ test('the no-access page offers somewhere the account can actually go', async ({
 
   // Derived from capability probes, not roles — /api/v1/me carries none, and
   // the endpoint that does is itself student-only.
-  const admin = page.getByRole('link', { name: 'Administration' });
+  const admin = page.locator('main').getByRole('link', { name: 'Admin' });
   await expect(admin).toBeVisible();
   await admin.click();
   await expect(page).toHaveURL(/\/admin\/people$/);
@@ -64,7 +68,10 @@ test('a student is unaffected — the catalog still opens', async ({ page }) => 
   await expect(page).not.toHaveURL(/no-access|login/);
 });
 
-test('the session survives navigation — one cookie covering the whole site', async ({ page, context }) => {
+test('the session survives navigation — one cookie covering the whole site', async ({
+  page,
+  context,
+}) => {
   // The defect this spec was written for: rotating refresh tokens no client
   // spent, so the access cookie simply expired after fifteen minutes and the
   // session was over. Server-side sessions remove both halves of that design:
@@ -90,7 +97,9 @@ test('the session survives navigation — one cookie covering the whole site', a
 
   await expect(page).not.toHaveURL(/login/);
   const after = (await context.cookies()).find((c) => c.name === 'session');
-  expect(after?.value, 'an ordinary request does not rotate the session').toBe(sessionCookie?.value);
+  expect(after?.value, 'an ordinary request does not rotate the session').toBe(
+    sessionCookie?.value
+  );
 });
 
 test('a signed-out visitor still goes to sign in, not to no-access', async ({ page }) => {
@@ -100,5 +109,5 @@ test('a signed-out visitor still goes to sign in, not to no-access', async ({ pa
   await page.goto('/');
   await expect(page).toHaveURL(/\/login/);
   await expect(page).not.toHaveURL(/no-access/);
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to Learn App' })).toBeVisible();
 });

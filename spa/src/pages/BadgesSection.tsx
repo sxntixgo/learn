@@ -30,7 +30,7 @@
 import type { BadgeProgress, ProfileBadge } from '../lib/api';
 import { formatAwardedAt } from '../lib/badges';
 import BadgeShelf from './BadgeShelf';
-import styles from './badges.module.css';
+import { Icon } from '../daylight/ui';
 
 export interface BadgesSectionProps {
   /** Earned + locked, present only when this viewer IS the profile's owner. */
@@ -75,47 +75,37 @@ export function badgesSectionHasContent({ ownerBadges, publicBadges }: BadgesSou
 }
 
 export default function BadgesSection({ ownerBadges, publicBadges, timezone }: BadgesSectionProps) {
-  // The richer, owner-only view: earned and locked both, via BadgeShelf —
-  // the component this page absorbed unchanged from the old dashboard.
   if (ownerBadges !== null) {
-    const earnedCount = ownerBadges.filter((badge) => badge.earned).length;
     return (
       <>
-        {/*
-         * PL9/P9's own eyebrow — "3 OF 9" — is a real tally, not a fixed
-         * string: only the owner has a denominator at all, since nobody
-         * else's payload carries the badges they have NOT earned.
-         */}
-        <p className={styles.tally}>
-          {earnedCount} of {ownerBadges.length}
+        {/* How many you have, and of how many: the shelf shows the locked ones too. */}
+        <p className="dl-muted">
+          {ownerBadges.filter((badge) => badge.earned).length} of {ownerBadges.length} earned
         </p>
         <BadgeShelf badges={ownerBadges} timezone={timezone} />
       </>
     );
   }
-
-  // The public view: earned only, one visual state. Still built from
-  // badges.module.css's earned card — solid border, filled seal, "Earned" —
-  // so a stranger's badge list and the owner's earned tiles never disagree
-  // about what "earned" looks like.
-  const badges = publicBadges ?? [];
   return (
-    <ul className={styles.grid}>
-      {badges.map((badge) => {
+    <ul className="coursegrid">
+      {(publicBadges ?? []).map((badge) => {
         const awardedAt = formatAwardedAt(badge.awardedAt, timezone);
         return (
-          <li key={badge.slug} className={styles.cardEarned}>
-            <div className={styles.head}>
-              <span className={styles.sealEarned} aria-hidden="true" />
-              <h3 className={styles.title}>{badge.title}</h3>
-            </div>
-            <p className={styles.status}>Earned</p>
-            {badge.description ? <p className={styles.description}>{badge.description}</p> : null}
-            {awardedAt !== null ? (
-              <p className={styles.awarded}>
-                <time dateTime={badge.awardedAt ?? undefined}>{awardedAt}</time>
+          <li key={badge.slug} className="dl-card award">
+            <Icon name="star" className="is-earned" />
+            <div className="grow">
+              <h3>{badge.title}</h3>
+              {badge.description ? <p>{badge.description}</p> : null}
+              <p className="dl-muted small">
+                Earned
+                {awardedAt !== null ? (
+                  <>
+                    {' '}
+                    <time dateTime={badge.awardedAt ?? undefined}>{awardedAt}</time>
+                  </>
+                ) : null}
               </p>
-            ) : null}
+            </div>
           </li>
         );
       })}

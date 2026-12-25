@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatActivityLine, formatOccurredAt, formatRelativeTime } from './activity';
+import { describeActivity, formatOccurredAt, formatRelativeTime } from './activity';
 import type { ActivityEvent } from './api';
 
 const COURSE = { slug: 'claude-code-docs', title: 'Claude Code Docs' };
@@ -15,10 +15,14 @@ function event(overrides: Partial<ActivityEvent> = {}): ActivityEvent {
   };
 }
 
-describe('formatActivityLine', () => {
+describe('describeActivity', () => {
   it('describes a completed lesson and links to it', () => {
-    const line = formatActivityLine(event({ type: 'lesson_completed' }));
-    expect(line.text).toBe('Completed “Getting started” in Claude Code Docs');
+    const line = describeActivity(event({ type: 'lesson_completed' }));
+    expect(line).toMatchObject({
+      action: 'Completed',
+      title: 'Getting started',
+      course: 'Claude Code Docs',
+    });
     expect(line.href).toBe('/courses/claude-code-docs/lessons/getting-started');
   });
 
@@ -34,31 +38,32 @@ describe('formatActivityLine', () => {
       'badge_awarded',
     ];
     for (const type of types) {
-      const line = formatActivityLine(event({ type }));
-      expect(line.text.length).toBeGreaterThan(0);
+      const line = describeActivity(event({ type }));
+      expect(line.action.length).toBeGreaterThan(0);
     }
   });
 
   it('links only when a lesson is present (course-only events do not link)', () => {
-    const enrolled = formatActivityLine(event({ type: 'course_enrolled', lesson: null }));
+    const enrolled = describeActivity(event({ type: 'course_enrolled', lesson: null }));
     expect(enrolled.href).toBeNull();
-    expect(enrolled.text).toContain('Claude Code Docs');
+    expect(enrolled).toMatchObject({ title: 'Claude Code Docs', course: null });
   });
 
   it('renders sensibly when course and lesson are both null (degree/badge events)', () => {
-    const line = formatActivityLine(event({ type: 'degree_earned', course: null, lesson: null }));
-    expect(line.text).toBe('Earned a degree');
+    const line = describeActivity(event({ type: 'degree_earned', course: null, lesson: null }));
+    expect(line).toMatchObject({ action: 'Earned a degree', title: null });
     expect(line.href).toBeNull();
   });
 
   it('degrades an unrecognised type to a readable generic line instead of throwing', () => {
-    const line = formatActivityLine(event({ type: 'mystery_event' as ActivityEvent['type'] }));
-    expect(line.text).toContain('Mystery event');
-    expect(line.text).not.toContain('undefined');
+    const line = describeActivity(event({ type: 'mystery_event' as ActivityEvent['type'] }));
+    expect(line.action).toBe('Mystery event');
   });
 
   it('never crashes when course/lesson are null for a normally-lesson-scoped type', () => {
-    expect(() => formatActivityLine(event({ type: 'exercise_submitted', course: null, lesson: null }))).not.toThrow();
+    expect(() =>
+      describeActivity(event({ type: 'exercise_submitted', course: null, lesson: null }))
+    ).not.toThrow();
   });
 });
 

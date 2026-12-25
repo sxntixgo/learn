@@ -1,4 +1,3 @@
-
 /*
  * The five visibility toggles, the noindex switch, and the bio (design §11).
  *
@@ -19,18 +18,23 @@ import type { ProfileSection, ProfileSettings, SectionVisibility } from '../lib/
 import { updateProfileSettings } from '../lib/api';
 import type { ProfileSettingsUpdateRequest } from '../lib/api';
 
-type SaveProfileSettingsResult = { ok: true; settings: ProfileSettings } | { ok: false; message: string };
+type SaveProfileSettingsResult =
+  { ok: true; settings: ProfileSettings } | { ok: false; message: string };
 
 async function saveProfileSettingsAction(
-  update: ProfileSettingsUpdateRequest,
+  update: ProfileSettingsUpdateRequest
 ): Promise<SaveProfileSettingsResult> {
   try {
     return { ok: true, settings: await updateProfileSettings(update) };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : 'Could not save your profile settings.' };
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Could not save your profile settings.',
+    };
   }
 }
-import styles from './settings.module.css';
+import { ErrorText } from '../daylight/ui';
+import { useToast } from '../components/Toast';
 
 const SECTIONS: { section: ProfileSection; label: string; reveals: string }[] = [
   { section: 'badges', label: 'Badges', reveals: 'What you’ve earned' },
@@ -52,150 +56,113 @@ export interface ProfileSettingsFormProps {
 
 export default function ProfileSettingsForm({ settings: initial }: ProfileSettingsFormProps) {
   const { revalidate } = useRevalidator();
+  const toast = useToast();
   const [isPending, startTransition] = useTransition();
   const [saved, setSaved] = useState<ProfileSettings>(initial);
-  const [visibility, setVisibility] = useState(initial.visibility);
-  const [noindex, setNoindex] = useState(initial.noindex);
   const [bio, setBio] = useState(initial.bio ?? '');
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
 
-  const savedBio = saved.bio ?? '';
-  const changedSections = SECTIONS.filter(({ section }) => visibility[section] !== saved.visibility[section]);
-  const dirty = changedSections.length > 0 || noindex !== saved.noindex || bio.trim() !== savedBio.trim();
+  const bioChanged = bio.trim() !== (saved.bio ?? '').trim();
 
-  function handleSave() {
-    if (isPending || !dirty) return;
+  /** Saves one change right away. `saved` is what the server last said, so a refused change jumps back. */
+  function save(update: ProfileSettingsUpdateRequest, done: string) {
+    if (isPending) return;
     setError(null);
-    setMessage(null);
-
-    // Only what actually changed: an omitted field is left alone by the API,
-    // so a stale tab cannot re-open a section that was closed elsewhere.
-    const update: Parameters<typeof saveProfileSettingsAction>[0] = {};
-    if (changedSections.length > 0) {
-      update.visibility = Object.fromEntries(changedSections.map(({ section }) => [section, visibility[section]]));
-    }
-    if (noindex !== saved.noindex) update.noindex = noindex;
-    if (bio.trim() !== savedBio.trim()) update.bio = bio;
-
     startTransition(async () => {
       const result = await saveProfileSettingsAction(update);
       if (!result.ok) {
         setError(result.message);
         return;
       }
-      // The server's answer wins over the local state, so what the form shows
-      // afterwards is what is actually stored.
       setSaved(result.settings);
-      setVisibility(result.settings.visibility);
-      setNoindex(result.settings.noindex);
-      setBio(result.settings.bio ?? '');
-      setMessage('Saved.');
+      if (update.bio !== undefined) setBio(result.settings.bio ?? '');
+      toast(done);
       revalidate();
     });
   }
 
   return (
-    <div className={styles.form}>
-      <section className={styles.group} aria-labelledby="visibility-heading">
-        <h2 className={styles.groupTitle} id="visibility-heading">
-          What people can see
-        </h2>
-        <p className={styles.groupNote}>
-          Each section is separate, and every one of them starts private. Changes take effect as soon as you save.
-        </p>
+    <>
+      {error ? <ErrorText>{error}</ErrorText> : null}
 
-        <ul className={styles.sectionList}>
-          {SECTIONS.map(({ section, label, reveals }) => (
-            <li className={styles.sectionRow} key={section}>
-              <label className={styles.sectionLabel} htmlFor={`visibility-${section}`}>
-                {label}
-                <span className={styles.sectionReveals}>{reveals}</span>
-              </label>
-              <select
-                id={`visibility-${section}`}
-                className={styles.select}
-                value={visibility[section]}
-                disabled={isPending}
-                onChange={(event) =>
-                  setVisibility({ ...visibility, [section]: event.target.value as SectionVisibility })
-                }
-              >
-                {VISIBILITIES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className={styles.group} aria-labelledby="search-heading">
-        <h2 className={styles.groupTitle} id="search-heading">
-          Search engines
-        </h2>
-        <label className={styles.checkboxRow} htmlFor="profile-noindex">
+      <section className="dl-card" aria-labelledby="visibility-heading">
+        <h2 id="visibility-heading">What people can see</h2>
+        {SECTIONS.map(({ section, label, reveals }) => (
+          <div className="dl-setting" key={section}>
+            <label htmlFor={`visibility-${section}`}>
+              {label}
+              <small>{reveals}</small>
+            </label>
+            <select
+              id={`visibility-${section}`}
+              className="dl-select"
+              value={saved.visibility[section]}
+              disabled={isPending}
+              onChange={(event) =>
+                save(
+                  { visibility: { [section]: event.target.value as SectionVisibility } },
+                  `${label} changed`
+                )
+              }
+            >
+              {VISIBILITIES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+        <div className="dl-setting">
+          <label htmlFor="profile-noindex">
+            Ask search engines not to index my profile
+            <small>Turning this off does not make a private section public</small>
+          </label>
           <input
             id="profile-noindex"
-            className={styles.checkbox}
+            className="dl-switch"
             type="checkbox"
-            checked={noindex}
+            checked={saved.noindex}
             disabled={isPending}
-            onChange={(event) => setNoindex(event.target.checked)}
+            onChange={(event) =>
+              save(
+                { noindex: event.target.checked },
+                event.target.checked ? 'Hidden from search engines' : 'Shown to search engines'
+              )
+            }
           />
-          <span>
-            Ask search engines not to index my profile
-            <span className={styles.checkboxNote}>
-              On by default. Turning it off does not make a private section public — it only affects the page you have
-              already chosen to share.
-            </span>
+        </div>
+      </section>
+
+      <section className="dl-card stack8" aria-label="Bio">
+        <div className="dl-field">
+          <label htmlFor="profile-bio">Bio</label>
+          <textarea
+            id="profile-bio"
+            className="dl-input"
+            value={bio}
+            rows={4}
+            maxLength={2000}
+            disabled={isPending}
+            aria-describedby="bio-hint"
+            onChange={(event) => setBio(event.target.value)}
+          />
+          <span className="dl-hint" id="bio-hint">
+            Shown to everyone who can open your profile. Up to 2,000 characters.
           </span>
-        </label>
+        </div>
+        <div className="chips">
+          <button
+            type="button"
+            className="dl-btn is-primary"
+            onClick={() => save({ bio }, 'Bio saved')}
+            disabled={isPending || !bioChanged}
+            aria-busy={isPending}
+          >
+            {isPending && bioChanged ? 'Saving…' : 'Save bio'}
+          </button>
+        </div>
       </section>
-
-      <section className={styles.group} aria-labelledby="bio-heading">
-        <h2 className={styles.groupTitle} id="bio-heading">
-          Bio
-        </h2>
-        <label className={styles.bioLabel} htmlFor="profile-bio">
-          Shown on your profile to anyone who can see the page. Up to 2000 characters.
-        </label>
-        <textarea
-          id="profile-bio"
-          className={styles.textarea}
-          value={bio}
-          rows={4}
-          maxLength={2000}
-          disabled={isPending}
-          onChange={(event) => setBio(event.target.value)}
-        />
-      </section>
-
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.save}
-          onClick={handleSave}
-          disabled={isPending || !dirty}
-          aria-busy={isPending}
-        >
-          {isPending ? 'Saving…' : 'Save changes'}
-        </button>
-        {/* Both messages are live regions: a status that only appears
-            visually is invisible to a screen-reader user (design §14). */}
-        {error ? (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        ) : null}
-        {message ? (
-          <p className={styles.saved} role="status">
-            {message}
-          </p>
-        ) : null}
-      </div>
-    </div>
+    </>
   );
 }

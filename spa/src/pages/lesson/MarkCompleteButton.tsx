@@ -16,7 +16,7 @@ import { useRevalidator } from 'react-router';
 import type { AwardNotice, Lesson } from '../../lib/api';
 import { markLessonComplete } from '../../lib/api';
 import AwardAnnouncement from './AwardAnnouncement';
-import styles from './lesson.module.css';
+import { ErrorText, Icon } from '../../daylight/ui';
 
 export interface MarkCompleteButtonProps {
   courseSlug: string;
@@ -25,7 +25,12 @@ export interface MarkCompleteButtonProps {
   progress: Lesson['progress'];
 }
 
-export default function MarkCompleteButton({ courseSlug, lessonSlug, kind, progress }: MarkCompleteButtonProps) {
+export default function MarkCompleteButton({
+  courseSlug,
+  lessonSlug,
+  kind,
+  progress,
+}: MarkCompleteButtonProps) {
   const revalidator = useRevalidator();
   const [isPending, startTransition] = useTransition();
   const [complete, setComplete] = useState(progress?.state === 'complete');
@@ -42,15 +47,23 @@ export default function MarkCompleteButton({ courseSlug, lessonSlug, kind, progr
   if (complete) {
     return (
       <>
-        <p className={styles.progressDone}>Completed</p>
+        <p className="dl-status is-ok">
+          <Icon name="check" />
+          Completed
+        </p>
         <AwardAnnouncement awarded={awarded} />
       </>
     );
   }
 
   if (kind !== 'lesson') {
-    const reason = kind === 'exercise' ? 'submitting your answer' : 'passing the quiz';
-    return <p className={styles.progressNote}>Completion for this {kind} comes from {reason}, not this control.</p>;
+    return (
+      <p className="dl-muted small">
+        {kind === 'exercise'
+          ? 'This exercise is complete once you submit it.'
+          : 'This quiz is complete once you pass it.'}
+      </p>
+    );
   }
 
   function handleClick() {
@@ -75,21 +88,17 @@ export default function MarkCompleteButton({ courseSlug, lessonSlug, kind, progr
   }
 
   return (
-    <div className={styles.progressControl}>
+    <div className="stack8">
       <button
         type="button"
-        className={styles.completeButton}
+        className="dl-btn is-primary"
         onClick={handleClick}
         disabled={isPending}
         aria-busy={isPending}
       >
         {isPending ? 'Marking complete…' : 'Mark complete'}
       </button>
-      {error ? (
-        <p className={styles.progressError} role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorText>{error}</ErrorText> : null}
     </div>
   );
 }

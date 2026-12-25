@@ -51,7 +51,13 @@ export function truncateLabel(label: string, maxChars: number): string {
  * A zero-or-negative width bar (an all-zero series, or a stray negative
  * value in a magnitude chart) draws nothing rather than a malformed path.
  */
-export function roundedBarPath(x: number, y: number, width: number, height: number, radius = 4): string {
+export function roundedBarPath(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius = 4
+): string {
   if (width <= 0 || height <= 0) return '';
   const r = Math.max(0, Math.min(radius, width / 2, height / 2));
   if (r === 0) {
@@ -99,12 +105,11 @@ const BAR_MARGIN = 4;
 const BAR_CHAR_WIDTH = 6.4;
 
 /** Computes every number and path the bar-chart SVG needs. Pure — no DOM. */
-export function layoutBarChart(data: ChartDatum[]): BarChartLayout {
-  const width = BAR_VIEWBOX_WIDTH;
+export function layoutBarChart(data: ChartDatum[], width = BAR_VIEWBOX_WIDTH): BarChartLayout {
   const longestLabelChars = Math.max(1, ...data.map((d) => d.label.length));
   const labelColWidth = Math.min(
     BAR_LABEL_COL_MAX,
-    Math.max(BAR_LABEL_COL_MIN, Math.ceil(longestLabelChars * BAR_CHAR_WIDTH) + 10),
+    Math.max(BAR_LABEL_COL_MIN, Math.ceil(longestLabelChars * BAR_CHAR_WIDTH) + 10)
   );
   const maxLabelChars = Math.max(1, Math.floor((labelColWidth - 10) / BAR_CHAR_WIDTH));
 
@@ -181,8 +186,7 @@ function valueTicks(domainMin: number, domainMax: number, count = 4): number[] {
 }
 
 /** Computes every number, path, and tick the line-chart SVG needs. Pure — no DOM. */
-export function layoutLineChart(data: ChartDatum[]): LineChartLayout {
-  const width = LINE_VIEWBOX_WIDTH;
+export function layoutLineChart(data: ChartDatum[], width = LINE_VIEWBOX_WIDTH): LineChartLayout {
   const height = LINE_VIEWBOX_HEIGHT;
   const plotTop = LINE_MARGIN_TOP;
   const plotBottom = height - LINE_MARGIN_BOTTOM;
@@ -200,7 +204,8 @@ export function layoutLineChart(data: ChartDatum[]): LineChartLayout {
     plotBottom - ((value - domainMin) / (domainMax - domainMin)) * (plotBottom - plotTop);
 
   const n = data.length;
-  const xFor = (i: number): number => (n <= 1 ? plotLeft + plotWidth / 2 : plotLeft + (i / (n - 1)) * plotWidth);
+  const xFor = (i: number): number =>
+    n <= 1 ? plotLeft + plotWidth / 2 : plotLeft + (i / (n - 1)) * plotWidth;
 
   // Thin x-axis labels so they never guarantee a collision at narrow widths
   // (the same "legible at 375px" concern the bar-chart form decision names) —

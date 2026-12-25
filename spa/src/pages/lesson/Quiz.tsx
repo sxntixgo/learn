@@ -20,7 +20,7 @@ import type { Lesson, QuizSubmitRequest, QuizSubmitResult } from '../../lib/api'
 import { submitQuizAttempt } from '../../lib/api';
 import type { components } from '../../lib/api-types';
 import AwardAnnouncement from './AwardAnnouncement';
-import styles from './lesson.module.css';
+import { cx, ErrorText, Icon, Note } from '../../daylight/ui';
 
 type QuizBlock = Extract<components['schemas']['Block'], { type: 'quiz' }>;
 
@@ -39,7 +39,13 @@ export interface QuizProps {
   previousLessonHref?: string;
 }
 
-export default function Quiz({ courseSlug, lessonSlug, quiz, progress, previousLessonHref }: QuizProps) {
+export default function Quiz({
+  courseSlug,
+  lessonSlug,
+  quiz,
+  progress,
+  previousLessonHref,
+}: QuizProps) {
   const revalidator = useRevalidator();
   const [isPending, startTransition] = useTransition();
   // Design §9.1: a passed quiz stays passed on revisit — seeded from the
@@ -52,19 +58,25 @@ export default function Quiz({ courseSlug, lessonSlug, quiz, progress, previousL
 
   if (passed && !retaking) {
     return (
-      <div className={styles.quiz}>
-        <p className={styles.quizPassed}>Passed this quiz.</p>
-        <button
-          type="button"
-          className={styles.quizRetakeButton}
-          onClick={() => {
-            setRetaking(true);
-            setResult(null);
-            setAnswers({});
-          }}
+      <div className="quiz">
+        <Note
+          tone="ok"
+          action={
+            <button
+              type="button"
+              className="dl-btn"
+              onClick={() => {
+                setRetaking(true);
+                setResult(null);
+                setAnswers({});
+              }}
+            >
+              Retake quiz
+            </button>
+          }
         >
-          Retake quiz
-        </button>
+          Passed this quiz.
+        </Note>
       </div>
     );
   }
@@ -78,10 +90,12 @@ export default function Quiz({ courseSlug, lessonSlug, quiz, progress, previousL
     setError(null);
     if (isPending) return;
 
-    const payload: QuizSubmitRequest['answers'] = Object.entries(answers).map(([questionIndex, choiceIndex]) => ({
-      questionIndex: Number(questionIndex),
-      choiceIndex,
-    }));
+    const payload: QuizSubmitRequest['answers'] = Object.entries(answers).map(
+      ([questionIndex, choiceIndex]) => ({
+        questionIndex: Number(questionIndex),
+        choiceIndex,
+      })
+    );
 
     startTransition(async () => {
       try {
@@ -101,138 +115,99 @@ export default function Quiz({ courseSlug, lessonSlug, quiz, progress, previousL
     });
   }
 
-  const allAnswered = quiz.questions.every((_, questionIndex) => answers[questionIndex] !== undefined);
+  const allAnswered = quiz.questions.every(
+    (_, questionIndex) => answers[questionIndex] !== undefined
+  );
   const correctCount = result?.results.filter((r) => r.correct).length ?? 0;
 
   return (
-    <div className={styles.quiz}>
-      {/*
-       * P7's graded banner: "N of M correct — not passed", a gold-bordered
-       * card. `result.passed` can't actually reach this render in practice
-       * (a passing submit also flips `passed` above, which returns the
-       * terminal .quizPassed state instead before this paints) — styled
-       * anyway rather than assuming that can never change.
-       */}
+    <div className="quiz">
       {result ? (
-        <div className={styles.quizResultBanner} role="status">
-          <p className={result.passed ? `${styles.quizResultHeading} ${styles.quizResultHeadingPass}` : styles.quizResultHeading}>
-            {correctCount} of {quiz.questions.length} correct — {result.passed ? 'passed' : 'not passed'}
-          </p>
-          <p className={styles.quizResultBody}>
-            {result.passed
-              ? 'Nice work — this checkpoint is complete.'
-              : "Have another read of the material, then retry. Attempts aren't limited and only your best result is recorded."}
-          </p>
-        </div>
+        <Note tone={result.passed ? 'ok' : 'warn'} role="status">
+          <b>
+            {correctCount} of {quiz.questions.length} correct,{' '}
+            {result.passed ? 'passed' : 'not passed'}
+          </b>
+          {result.passed
+            ? 'This quiz is complete.'
+            : 'Read the lesson again and retry. You can try as often as you like, and only your best result counts.'}
+        </Note>
       ) : null}
-
-      {/*
-       * Any attempt can earn something, not only a passing one: a failed
-       * attempt still moves a track score, and a retake can be the first
-       * 100 % (design §9.3, criteria.ts's `quiz_attempted` row). So this
-       * reads `result.awarded` rather than gating on `result.passed`.
-       */}
       <AwardAnnouncement awarded={result?.awarded} />
 
       {quiz.questions.map((question, questionIndex) => {
-        const questionResult = result?.results.find((r) => r.questionIndex === questionIndex) ?? null;
-
+        const questionResult =
+          result?.results.find((r) => r.questionIndex === questionIndex) ?? null;
         return (
-          <fieldset key={questionIndex} className={styles.quizQuestion} disabled={isPending}>
-            <legend className={styles.quizPrompt}>{question.prompt}</legend>
-            <div className={styles.quizChoices}>
-              {question.choices.map((choice, choiceIndex) => {
-                const selected = answers[questionIndex] === choiceIndex;
-                const isCorrectChoice = questionResult !== null && questionResult.correctChoiceIndex === choiceIndex;
-                const isWrongPick =
-                  questionResult !== null && questionResult.choiceIndex === choiceIndex && !questionResult.correct;
-
-                // Not yet graded: a neutral "chosen" tint (selection isn't
-                // correctness). Once graded, correctness classes replace it
-                // — P7 shows both the student's own pick AND the actual
-                // correct choice, whether or not they're the same row.
-                const choiceClassName = [
-                  styles.quizChoice,
-                  !questionResult && selected ? styles.quizChoiceSelected : '',
-                  isCorrectChoice ? styles.quizChoiceCorrect : '',
-                  isWrongPick ? styles.quizChoiceWrong : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
-
-                return (
-                  <label key={choiceIndex} className={choiceClassName}>
-                    <input
-                      type="radio"
-                      name={`quiz-${lessonSlug}-q${questionIndex}`}
-                      checked={selected}
-                      onChange={() => selectChoice(questionIndex, choiceIndex)}
-                      disabled={isPending}
-                    />
-                    <span>{choice.text}</span>
-                    {/*
-                     * The "✓" mark (P7) is decorative (aria-hidden); the
-                     * sr-only text beside it carries the same fact for
-                     * anyone not reading colour/glyphs off the row.
-                     */}
-                    {isCorrectChoice ? (
-                      <>
-                        <span className={styles.quizChoiceMark} aria-hidden="true">
-                          ✓
-                        </span>
-                        <span className={styles.srOnly}>Correct answer.</span>
-                      </>
-                    ) : null}
-                    {isWrongPick ? <span className={styles.srOnly}>Your answer — not correct.</span> : null}
-                  </label>
-                );
-              })}
-            </div>
+          <fieldset key={questionIndex} disabled={isPending}>
+            <legend>{question.prompt}</legend>
+            {question.choices.map((choice, choiceIndex) => {
+              const selected = answers[questionIndex] === choiceIndex;
+              const isCorrectChoice =
+                questionResult !== null && questionResult.correctChoiceIndex === choiceIndex;
+              const isWrongPick =
+                questionResult !== null &&
+                questionResult.choiceIndex === choiceIndex &&
+                !questionResult.correct;
+              return (
+                <label
+                  key={choiceIndex}
+                  className={cx(
+                    'choice',
+                    !questionResult && selected && 'is-picked',
+                    isCorrectChoice && 'is-right',
+                    isWrongPick && 'is-wrong'
+                  )}
+                >
+                  <input
+                    type="radio"
+                    className="dl-radio"
+                    name={`quiz-${lessonSlug}-q${questionIndex}`}
+                    checked={selected}
+                    onChange={() => selectChoice(questionIndex, choiceIndex)}
+                    disabled={isPending}
+                  />
+                  <span className="grow">{choice.text}</span>
+                  {/* Icon and word, never the color alone. */}
+                  {isCorrectChoice ? (
+                    <span className="dl-status is-ok">
+                      <Icon name="check" />
+                      Correct answer
+                    </span>
+                  ) : null}
+                  {isWrongPick ? (
+                    <span className="dl-status is-err">
+                      <Icon name="close" />
+                      Not correct
+                    </span>
+                  ) : null}
+                </label>
+              );
+            })}
           </fieldset>
         );
       })}
 
-      <div className={styles.quizControl}>
-        {result && !result.passed ? (
-          // P7: graded and not passed — RETRY (resubmit) beside LESSON
-          // (back to the material the back link above also points at).
-          <div className={styles.quizRetryRow}>
-            <button
-              type="button"
-              className={styles.quizRetryButton}
-              onClick={handleSubmit}
-              disabled={isPending}
-              aria-busy={isPending}
-            >
-              {isPending ? 'Scoring…' : 'Retry'}
-            </button>
-            {previousLessonHref ? (
-              <Link to={previousLessonHref} className={styles.quizLessonLink}>
-                Lesson
-              </Link>
-            ) : null}
-          </div>
-        ) : (
-          // PL6: nothing graded yet — one "CHECK ANSWERS" pill.
-          <button
-            type="button"
-            className={styles.quizCheckButton}
-            onClick={handleSubmit}
-            disabled={isPending}
-            aria-busy={isPending}
-          >
-            {isPending ? 'Scoring…' : 'Check answers'}
-          </button>
-        )}
-        {!allAnswered && !result ? (
-          <p className={styles.progressNote}>Unanswered questions count as incorrect.</p>
-        ) : null}
-        {error ? (
-          <p className={styles.progressError} role="alert">
-            {error}
-          </p>
+      <div className="chips">
+        <button
+          type="button"
+          className="dl-btn is-primary"
+          onClick={handleSubmit}
+          disabled={isPending}
+          aria-busy={isPending}
+        >
+          {isPending ? 'Scoring…' : result && !result.passed ? 'Retry' : 'Check answers'}
+        </button>
+        {result && !result.passed && previousLessonHref ? (
+          <Link to={previousLessonHref} className="dl-btn">
+            Read the lesson again
+          </Link>
         ) : null}
       </div>
+      {!allAnswered && !result ? (
+        <p className="dl-muted small">Questions without an answer count as wrong.</p>
+      ) : null}
+      {error ? <ErrorText>{error}</ErrorText> : null}
     </div>
   );
 }

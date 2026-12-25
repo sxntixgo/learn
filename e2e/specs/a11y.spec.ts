@@ -128,18 +128,27 @@ type Theme = (typeof THEMES)[number];
  * precedence shiki-dual-theme.spec.ts already covers.
  */
 async function setTheme(page: Page, theme: Theme): Promise<void> {
-  await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+  await page.evaluate(async (t) => {
+    document.documentElement.setAttribute('data-theme', t);
+    // Buttons fade to their new colour; a scan during the fade measures a mix of both themes.
+    await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  }, theme);
 }
 
 let studentState: Awaited<ReturnType<BrowserContext['storageState']>>;
 let teacherState: Awaited<ReturnType<BrowserContext['storageState']>>;
 let adminState: Awaited<ReturnType<BrowserContext['storageState']>>;
 
-async function signIn(browser: Browser, baseURL: string | undefined, email: string, password: string) {
+async function signIn(
+  browser: Browser,
+  baseURL: string | undefined,
+  email: string,
+  password: string
+) {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.goto(`/login?next=${encodeURIComponent('/')}`);
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Username').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/^(?!.*\/login).*$/);
@@ -149,9 +158,24 @@ async function signIn(browser: Browser, baseURL: string | undefined, email: stri
 }
 
 test.beforeAll(async ({ browser, baseURL }) => {
-  studentState = await signIn(browser, baseURL, fixtures.viewportUser.email, fixtures.viewportUser.password);
-  teacherState = await signIn(browser, baseURL, fixtures.teacherUser.email, fixtures.teacherUser.password);
-  adminState = await signIn(browser, baseURL, fixtures.adminUser.email, fixtures.adminUser.password);
+  studentState = await signIn(
+    browser,
+    baseURL,
+    fixtures.viewportUser.email,
+    fixtures.viewportUser.password
+  );
+  teacherState = await signIn(
+    browser,
+    baseURL,
+    fixtures.teacherUser.email,
+    fixtures.teacherUser.password
+  );
+  adminState = await signIn(
+    browser,
+    baseURL,
+    fixtures.adminUser.email,
+    fixtures.adminUser.password
+  );
 });
 
 /** A fresh context/page carrying one captured session (or none, for `session: null`) — no per-test login. */
@@ -160,7 +184,7 @@ async function withPage<T>(
   baseURL: string | undefined,
   state: Awaited<ReturnType<BrowserContext['storageState']>> | null,
   run: (page: Page) => Promise<T>,
-  viewport?: { width: number; height: number },
+  viewport?: { width: number; height: number }
 ): Promise<T> {
   const context = await browser.newContext({ baseURL, storageState: state ?? undefined, viewport });
   try {
@@ -180,8 +204,11 @@ function assertNoViolations(results: AxeResults, label: string): void {
   expect(
     results.violations,
     `Accessibility violations on ${label}:\n${results.violations
-      .map((v) => `- ${v.impact ?? 'unknown'} ${v.id}: ${v.help} (${v.nodes.length} node(s)) ${v.helpUrl}`)
-      .join('\n')}`,
+      .map(
+        (v) =>
+          `- ${v.impact ?? 'unknown'} ${v.id}: ${v.help} (${v.nodes.length} node(s)) ${v.helpUrl}`
+      )
+      .join('\n')}`
   ).toEqual([]);
 }
 
@@ -246,7 +273,12 @@ const ROUTES: RouteCase[] = [
   { name: 'catalog', path: '/', session: 'student', expectUrl: /\/$/ },
   // Phase 16: search results grouped by course, axe-scanned with a real
   // query so the results markup (not just the empty form) is covered.
-  { name: 'search', path: `/search?q=seeded`, session: 'student', expectUrl: /\/search\?q=seeded$/ },
+  {
+    name: 'search',
+    path: `/search?q=seeded`,
+    session: 'student',
+    expectUrl: /\/search\?q=seeded$/,
+  },
   {
     name: 'course detail',
     path: `/courses/${fixtures.courseSlug}`,
@@ -259,8 +291,18 @@ const ROUTES: RouteCase[] = [
     session: 'student',
     expectUrl: new RegExp(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}$`),
   },
-  { name: 'home (resume, activity, up next, your courses)', path: '/me', session: 'student', expectUrl: /\/me$/ },
-  { name: 'profile settings', path: '/settings/profile', session: 'student', expectUrl: /\/settings\/profile$/ },
+  {
+    name: 'home (resume, activity, up next, your courses)',
+    path: '/me',
+    session: 'student',
+    expectUrl: /\/me$/,
+  },
+  {
+    name: 'profile settings',
+    path: '/settings/profile',
+    session: 'student',
+    expectUrl: /\/settings\/profile$/,
+  },
   // Plan: "Account deletion and data export". Read-only for this pass — the
   // form is loaded and scanned, never submitted, so this never touches
   // `viewportUser`'s account (account-export-deletion.spec.ts's own
@@ -286,14 +328,24 @@ const ROUTES: RouteCase[] = [
     path: `/courses/${fixtures.exerciseSubmission.courseSlug}/lessons/${fixtures.exerciseSubmission.lessonSlug}/submissions/${fixtures.exerciseSubmission.studentUserId}`,
     session: 'teacher',
     expectUrl: new RegExp(
-      `/courses/${fixtures.exerciseSubmission.courseSlug}/lessons/${fixtures.exerciseSubmission.lessonSlug}/submissions/${fixtures.exerciseSubmission.studentUserId}$`,
+      `/courses/${fixtures.exerciseSubmission.courseSlug}/lessons/${fixtures.exerciseSubmission.lessonSlug}/submissions/${fixtures.exerciseSubmission.studentUserId}$`
     ),
   },
 
   // Admin (adminUser, task 2's invite issuer with a password added — see
   // e2e-seed.ts's ensureIssuer).
-  { name: 'admin: audit log', path: '/admin/audit', session: 'admin', expectUrl: /\/admin\/audit$/ },
-  { name: 'admin: import content', path: '/admin/imports', session: 'admin', expectUrl: /\/admin\/imports$/ },
+  {
+    name: 'admin: audit log',
+    path: '/admin/audit',
+    session: 'admin',
+    expectUrl: /\/admin\/audit$/,
+  },
+  {
+    name: 'admin: import content',
+    path: '/admin/imports',
+    session: 'admin',
+    expectUrl: /\/admin\/imports$/,
+  },
   { name: 'admin: people', path: '/admin/people', session: 'admin', expectUrl: /\/admin\/people$/ },
   { name: 'invitations (admin)', path: '/invites', session: 'admin', expectUrl: /\/invites$/ },
   // The admin-only branch of the SAME route above — a plain sentence
@@ -316,7 +368,13 @@ const ROUTES: RouteCase[] = [
 // gap; there is no automated check that ROUTES stays exhaustive.
 
 function severityCounts(violations: AxeViolation[]): Record<string, number> {
-  const counts: Record<string, number> = { critical: 0, serious: 0, moderate: 0, minor: 0, unknown: 0 };
+  const counts: Record<string, number> = {
+    critical: 0,
+    serious: 0,
+    moderate: 0,
+    minor: 0,
+    unknown: 0,
+  };
   for (const v of violations) {
     const key = v.impact ?? 'unknown';
     counts[key] = (counts[key] ?? 0) + 1;
@@ -331,7 +389,9 @@ function logViolations(routeName: string, results: AxeResults): void {
   // assertion below enforces. This is that report.
   console.log(`[a11y] ${routeName}: ${JSON.stringify(counts)}`);
   for (const v of results.violations) {
-    console.log(`[a11y]   ${v.impact ?? 'unknown'} — ${v.id}: ${v.help} (${v.nodes.length} node(s)) ${v.helpUrl}`);
+    console.log(
+      `[a11y]   ${v.impact ?? 'unknown'} — ${v.id}: ${v.help} (${v.nodes.length} node(s)) ${v.helpUrl}`
+    );
   }
 }
 
@@ -346,7 +406,10 @@ for (const route of ROUTES) {
   const themesForRoute = route.singleUse ? [THEMES[0]] : THEMES;
   for (const theme of themesForRoute) {
     test(`axe: ${route.name} (${route.path}) [${theme}]`, async ({ browser, baseURL }) => {
-      const state = route.session === 'anon' ? null : { student: studentState, teacher: teacherState, admin: adminState }[route.session];
+      const state =
+        route.session === 'anon'
+          ? null
+          : { student: studentState, teacher: teacherState, admin: adminState }[route.session];
       await withPage(
         browser,
         baseURL,
@@ -383,7 +446,7 @@ for (const route of ROUTES) {
           logViolations(`${route.name} [${theme}]`, results);
           assertNoViolations(results, `${route.name} [${theme}]`);
         },
-        WIDTHS.desktop,
+        WIDTHS.desktop
       );
     });
   }
@@ -414,8 +477,14 @@ const WIDTH_SWEEP_WIDTHS: WidthName[] = ['phone', 'tablet', 'ipadLandscape'];
 
 for (const route of WIDTH_SWEEP_ROUTES) {
   for (const widthName of WIDTH_SWEEP_WIDTHS) {
-    test(`axe: ${route.name} (${route.path}) [${widthName} ${WIDTHS[widthName].width}px]`, async ({ browser, baseURL }) => {
-      const state = route.session === 'anon' ? null : { teacher: teacherState, admin: adminState }[route.session];
+    test(`axe: ${route.name} (${route.path}) [${widthName} ${WIDTHS[widthName].width}px]`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const state =
+        route.session === 'anon'
+          ? null
+          : { teacher: teacherState, admin: adminState }[route.session];
       await withPage(
         browser,
         baseURL,
@@ -428,7 +497,7 @@ for (const route of WIDTH_SWEEP_ROUTES) {
           logViolations(label, results);
           assertNoViolations(results, label);
         },
-        WIDTHS[widthName],
+        WIDTHS[widthName]
       );
     });
   }
@@ -444,7 +513,10 @@ for (const route of WIDTH_SWEEP_ROUTES) {
 for (const widthName of Object.keys(WIDTHS) as WidthName[]) {
   if (widthName === 'desktop') continue;
   for (const theme of THEMES) {
-    test(`axe: home (/me) [${widthName} ${WIDTHS[widthName].width}px, ${theme}]`, async ({ browser, baseURL }) => {
+    test(`axe: home (/me) [${widthName} ${WIDTHS[widthName].width}px, ${theme}]`, async ({
+      browser,
+      baseURL,
+    }) => {
       await withPage(
         browser,
         baseURL,
@@ -458,39 +530,37 @@ for (const widthName of Object.keys(WIDTHS) as WidthName[]) {
           logViolations(label, results);
           assertNoViolations(results, label);
         },
-        WIDTHS[widthName],
+        WIDTHS[widthName]
       );
     });
   }
 }
 
 /*
- * The narrow tier's nav is a DRAWER (artboard P11), and none of the groups
- * above see it open: the theme sweep and flagship groups scan `/me` at
- * every width including the two narrow ones (phone, tablet), but always in
- * its default (closed) state — the drawer only exists after a click. So it
- * gets its own scan, at 375, in that post-click state — the drawer over the
- * page, the rest of the shell `inert` — in both themes: the open drawer
- * paints its own scrim/overlay over the rest of the shell, exactly the kind
- * of surface a theme swap can move contrast on.
+ * Between 720 and 1000 px the sidebar only exists after a press of its button, so the sweeps
+ * above never see it. It paints a scrim over the page, which is where a theme can lose contrast.
  */
-test.describe('axe: the narrow-tier nav drawer, open', () => {
+test.describe('axe: the sidebar over the page', () => {
   for (const theme of THEMES) {
-    test(`no violations with the drawer over the page at 375 [${theme}]`, async ({ browser, baseURL }) => {
+    test(`no violations with the sidebar open at 834 [${theme}]`, async ({ browser, baseURL }) => {
       const context = await browser.newContext({
         baseURL,
         storageState: studentState,
-        viewport: { width: 375, height: 812 },
+        viewport: { width: 834, height: 1194 },
       });
       try {
         const page = await context.newPage();
         await page.goto('/me');
         await setTheme(page, theme);
-        await page.getByRole('button', { name: 'Open navigation' }).click();
-        await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+        await page.getByRole('button', { name: 'Open sidebar' }).click();
+        await expect(page.getByRole('dialog', { name: 'Primary' })).toBeVisible();
+        // It fades in; scan it once it is there.
+        await page.evaluate(() =>
+          Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
+        );
 
         const results = await new AxeBuilder({ page }).analyze();
-        const label = `nav drawer (375, open) [${theme}]`;
+        const label = `sidebar (834, open) [${theme}]`;
         logViolations(label, results);
         assertNoViolations(results, label);
       } finally {
@@ -505,7 +575,11 @@ test.describe('axe: the narrow-tier nav drawer, open', () => {
 // ---------------------------------------------------------------------------
 
 /** Tabs forward until `locator` has focus, or fails after `maxTabs` — a bounded trap detector, not a timeout. */
-async function tabUntilFocused(page: Page, locator: ReturnType<Page['locator']>, maxTabs: number): Promise<boolean> {
+async function tabUntilFocused(
+  page: Page,
+  locator: ReturnType<Page['locator']>,
+  maxTabs: number
+): Promise<boolean> {
   for (let i = 0; i < maxTabs; i++) {
     await page.keyboard.press('Tab');
     const isFocused = await locator
@@ -547,11 +621,16 @@ test.describe('keyboard-only traversal (plan, Phase 15 task 4: "the grid is reac
         const active = document.activeElement;
         return active !== null && active.closest('[role="grid"]') !== null;
       });
-      expect(stillInsideGrid, 'Tab after the grid did not move focus out of it — focus trap').toBe(false);
+      expect(stillInsideGrid, 'Tab after the grid did not move focus out of it — focus trap').toBe(
+        false
+      );
     });
   });
 
-  test('the annotatable code block and its annotations are keyboard-reachable', async ({ browser, baseURL }) => {
+  test('the annotatable code block and its annotations are keyboard-reachable', async ({
+    browser,
+    baseURL,
+  }) => {
     await withPage(browser, baseURL, studentState, async (page) => {
       await page.goto(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`);
 
@@ -565,7 +644,10 @@ test.describe('keyboard-only traversal (plan, Phase 15 task 4: "the grid is reac
       // and two activations reach its card — is unchanged by that.
       const lineButton = page.getByRole('button', { name: 'Line 1 of 12, 1 annotation' });
       const reached = await tabUntilFocused(page, lineButton, 60);
-      expect(reached, 'Tab never reached the annotatable code block\'s line control within 60 presses').toBe(true);
+      expect(
+        reached,
+        "Tab never reached the annotatable code block's line control within 60 presses"
+      ).toBe(true);
 
       // First activation selects the line (AnnotatableCode.tsx's `activate`:
       // "First activation selects"); a SECOND activation on an

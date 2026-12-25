@@ -73,7 +73,7 @@ func orientationInIFD(tiff []byte, off int, bo binary.ByteOrder) int {
 		}
 		// entry: tag(2) type(2) count(4) value/offset(4). Orientation is a
 		// SHORT stored inline in the first two bytes of the value field.
-		if bo.Uint16(tiff[e:e+2]) == 0x0112 && bo.Uint16(tiff[e+4:e+6]) == 3 {
+		if bo.Uint16(tiff[e:e+2]) == 0x0112 && bo.Uint16(tiff[e+2:e+4]) == 3 {
 			return int(bo.Uint16(tiff[e+8 : e+10]))
 		}
 	}
@@ -91,6 +91,7 @@ func applyOrientation(src image.Image, orientation int) image.Image {
 
 	at := func(x, y int) color.Color { return src.At(b.Min.X+x, b.Min.Y+y) }
 
+	// Where each pixel of the upright picture is in the stored one.
 	mapped := func(x, y int) (int, int) {
 		switch orientation {
 		case 2:
@@ -102,11 +103,11 @@ func applyOrientation(src image.Image, orientation int) image.Image {
 		case 5:
 			return y, x
 		case 6:
-			return h - 1 - y, x
+			return y, h - 1 - x
 		case 7:
-			return h - 1 - y, w - 1 - x
+			return w - 1 - y, h - 1 - x
 		default: // 8
-			return y, w - 1 - x
+			return w - 1 - y, x
 		}
 	}
 

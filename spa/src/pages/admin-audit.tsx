@@ -1,12 +1,11 @@
 import type { LoaderFunctionArgs } from 'react-router';
-import { Link, useLoaderData } from 'react-router';
+import { useLoaderData, useNavigate } from 'react-router';
 import type { AuditEntry } from '../lib/api';
 import { fetchAuditLog, fetchMe } from '../lib/api';
 import { withAuthRedirect } from '../lib/require-auth';
 import { formatOccurredAt } from '../lib/activity';
 import { auditActionLabel, auditDetail, AUDIT_FILTER_ACTIONS } from '../lib/invites';
-import AdminNav from './AdminNav';
-import styles from './audit.module.css';
+import { Empty, Icon } from '../daylight/ui';
 
 /*
  * The audit log (design §12: "all privileged actions — role changes, budget
@@ -30,69 +29,73 @@ function auditActionFrom(request: Request): string | null {
 export async function adminAuditLoader({ request }: LoaderFunctionArgs): Promise<AdminAuditData> {
   const action = auditActionFrom(request);
   const [me, entries] = await withAuthRedirect('/admin/audit', () =>
-    Promise.all([fetchMe(), fetchAuditLog({ limit: 200, action: action ?? undefined })]),
+    Promise.all([fetchMe(), fetchAuditLog({ limit: 200, action: action ?? undefined })])
   );
   return { timezone: me.timezone, action, entries };
 }
 
 export default function AdminAuditPage() {
   const { timezone, action, entries } = useLoaderData() as AdminAuditData;
+  const navigate = useNavigate();
 
   return (
-    <div className={styles.page}>
-      <AdminNav current="/admin/audit" />
-      <div className={styles.heading}>
-        <h1 className={styles.title}>Audit log</h1>
-        <span className={styles.adminBadge}>Admin</span>
+    <>
+      <div className="sectionhead">
+        <p className="dl-muted">
+          What admins and teachers did, newest first. Nobody can change or delete these entries.
+        </p>
+        <select
+          className="dl-select"
+          aria-label="Filter by action"
+          value={action ?? ''}
+          onChange={(e) =>
+            void navigate(
+              e.target.value
+                ? `/admin/audit?action=${encodeURIComponent(e.target.value)}`
+                : '/admin/audit'
+            )
+          }
+        >
+          <option value="">Every action</option>
+          {AUDIT_FILTER_ACTIONS.map((candidate) => (
+            <option key={candidate} value={candidate}>
+              {auditActionLabel(candidate)}
+            </option>
+          ))}
+        </select>
       </div>
-      <p className={styles.intro}>
-        Every privileged action on this instance, newest first — who did it, to what, and when. Append-only: nothing
-        here can be edited or erased, including by an admin.
-      </p>
-
-      <nav className={styles.filters} aria-label="Filter by action">
-        <Link className={styles.filter} to="/admin/audit" data-active={action === null}>
-          Everything
-        </Link>
-        {AUDIT_FILTER_ACTIONS.map((candidate) => (
-          <Link
-            key={candidate}
-            className={styles.filter}
-            to={`/admin/audit?action=${encodeURIComponent(candidate)}`}
-            data-active={action === candidate}
-          >
-            {auditActionLabel(candidate)}
-          </Link>
-        ))}
-      </nav>
 
       {entries.length === 0 ? (
-        <p className={styles.empty}>
-          {action === null ? 'Nothing has been logged yet.' : 'Nothing logged for that action yet.'}
-        </p>
+        <Empty
+          icon="logs"
+          title={action === null ? 'Nothing logged yet' : 'Nothing logged for this action'}
+        />
       ) : (
-        <ol className={styles.list}>
+        <ol className="dl-card lines">
           {entries.map((entry) => {
             const when = formatOccurredAt(entry.occurredAt, timezone);
             const detail = auditDetail(entry);
             return (
-              <li key={entry.id} className={styles.item}>
-                <div className={styles.itemHead}>
-                  <span className={styles.action}>{auditActionLabel(entry.action)}</span>
-                  <time className={styles.time} dateTime={when.iso} title={when.absolute}>
-                    {when.relative}
-                  </time>
-                </div>
-                <p className={styles.actor}>
-                  by {entry.actorHandle ? `@${entry.actorHandle}` : (entry.actorId ?? 'the system')}
-                  {entry.target ? <span className={styles.target}> · {entry.target}</span> : null}
+              <li key={entry.id}>
+                <Icon name="logs" size={20} />
+                <p className="grow">
+                  <b>{auditActionLabel(entry.action)}</b>
+                  <span className="dl-muted">
+                    {' '}
+                    by{' '}
+                    {entry.actorHandle ? `@${entry.actorHandle}` : (entry.actorId ?? 'the system')}
+                  </span>
+                  {entry.target ? <small>{entry.target}</small> : null}
+                  {detail !== '' ? <small>{detail}</small> : null}
                 </p>
-                {detail !== '' ? <p className={styles.detail}>{detail}</p> : null}
+                <time dateTime={when.iso} title={when.absolute}>
+                  {when.relative}
+                </time>
               </li>
             );
           })}
         </ol>
       )}
-    </div>
+    </>
   );
 }

@@ -32,8 +32,14 @@ describe('identiconCells', () => {
   it('is never blank and never solid — an all-on or all-off face is not an avatar', () => {
     for (const seed of [SEED, OTHER, '', 'zzzz', '0', 'f'.repeat(64)]) {
       const cells = identiconCells(seed);
-      expect(cells.some((c) => c), seed).toBe(true);
-      expect(cells.some((c) => !c), seed).toBe(true);
+      expect(
+        cells.some((c) => c),
+        seed
+      ).toBe(true);
+      expect(
+        cells.some((c) => !c),
+        seed
+      ).toBe(true);
     }
   });
 
@@ -60,7 +66,7 @@ describe('identiconColor', () => {
 
   it('names design tokens, never literal colours — a palette swap must not miss this file', () => {
     for (const color of IDENTICON_COLORS) {
-      expect(color).toMatch(/^var\(--color-[a-z0-9-]+\)$/);
+      expect(color).toMatch(/^var\(--[a-z0-9-]+\)$/);
     }
   });
 });

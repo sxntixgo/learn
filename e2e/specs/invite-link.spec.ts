@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
 import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
@@ -58,7 +65,9 @@ import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
  *     across four viewport sizes is safe.
  * ---------------------------------------------------------------------
  */
-const fixtures: E2eFixtures = JSON.parse(readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'));
+const fixtures: E2eFixtures = JSON.parse(
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
+);
 
 const WIDTHS = [
   { name: 'iPhone', width: 375, height: 812 },
@@ -88,7 +97,7 @@ async function withPage<T>(browser: Browser, run: (page: Page) => Promise<T>): P
  */
 async function expectRendered(
   locator: Locator,
-  label: string,
+  label: string
 ): Promise<{ x: number; y: number; width: number; height: number }> {
   await expect(locator, `${label} is not visible`).toBeVisible();
   const box = await locator.boundingBox();
@@ -100,7 +109,7 @@ async function expectRendered(
 
 async function expectNoHorizontalScroll(page: Page, label: string): Promise<void> {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow, `${label} scrolls horizontally`).toBeLessThanOrEqual(1);
 }
@@ -108,7 +117,9 @@ async function expectNoHorizontalScroll(page: Page, label: string): Promise<void
 /** Captured once the first test below opens `burnInvite`'s link — see the header comment. */
 let invitedState: Awaited<ReturnType<BrowserContext['storageState']>> | null = null;
 
-test('opening an invite link spends it, and the rest of the flow rides a cookie', async ({ browser }) => {
+test('opening an invite link spends it, and the rest of the flow rides a cookie', async ({
+  browser,
+}) => {
   const { acceptPath, email } = fixtures.burnInvite;
 
   await withPage(browser, async (page) => {
@@ -119,7 +130,9 @@ test('opening an invite link spends it, and the rest of the flow rides a cookie'
       // browser's history entry, the Referer on the form POST, the proxy's
       // access log for every subsequent request — sees only this.
       await expect(page).toHaveURL(/\/invite$/);
-      expect(page.url(), 'the token survived into the URL').not.toContain(fixtures.burnInvite.token);
+      expect(page.url(), 'the token survived into the URL').not.toContain(
+        fixtures.burnInvite.token
+      );
 
       await expect(page.getByRole('heading', { name: 'You are invited' })).toBeVisible();
       await expect(page.getByText(email)).toBeVisible();
@@ -155,12 +168,16 @@ test('opening an invite link spends it, and the rest of the flow rides a cookie'
     await withPage(browser, async (page) => {
       await page.goto(acceptPath);
       await expect(page).toHaveURL(/\/invite$/);
-      await expect(page.getByRole('heading', { name: 'This invitation is not valid' })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'This invitation is not valid' })
+      ).toBeVisible();
     });
   });
 });
 
-test('arriving at /invite with no claim shows the same dead page, revealing nothing', async ({ browser }) => {
+test('arriving at /invite with no claim shows the same dead page, revealing nothing', async ({
+  browser,
+}) => {
   // A caller who never had a link and one whose link is spent must not be
   // able to tell themselves apart — the API answers 410 for every flavour of
   // dead with one message, and the page must not narrow it either.
@@ -185,14 +202,17 @@ test.describe('accept page — dead state at four widths', () => {
   // No fixture involved: any signed-out visit to /invite with no claim
   // cookie shows this, and showing it again never consumes anything.
   for (const { name, width, height } of WIDTHS) {
-    test(`renders with no horizontal scroll at ${width} (${name})`, async ({ browser, baseURL }) => {
+    test(`renders with no horizontal scroll at ${width} (${name})`, async ({
+      browser,
+      baseURL,
+    }) => {
       const context = await browser.newContext({ baseURL, viewport: { width, height } });
       try {
         const page = await context.newPage();
         await page.goto('/invite');
         await expectRendered(
           page.getByRole('heading', { name: 'This invitation is not valid' }),
-          'the dead-invite heading',
+          'the dead-invite heading'
         );
         await expectNoHorizontalScroll(page, `/invite (dead state) at ${width}`);
       } finally {
@@ -212,16 +232,23 @@ test.describe('accept page — invited state at four widths', () => {
       baseURL,
     }) => {
       expect(invitedState, 'burnInvite was never opened by the earlier test').not.toBeNull();
-      const context = await browser.newContext({ baseURL, storageState: invitedState!, viewport: { width, height } });
+      const context = await browser.newContext({
+        baseURL,
+        storageState: invitedState!,
+        viewport: { width, height },
+      });
       try {
         const page = await context.newPage();
         await page.goto('/invite');
-        await expectRendered(page.getByRole('heading', { name: 'You are invited' }), 'the "you are invited" heading');
+        await expectRendered(
+          page.getByRole('heading', { name: 'You are invited' }),
+          'the "you are invited" heading'
+        );
         await expectRendered(page.getByLabel('Handle'), 'the handle field');
         await expectRendered(page.getByLabel('Password', { exact: true }), 'the password field');
         await expectRendered(
           page.getByRole('button', { name: /Create account/ }),
-          'the create-account submit button',
+          'the create-account submit button'
         );
         await expectNoHorizontalScroll(page, `/invite (invited state) at ${width}`);
       } finally {
@@ -241,7 +268,7 @@ test.describe('admin invitations list — width coverage', () => {
     const context = await browser.newContext({ baseURL });
     const page = await context.newPage();
     await page.goto(`/login?next=${encodeURIComponent('/invites')}`);
-    await page.getByLabel('Email').fill(fixtures.adminUser.email);
+    await page.getByLabel('Username').fill(fixtures.adminUser.email);
     await page.getByLabel('Password').fill(fixtures.adminUser.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL(/\/invites$/);
@@ -256,12 +283,19 @@ test.describe('admin invitations list — width coverage', () => {
       browser,
       baseURL,
     }) => {
-      const context = await browser.newContext({ baseURL, storageState: adminState, viewport: { width, height } });
+      const context = await browser.newContext({
+        baseURL,
+        storageState: adminState,
+        viewport: { width, height },
+      });
       try {
         const page = await context.newPage();
         await page.goto('/invites');
 
-        await expectRendered(page.getByRole('heading', { name: 'Invitations', level: 1 }), 'the page heading');
+        await expectRendered(
+          page.getByRole('heading', { name: 'Invitations', level: 1 }),
+          'the page heading'
+        );
 
         // The card list, not a <table> — see invites.module.css's header
         // comment (item 1) for why "what does a wide table do at 375" is

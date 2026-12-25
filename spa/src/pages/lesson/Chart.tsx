@@ -44,7 +44,10 @@
 
 import { formatChartNumber, layoutBarChart, layoutLineChart } from '../../lib/chart';
 import type { ChartDatum } from '../../lib/chart';
-import styles from './lesson.module.css';
+import { TABLET_QUERY, useMedia } from '../../daylight/ui';
+
+/** Drawn close to the size it shows at, so the text in it stays 13 px on a phone too. */
+const useChartWidth = () => (useMedia(TABLET_QUERY) ? 680 : 330);
 
 export interface ChartProps {
   kind: string;
@@ -56,13 +59,13 @@ export default function Chart({ kind, caption, data }: ChartProps) {
   const titleId = `chart-title-${slug(caption)}`;
 
   return (
-    <figure className={styles.chart}>
+    <figure className="figure chart">
       {kind === 'line' ? (
         <LineChartSvg data={data} caption={caption} titleId={titleId} />
       ) : (
         <BarChartSvg data={data} caption={caption} titleId={titleId} />
       )}
-      <figcaption className={styles.chartCaption}>{caption}</figcaption>
+      <figcaption className="dl-muted">{caption}</figcaption>
       <DataTable data={data} />
     </figure>
   );
@@ -78,20 +81,22 @@ function slug(text: string): string {
 
 function DataTable({ data }: { data: ChartDatum[] }) {
   return (
-    <details className={styles.chartTable}>
+    <details className="aschart">
       <summary>Show as a table</summary>
-      <table>
+      <table className="dl-table">
         <thead>
           <tr>
             <th scope="col">Label</th>
-            <th scope="col">Value</th>
+            <th scope="col" className="num">
+              Value
+            </th>
           </tr>
         </thead>
         <tbody>
           {data.map((d) => (
             <tr key={d.label}>
               <th scope="row">{d.label}</th>
-              <td>{formatChartNumber(d.value)}</td>
+              <td className="num">{formatChartNumber(d.value)}</td>
             </tr>
           ))}
         </tbody>
@@ -100,11 +105,20 @@ function DataTable({ data }: { data: ChartDatum[] }) {
   );
 }
 
-function BarChartSvg({ data, caption, titleId }: { data: ChartDatum[]; caption: string; titleId: string }) {
-  const layout = layoutBarChart(data);
+function BarChartSvg({
+  data,
+  caption,
+  titleId,
+}: {
+  data: ChartDatum[];
+  caption: string;
+  titleId: string;
+}) {
+  const layout = layoutBarChart(data, useChartWidth());
   return (
     <svg
-      className={styles.chartSvg}
+      className="drawing"
+      style={{ maxWidth: layout.width }}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       role="img"
       aria-labelledby={titleId}
@@ -116,16 +130,16 @@ function BarChartSvg({ data, caption, titleId }: { data: ChartDatum[]; caption: 
         y1={0}
         x2={layout.baselineX}
         y2={layout.height}
-        className={styles.chartAxisLine}
+        className="axis"
       />
       {layout.rows.map((row) => (
         <g key={row.label}>
-          <text x={layout.baselineX - 8} y={row.labelTextY} className={styles.chartRowLabel}>
+          <text x={layout.baselineX - 8} y={row.labelTextY} className="label is-end">
             {row.truncatedLabel}
             {row.truncatedLabel !== row.label ? <title>{row.label}</title> : null}
           </text>
           {row.path ? (
-            <path d={row.path} className={styles.chartBar}>
+            <path d={row.path} className="bar">
               {/* A single string child, not `{a}: {b}` — React's <title>
                   only accepts one text child; an array of children (even
                   all-text) renders as an EMPTY title, silently dropping the
@@ -134,7 +148,7 @@ function BarChartSvg({ data, caption, titleId }: { data: ChartDatum[]; caption: 
               <title>{`${row.label}: ${formatChartNumber(row.value)}`}</title>
             </path>
           ) : null}
-          <text x={row.valueX} y={row.textY} className={styles.chartValueLabel}>
+          <text x={row.valueX} y={row.textY} className="value">
             {formatChartNumber(row.value)}
           </text>
         </g>
@@ -143,11 +157,20 @@ function BarChartSvg({ data, caption, titleId }: { data: ChartDatum[]; caption: 
   );
 }
 
-function LineChartSvg({ data, caption, titleId }: { data: ChartDatum[]; caption: string; titleId: string }) {
-  const layout = layoutLineChart(data);
+function LineChartSvg({
+  data,
+  caption,
+  titleId,
+}: {
+  data: ChartDatum[];
+  caption: string;
+  titleId: string;
+}) {
+  const layout = layoutLineChart(data, useChartWidth());
   return (
     <svg
-      className={styles.chartSvg}
+      className="drawing"
+      style={{ maxWidth: layout.width }}
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       role="img"
       aria-labelledby={titleId}
@@ -161,36 +184,49 @@ function LineChartSvg({ data, caption, titleId }: { data: ChartDatum[]; caption:
             y1={tick.y}
             x2={layout.plotRight}
             y2={tick.y}
-            className={styles.chartGridline}
+            className="grid"
           />
-          <text x={layout.plotLeft - 8} y={tick.y} className={styles.chartYTickLabel}>
+          <text x={layout.plotLeft - 8} y={tick.y} className="label is-end">
             {tick.label}
           </text>
         </g>
       ))}
 
-      <path d={layout.linePath} className={styles.chartLine} />
+      <path d={layout.linePath} className="line" />
 
       {layout.points.map((point) => (
         <g key={point.label}>
           {/* Surface ring (marks-and-anatomy.md): an outer circle in the page
               colour separates the marker from the line/gridlines it sits on. */}
-          <circle cx={point.x} cy={point.y} r={6} className={styles.chartPointRing} />
-          <circle cx={point.x} cy={point.y} r={4} className={styles.chartPoint}>
+          <circle cx={point.x} cy={point.y} r={6} className="ring" />
+          <circle cx={point.x} cy={point.y} r={4} className="point">
             <title>{`${point.label}: ${formatChartNumber(point.value)}`}</title>
           </circle>
           {point.isEndpoint ? (
             <text
               x={point.x}
               y={point.labelAbove ? point.y - 10 : point.y + 16}
-              textAnchor={point.x <= layout.plotLeft + 4 ? 'start' : point.x >= layout.plotRight - 4 ? 'end' : 'middle'}
-              className={styles.chartValueLabel}
+              textAnchor={
+                point.x <= layout.plotLeft + 4
+                  ? 'start'
+                  : point.x >= layout.plotRight - 4
+                    ? 'end'
+                    : 'middle'
+              }
+              className="value"
             >
               {formatChartNumber(point.value)}
             </text>
           ) : null}
           {point.showLabel ? (
-            <text x={point.x} y={layout.plotBottom + 18} textAnchor="middle" className={styles.chartXTickLabel}>
+            <text
+              x={point.x}
+              y={layout.plotBottom + 18}
+              textAnchor={
+                point.x >= layout.plotRight - 4 && layout.points.length > 1 ? 'end' : 'middle'
+              }
+              className="label"
+            >
               {point.label}
             </text>
           ) : null}

@@ -12,9 +12,21 @@
 
 import type { ActivityEvent } from './api';
 
+type Named = { slug?: string; title: string | null };
+
+/** An event of your own feed, or of a profile, where a title may be missing. */
+export type FeedEvent = Pick<ActivityEvent, 'type' | 'occurredAt'> & {
+  course: Named | null;
+  lesson: Named | null;
+};
+
 export interface ActivityLine {
-  /** The full sentence describing what happened, including course/lesson context. */
-  text: string;
+  /** What happened, in a word or two: "Completed", "Passed the quiz". */
+  action: string;
+  /** The lesson, or the course when the event names no lesson. */
+  title: string | null;
+  /** The course of a lesson. Null when `title` already is the course. */
+  course: string | null;
   /** Where the entry links, when it names a specific lesson. Null otherwise. */
   href: string | null;
 }
@@ -29,39 +41,30 @@ function humanizeEventType(type: string): string {
   return words.length === 0 ? 'Activity' : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/**
- * Renders one activity_events row as a readable line. Links to the lesson
- * only when the event names one — course-only events (enrollment, course
- * completion) mention the course by name but don't link, per design: the
- * feed links to the lesson where one applies, not to a course page.
- */
-export function formatActivityLine(event: ActivityEvent): ActivityLine {
-  const { course, lesson } = event;
-  const lessonTitle = lesson ? `“${lesson.title}”` : null;
-  const courseTitle = course?.title ?? null;
-  const inCourse = courseTitle ? ` in ${courseTitle}` : '';
-  const href = course && lesson ? lessonHref(course.slug, lesson.slug) : null;
+const ACTIONS: Record<string, string> = {
+  lesson_completed: 'Completed',
+  exercise_submitted: 'Submitted',
+  exercise_returned: 'Feedback returned',
+  quiz_passed: 'Passed the quiz',
+  course_enrolled: 'Enrolled',
+  course_completed: 'Completed the course',
+  degree_earned: 'Earned a degree',
+  badge_awarded: 'Earned a badge',
+};
 
-  switch (event.type as string) {
-    case 'lesson_completed':
-      return { text: `Completed ${lessonTitle ?? 'a lesson'}${inCourse}`, href };
-    case 'exercise_submitted':
-      return { text: `Submitted ${lessonTitle ?? 'an exercise'}${inCourse}`, href };
-    case 'exercise_returned':
-      return { text: `Feedback returned on ${lessonTitle ?? 'an exercise'}${inCourse}`, href };
-    case 'quiz_passed':
-      return { text: `Passed the quiz${lessonTitle ? ` ${lessonTitle}` : ''}${inCourse}`, href };
-    case 'course_enrolled':
-      return { text: `Enrolled in ${courseTitle ?? 'a course'}`, href: null };
-    case 'course_completed':
-      return { text: `Completed the course ${courseTitle ?? ''}`.trim(), href: null };
-    case 'degree_earned':
-      return { text: 'Earned a degree', href: null };
-    case 'badge_awarded':
-      return { text: 'Earned a badge', href: null };
-    default:
-      return { text: `${humanizeEventType(event.type)}${inCourse}`.trim(), href };
-  }
+/**
+ * Splits one activity_events row into what happened and to what. Links to the
+ * lesson only when the event names one: the feed links to the lesson where one
+ * applies, not to a course page.
+ */
+export function describeActivity(event: FeedEvent): ActivityLine {
+  const { course, lesson } = event;
+  return {
+    action: ACTIONS[event.type as string] ?? humanizeEventType(event.type),
+    title: lesson?.title ?? lesson?.slug ?? course?.title ?? null,
+    course: lesson ? (course?.title ?? null) : null,
+    href: course?.slug && lesson?.slug ? lessonHref(course.slug, lesson.slug) : null,
+  };
 }
 
 export interface FormattedTimestamp {
@@ -102,7 +105,11 @@ export function formatRelativeTime(occurredAt: string, now: Date = new Date()): 
  * heatmap/`/me` response, which already resolves it (real value, or the UTC
  * fallback when unset).
  */
-export function formatOccurredAt(occurredAt: string, timezone: string, now: Date = new Date()): FormattedTimestamp {
+export function formatOccurredAt(
+  occurredAt: string,
+  timezone: string,
+  now: Date = new Date()
+): FormattedTimestamp {
   const date = new Date(occurredAt);
   const absolute = new Intl.DateTimeFormat('en-US', {
     timeZone: timezone,

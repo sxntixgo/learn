@@ -10,14 +10,16 @@ import type { E2eFixtures } from '../fixtures.ts';
 // the block is produced; nothing short of a browser can show that mermaid
 // loads under this app's CSP, that the drawing replaces the source, and that
 // the source is still what a reader sees when it does not.
-const fixtures: E2eFixtures = JSON.parse(readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'));
+const fixtures: E2eFixtures = JSON.parse(
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
+);
 const LESSON = `/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`;
 
 test.describe.configure({ mode: 'serial' });
 
 async function signIn(page: Page, next: string) {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel('Email').fill(fixtures.viewportUser.email);
+  await page.getByLabel('Username').fill(fixtures.viewportUser.email);
   await page.getByLabel('Password').fill(fixtures.viewportUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/^(?!.*\/login).*$/);
@@ -50,7 +52,9 @@ test('the diagram is drawn as SVG, not printed as source', async ({ page }) => {
   expect(box!.height, 'the source is still taking up space next to the picture').toBeLessThan(4);
 });
 
-test('a screen reader gets the diagram structure, not four disconnected nouns', async ({ page }) => {
+test('a screen reader gets the diagram structure, not four disconnected nouns', async ({
+  page,
+}) => {
   // The measured accessibility tree of a mermaid SVG is a `document`
   // containing one paragraph per node — "Content repo", "Import", "Typed
   // blocks", "Reader" — with every arrow dropped. It reads as a complete
@@ -65,7 +69,9 @@ test('a screen reader gets the diagram structure, not four disconnected nouns', 
   // The caption still names the figure.
   expect(snapshot).toContain('How a lesson reaches a reader');
   // The SVG's own tree is gone — this string is what it exposed before.
-  expect(snapshot, 'the SVG is still exposing its nodes as loose paragraphs').not.toContain('paragraph: Content repo');
+  expect(snapshot, 'the SVG is still exposing its nodes as loose paragraphs').not.toContain(
+    'paragraph: Content repo'
+  );
   // And the description is reachable, carrying the edges the SVG lost.
   const describedBy = await figure.getAttribute('aria-describedby');
   expect(describedBy).toBeTruthy();
@@ -85,7 +91,7 @@ test('mermaid loads without tripping the CSP', async ({ page }) => {
     document.addEventListener('securitypolicyviolation', (event) => {
       const e = event as SecurityPolicyViolationEvent;
       void (window as unknown as { __cspViolation: (d: string) => void }).__cspViolation(
-        `${e.effectiveDirective} <- ${e.blockedURI}`,
+        `${e.effectiveDirective} <- ${e.blockedURI}`
       );
     });
   });
@@ -145,15 +151,18 @@ test('mermaid is fetched only by a page that has a diagram on it', async ({ brow
   const withoutDiagram = await scriptBytesOn('/me');
   const withDiagram = await scriptBytesOn(LESSON);
 
-  expect(withoutDiagram, '/me fetched no script at all — the measurement is broken').toBeGreaterThan(0);
+  expect(
+    withoutDiagram,
+    '/me fetched no script at all — the measurement is broken'
+  ).toBeGreaterThan(0);
   expect(
     withDiagram - withoutDiagram,
     `the lesson fetched ${withDiagram} bytes of script and /me fetched ${withoutDiagram}: mermaid does not look ` +
-      `like a separate chunk`,
+      `like a separate chunk`
   ).toBeGreaterThan(500_000);
 });
 
-test('the diagram is drawn in the app palette, not mermaid\'s', async ({ page }) => {
+test("the diagram is drawn in the app palette, not mermaid's", async ({ page }) => {
   // Left alone, mermaid draws lavender node fills (#ECECFF) and purple
   // strokes. This codebase bans hard-coded colours in CSS on purpose
   // (tools/check-css-tokens.mjs), and a diagram arriving in a sixth accent
@@ -179,12 +188,14 @@ test('the diagram is drawn in the app palette, not mermaid\'s', async ({ page })
     };
     return {
       fill: rect ? paint(getComputedStyle(rect).fill) : 'no-node-found',
-      surface: paint(getComputedStyle(document.documentElement).getPropertyValue('--color-surface-raised').trim()),
+      surface: paint(
+        getComputedStyle(document.documentElement).getPropertyValue('--raised').trim()
+      ),
     };
   });
 
   expect(fill, 'no node rect in the rendered diagram').not.toBe('no-node-found');
   expect(fill, 'nodes are not filled with the raised-surface token').toBe(surface);
   // Mermaid's default, spelled out so the failure names what went wrong.
-  expect(fill, 'the diagram is still using mermaid\'s own palette').not.toBe('236,236,255');
+  expect(fill, "the diagram is still using mermaid's own palette").not.toBe('236,236,255');
 });

@@ -25,7 +25,7 @@
 
 import type { AwardNotice } from '../../lib/api';
 import { announceAwards } from '../../lib/badges';
-import styles from './awards.module.css';
+import { Note } from '../../daylight/ui';
 
 export interface AwardAnnouncementProps {
   awarded: AwardNotice | undefined;
@@ -38,24 +38,8 @@ export default function AwardAnnouncement({ awarded }: AwardAnnouncementProps) {
   if (awarded === undefined || announcement === null) return null;
 
   return (
-    <div className={styles.panel} role="status">
-      <p className={styles.announcement}>{announcement}</p>
-      <ul className={styles.list}>
-        {awarded.badges.map((badge) => (
-          <li key={`badge-${badge.slug}`} className={styles.item}>
-            <span className={styles.seal} aria-hidden="true" />
-            <span className={styles.kind}>Badge</span>
-            <span className={styles.name}>{badge.title}</span>
-          </li>
-        ))}
-        {awarded.degrees.map((degree) => (
-          <li key={`degree-${degree.slug}`} className={styles.item}>
-            <span className={styles.seal} aria-hidden="true" />
-            <span className={styles.kind}>Degree</span>
-            <span className={styles.name}>{degree.title}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Note tone="ok" role="status">
+      <b>{announcement}</b>
+    </Note>
   );
 }

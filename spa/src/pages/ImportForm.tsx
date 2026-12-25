@@ -17,7 +17,8 @@
 import { useRef, useState } from 'react';
 import { useRevalidator } from 'react-router';
 import type { ImportProgressEvent } from '../lib/api';
-import styles from './imports.module.css';
+import { Field } from '../components/form';
+import { ErrorText, Icon, Note } from '../daylight/ui';
 
 const STAGE_ORDER: ImportProgressEvent['stage'][] = ['cloning', 'validating', 'parsing', 'writing'];
 
@@ -32,11 +33,14 @@ const STAGE_LABELS: Record<ImportProgressEvent['stage'], string> = {
 
 type StageStatus = 'pending' | 'active' | 'complete' | 'failed';
 
-function stageStatus(stage: ImportProgressEvent['stage'], events: ImportProgressEvent[]): StageStatus {
+function stageStatus(
+  stage: ImportProgressEvent['stage'],
+  events: ImportProgressEvent[]
+): StageStatus {
   const index = STAGE_ORDER.indexOf(stage);
   const reachedIndex = STAGE_ORDER.reduce(
     (acc, s, i) => (events.some((e) => e.stage === s) ? i : acc),
-    -1,
+    -1
   );
   const terminal = events.find((e) => e.stage === 'done' || e.stage === 'failed');
 
@@ -52,7 +56,9 @@ function stageStatus(stage: ImportProgressEvent['stage'], events: ImportProgress
 function parseNdjsonChunk(buffer: string): { events: ImportProgressEvent[]; rest: string } {
   const lines = buffer.split('\n');
   const rest = lines.pop() ?? '';
-  const events = lines.filter((line) => line.trim() !== '').map((line) => JSON.parse(line) as ImportProgressEvent);
+  const events = lines
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line) as ImportProgressEvent);
   return { events, rest };
 }
 
@@ -113,90 +119,86 @@ export default function ImportForm() {
   }
 
   return (
-    <div className={styles.formSection}>
-      <form className={styles.form} onSubmit={handleSubmit}>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="import-url">
-            Repository URL
-          </label>
-          <input
-            id="import-url"
-            name="url"
-            type="url"
-            required
-            placeholder="https://github.com/org/course-repo.git"
-            className={styles.input}
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            disabled={submitting}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="import-ref">
-            Ref <span className={styles.optional}>(optional — defaults to the repo&rsquo;s default branch)</span>
-          </label>
-          <input
-            id="import-ref"
-            name="ref"
-            type="text"
-            placeholder="main"
-            className={styles.input}
-            value={ref}
-            onChange={(e) => setRef(e.target.value)}
-            disabled={submitting}
-          />
-        </div>
-
-        <button type="submit" className={styles.submitButton} disabled={submitting} aria-busy={submitting}>
-          {submitting ? 'Importing…' : 'Import'}
+    <div className="stack16">
+      <form className="formstack" onSubmit={handleSubmit}>
+        <Field
+          label="Repository URL"
+          name="url"
+          type="url"
+          required
+          placeholder="https://github.com/org/course-repo.git"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          disabled={submitting}
+        />
+        <Field
+          label="Branch or tag, optional"
+          name="ref"
+          placeholder="main"
+          value={ref}
+          onChange={(e) => setRef(e.target.value)}
+          disabled={submitting}
+          hint="Empty means the default branch of the repository."
+        />
+        <button
+          type="submit"
+          className="dl-btn is-primary"
+          disabled={submitting}
+          aria-busy={submitting}
+        >
+          {submitting ? 'Importing…' : 'Import course'}
         </button>
       </form>
 
-      {requestError ? (
-        <p className={styles.requestError} role="alert">
-          {requestError}
-        </p>
-      ) : null}
+      {requestError ? <ErrorText>{requestError}</ErrorText> : null}
 
       {events.length > 0 ? (
-        <div className={styles.progress} aria-live="polite">
-          <ol className={styles.steps}>
+        <div className="stack16" aria-live="polite">
+          <ol className="steps">
             {STAGE_ORDER.map((stage) => {
               const status = stageStatus(stage, events);
               return (
-                <li key={stage} className={styles.step} data-status={status}>
-                  <span className={styles.stepMarker} aria-hidden="true" />
-                  <span className={styles.stepLabel}>{STAGE_LABELS[stage]}</span>
+                <li key={stage} data-status={status}>
+                  {status === 'complete' ? (
+                    <Icon name="check" size={20} />
+                  ) : status === 'failed' ? (
+                    <Icon name="warn" size={20} />
+                  ) : status === 'active' ? (
+                    <i className="dl-spin" aria-hidden="true" />
+                  ) : (
+                    <i className="ring" aria-hidden="true" />
+                  )}
+                  {STAGE_LABELS[stage]}
+                  <span className="dl-sr">, {status}</span>
                 </li>
               );
             })}
           </ol>
-
           {terminal?.stage === 'done' ? (
-            <p className={styles.resultDone}>
-              Imported <strong>{terminal.slug}</strong>
+            <Note tone="ok">
+              Imported <b className="inlineb">{terminal.slug}</b>
               {terminal.commitSha ? (
                 <>
                   {' '}
                   at <code>{terminal.commitSha.slice(0, 7)}</code>
                 </>
               ) : null}
-              .
-            </p>
+            </Note>
           ) : null}
-
           {terminal?.stage === 'failed' ? (
-            <div className={styles.resultFailed}>
-              <p className={styles.resultFailedTitle}>
-                Import failed{terminal.problems ? ` — ${terminal.problems.length} problem(s)` : ''}:
-              </p>
-              <ul className={styles.problemList}>
+            <Note tone="err">
+              <b>
+                Import failed
+                {terminal.problems
+                  ? `, ${terminal.problems.length} ${terminal.problems.length === 1 ? 'problem' : 'problems'}`
+                  : ''}
+              </b>
+              <ul className="bullets">
                 {(terminal.problems ?? []).map((problem, index) => (
                   <li key={`${terminal.importRunId ?? 'run'}-problem-${index}`}>{problem}</li>
                 ))}
               </ul>
-            </div>
+            </Note>
           ) : null}
         </div>
       ) : null}

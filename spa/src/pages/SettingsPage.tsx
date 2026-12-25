@@ -1,0 +1,106 @@
+import { Navigate, Outlet, useLocation, useNavigate, useRouteLoaderData } from 'react-router';
+import type { Me } from '../lib/api';
+import { MANAGE_DESTINATIONS, visibleNavDestinations, type NavAudience } from '../lib/nav';
+import { PageHead, useShell } from '../daylight/Shell';
+import { Icon, Tabs, type IconName } from '../daylight/ui';
+import { NAV_ICONS } from '../shell/AppShell';
+import { logoutAction } from '../shell/auth-actions';
+
+export interface TabPage {
+  value: string;
+  label: string;
+  icon: IconName;
+}
+
+/** A row of a list that leads to another page. */
+export function GoRow({ page }: { page: TabPage }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" className="dl-row" onClick={() => void navigate(page.value)}>
+      <Icon name={page.icon} />
+      <span className="grow">{page.label}</span>
+      <Icon name="right" size={20} />
+    </button>
+  );
+}
+
+const PAGES: TabPage[] = [
+  { value: '/settings/profile', label: 'Profile', icon: 'person' },
+  { value: '/settings/account', label: 'Account', icon: 'key' },
+  { value: '/settings/appearance', label: 'Appearance', icon: 'text' },
+];
+
+/** Settings: tabs, or a list of pages on phones, where the pages of the sidebar's Manage group join the list. */
+export default function SettingsPage() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { mode } = useShell();
+  const { audience, user } = useRouteLoaderData('root') as {
+    audience: NavAudience;
+    user: Me | null;
+  };
+  // Admin accounts have no profile, and the server refuses them the page.
+  const pages = PAGES.filter((page) => page.value !== '/settings/profile' || user?.hasProfile);
+  const here = pages.find((page) => page.value === pathname);
+
+  if (mode !== 'phone') {
+    if (!here) return <Navigate to={pages[0]!.value} replace />;
+    return (
+      <>
+        <PageHead title="Settings" />
+        <Tabs
+          label="Settings"
+          value={here.value}
+          options={pages}
+          onChange={(to) => void navigate(to)}
+        />
+        <div className="narrow">
+          <Outlet />
+        </div>
+      </>
+    );
+  }
+  if (here) {
+    return (
+      <>
+        <PageHead
+          title={here.label}
+          back={{ label: 'Back to settings', onClick: () => void navigate('/settings') }}
+        />
+        <Outlet />
+      </>
+    );
+  }
+  const manage = visibleNavDestinations(audience, MANAGE_DESTINATIONS);
+  return (
+    <>
+      <PageHead title="Settings" />
+      <div className="dl-card settingslist">
+        {pages.map((page) => (
+          <GoRow key={page.value} page={page} />
+        ))}
+      </div>
+      {manage.length > 0 ? (
+        <section className="dl-card settingslist" aria-label="Manage">
+          {manage.map((d) => (
+            <GoRow
+              key={d.href}
+              page={{
+                value: d.restrictedToAdmin ? '/admin' : d.href,
+                label: d.label,
+                icon: NAV_ICONS[d.href] ?? 'settings',
+              }}
+            />
+          ))}
+        </section>
+      ) : null}
+      <button
+        type="button"
+        className="dl-btn on-ground is-wide"
+        onClick={() => void logoutAction()}
+      >
+        Sign out
+      </button>
+    </>
+  );
+}

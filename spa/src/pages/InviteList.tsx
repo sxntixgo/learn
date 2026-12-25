@@ -1,4 +1,3 @@
-
 /*
  * The invitation table (design §12: "admins get a screen listing every
  * invite with issuer and status, and all privileged actions ... are written
@@ -19,7 +18,13 @@
 import { useState } from 'react';
 import { useRevalidator } from 'react-router';
 import type { Invite } from '../lib/api';
-import { budgetNote, canRevoke, inviteScopeLabel, inviteStatusLabel, issuerLabel } from '../lib/invites';
+import {
+  budgetNote,
+  canRevoke,
+  inviteScopeLabel,
+  inviteStatusLabel,
+  issuerLabel,
+} from '../lib/invites';
 import { formatOccurredAt } from '../lib/activity';
 import { revokeInvite } from '../lib/api';
 import type { RevokeInviteResult } from '../lib/api';
@@ -28,13 +33,27 @@ async function revokeInviteAction(inviteId: string): Promise<RevokeInviteResult>
   try {
     return await revokeInvite(inviteId);
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : 'Could not revoke that invitation.' };
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Could not revoke that invitation.',
+    };
   }
 }
-import styles from './invites.module.css';
+import { useToast } from '../components/Toast';
+import { useConfirm } from '../components/useConfirm';
+import { ErrorText, Icon, type IconName } from '../daylight/ui';
+
+const STATUS: Record<string, { icon: IconName; tone: string }> = {
+  pending: { icon: 'clock', tone: 'is-idle' },
+  accepted: { icon: 'check', tone: 'is-ok' },
+  revoked: { icon: 'close', tone: 'is-idle' },
+  expired: { icon: 'clock', tone: 'is-warn' },
+};
 
 export default function InviteList({ invites, timezone }: { invites: Invite[]; timezone: string }) {
   const { revalidate } = useRevalidator();
+  const toast = useToast();
+  const [ask, dialog] = useConfirm();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,66 +67,56 @@ export default function InviteList({ invites, timezone }: { invites: Invite[]; t
       setError(result.message);
       return;
     }
+    toast('Invitation revoked');
     revalidate();
   }
 
   if (invites.length === 0) {
-    return <p className={styles.empty}>No invitations yet. The first one you issue shows up here.</p>;
+    return <p className="dl-muted">No invitations yet.</p>;
   }
 
   return (
     <>
-      {error !== null ? (
-        <p className={styles.requestError} role="alert">
-          {error}
-        </p>
-      ) : null}
-      <ul className={styles.list}>
+      {error !== null ? <ErrorText>{error}</ErrorText> : null}
+      <ul className="plain">
         {invites.map((invite) => {
-          const created = formatOccurredAt(invite.createdAt, timezone);
           const expires = formatOccurredAt(invite.expiresAt, timezone);
+          const created = formatOccurredAt(invite.createdAt, timezone);
           const budget = budgetNote(invite);
+          const status = STATUS[invite.status] ?? STATUS.pending!;
           return (
-            <li key={invite.id} className={styles.item}>
-              <div className={styles.itemHead}>
-                <span className={styles.statusPill} data-status={invite.status}>
-                  {inviteStatusLabel(invite.status)}
-                </span>
-                <span className={styles.email}>{invite.email}</span>
-                <time className={styles.time} dateTime={created.iso}>
-                  {created.relative}
-                </time>
+            <li key={invite.id} className="dl-setting">
+              <div>
+                {invite.email}
+                <small>
+                  {inviteScopeLabel(invite)}, from {issuerLabel(invite)},{' '}
+                  <time dateTime={created.iso} title={created.absolute}>
+                    {created.relative}
+                  </time>
+                </small>
+                <small>
+                  {invite.status === 'expired' ? 'Expired' : 'Expires'}{' '}
+                  <time dateTime={expires.iso}>{expires.absolute}</time>
+                  {budget !== null ? `, ${budget}` : ''}
+                </small>
               </div>
-
-              <dl className={styles.meta}>
-                <div className={styles.metaRow}>
-                  <dt>Grants</dt>
-                  <dd className={styles.metaValue}>{inviteScopeLabel(invite)}</dd>
-                </div>
-                <div className={styles.metaRow}>
-                  <dt>Issued by</dt>
-                  <dd className={styles.metaValue}>{issuerLabel(invite)}</dd>
-                </div>
-                <div className={styles.metaRow}>
-                  <dt>{invite.status === 'expired' ? 'Expired' : 'Expires'}</dt>
-                  <dd className={styles.metaValue}>
-                    <time dateTime={expires.iso}>{expires.absolute}</time>
-                  </dd>
-                </div>
-                {budget !== null ? (
-                  <div className={styles.metaRow}>
-                    <dt>Budget</dt>
-                    <dd className={styles.metaValue}>{budget}</dd>
-                  </div>
-                ) : null}
-              </dl>
-
+              <span className={`dl-status ${status.tone}`}>
+                <Icon name={status.icon} />
+                {inviteStatusLabel(invite.status)}
+              </span>
               {canRevoke(invite) ? (
                 <button
-                  className={styles.revokeButton}
+                  className="dl-btn"
                   type="button"
                   disabled={busyId !== null}
-                  onClick={() => handleRevoke(invite)}
+                  onClick={() =>
+                    ask({
+                      title: 'Revoke this invitation?',
+                      body: `The link for ${invite.email} stops working.`,
+                      confirm: 'Revoke invitation',
+                      onYes: () => void handleRevoke(invite),
+                    })
+                  }
                 >
                   {busyId === invite.id ? 'Revoking…' : 'Revoke'}
                 </button>
@@ -116,6 +125,7 @@ export default function InviteList({ invites, timezone }: { invites: Invite[]; t
           );
         })}
       </ul>
+      {dialog}
     </>
   );
 }

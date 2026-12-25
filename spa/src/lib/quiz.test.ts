@@ -29,13 +29,13 @@ describe('quizPassThreshold', () => {
 });
 
 describe('checkpointEyebrow', () => {
-  it('renders the artboard string (PL6/P7: "CHECKPOINT · 2 QUESTIONS · PASS AT 2")', () => {
+  it('says how many questions there are and how many have to be right', () => {
     // .eyebrow applies text-transform: uppercase, so sentence case here is
     // the source of truth -- the browser does the capitalising.
-    expect(checkpointEyebrow(2, 1)).toBe('Checkpoint · 2 questions · Pass at 2');
+    expect(checkpointEyebrow(2, 1)).toBe('2 questions, pass with 2 correct');
   });
 
   it('singularizes a one-question checkpoint', () => {
-    expect(checkpointEyebrow(1, 1)).toBe('Checkpoint · 1 question · Pass at 1');
+    expect(checkpointEyebrow(1, 1)).toBe('1 question, pass with 1 correct');
   });
 });

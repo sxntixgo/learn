@@ -26,5 +26,5 @@ export function quizPassThreshold(pass: number, totalQuestions: number): number 
 export function checkpointEyebrow(totalQuestions: number, pass: number): string {
   const threshold = quizPassThreshold(pass, totalQuestions);
   const noun = totalQuestions === 1 ? 'question' : 'questions';
-  return `Checkpoint · ${totalQuestions} ${noun} · Pass at ${threshold}`;
+  return `${totalQuestions} ${noun}, pass with ${threshold} correct`;
 }

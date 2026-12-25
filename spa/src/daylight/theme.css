@@ -1,0 +1,691 @@
+/* Daylight: every token as a CSS variable. Load this one file in React, Svelte or plain HTML.
+   <html data-app="todo" data-theme="light">  data-theme: light, dark, or leave it out to follow the system. */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --ground: #e9eef6;
+  --surface: #ffffff;
+  --raised: #f1f4f9;
+  --hover: #e4eaf3;
+  --track: #dde4ee;
+  --selected: #ffffff;
+  --line: #dde4ee;
+  --line-strong: #66728a;
+  --text: #151a23;
+  --text-muted: #556074;
+  --scrim: rgba(16, 22, 34, 0.42);
+  --error: #c3261c;
+  --error-soft: #fbeae8;
+  --warning: #8a5200;
+  --warning-soft: #fbf0dc;
+  --success: #177a41;
+  --success-soft: #e3f3e9;
+  --danger-fill: #c3261c;
+  --danger-on: #ffffff;
+  --chart-1: #1f6bff;
+  --chart-2: #7a9b0c;
+  --chart-3: #a52a36;
+  --chart-4: #1a95da;
+  --chart-other: #7d889c;
+  --chart-grid: #dde4ee;
+  --heat-text: #151a23;
+  --heat-text-full: #ffffff;
+  --shadow-card: 0 1px 2px rgba(35, 50, 80, 0.06), 0 12px 32px -12px rgba(35, 50, 80, 0.18);
+  --shadow-float: 0 0 0 1px #dde4ee, 0 12px 32px -8px rgba(10, 16, 30, 0.35);
+  --shadow-selected: 0 1px 4px rgba(10, 16, 30, 0.2);
+  /* Home */
+  --home-accent-icon: #00776f;
+  --home-accent: #00776f;
+  --home-accent-fill: #00776f;
+  --home-accent-hover: #006962;
+  --home-accent-on: #ffffff;
+  --home-accent-text: #00766e;
+  --home-accent-soft: #e0efee;
+  --home-accent-border: #00776f;
+  --home-accent-focus: #00776f;
+  --home-accent-heat-1: #f2f8f8;
+  --home-accent-heat-2: #d4e8e7;
+  --home-accent-heat-3: #add3d1;
+  --home-accent-heat-4: #80bbb7;
+  --home-accent-heat-5: #00776f;
+  /* Todo */
+  --todo-accent-icon: #7a9b0c;
+  --todo-accent: #7a9b0c;
+  --todo-accent-fill: #627f00;
+  --todo-accent-hover: #567000;
+  --todo-accent-on: #ffffff;
+  --todo-accent-text: #5a7400;
+  --todo-accent-soft: #ecf0e0;
+  --todo-accent-border: #627f00;
+  --todo-accent-focus: #627f00;
+  --todo-accent-heat-1: #f7f9f2;
+  --todo-accent-heat-2: #e4e9d4;
+  --todo-accent-heat-3: #cdd6ad;
+  --todo-accent-heat-4: #b0bf80;
+  --todo-accent-heat-5: #627f00;
+  /* Better News */
+  --news-accent-icon: #e0282e;
+  --news-accent: #e0282e;
+  --news-accent-fill: #e0282e;
+  --news-accent-hover: #c52328;
+  --news-accent-on: #ffffff;
+  --news-accent-text: #c6001a;
+  --news-accent-soft: #dae1ec;
+  --news-accent-border: #e0282e;
+  --news-accent-focus: #e0282e;
+  --news-accent-heat-1: #fdf4f5;
+  --news-accent-heat-2: #fadadb;
+  --news-accent-heat-3: #f5babc;
+  --news-accent-heat-4: #f09496;
+  --news-accent-heat-5: #e0282e;
+  /* My Library */
+  --books-accent-icon: #1a95da;
+  --books-accent: #1a95da;
+  --books-accent-fill: #007bb6;
+  --books-accent-hover: #006ca0;
+  --books-accent-on: #ffffff;
+  --books-accent-text: #0070a6;
+  --books-accent-soft: #e0eff6;
+  --books-accent-border: #007bb6;
+  --books-accent-focus: #007bb6;
+  --books-accent-heat-1: #f2f8fb;
+  --books-accent-heat-2: #d4e9f3;
+  --books-accent-heat-3: #add5e8;
+  --books-accent-heat-4: #80bdda;
+  --books-accent-heat-5: #007bb6;
+  /* Learn App */
+  --learn-accent-icon: #a52a36;
+  --learn-accent: #a52a36;
+  --learn-accent-fill: #a52a36;
+  --learn-accent-hover: #912530;
+  --learn-accent-on: #ffffff;
+  --learn-accent-text: #a52a36;
+  --learn-accent-soft: #dae1ec;
+  --learn-accent-border: #a52a36;
+  --learn-accent-focus: #a52a36;
+  --learn-accent-heat-1: #faf4f5;
+  --learn-accent-heat-2: #f0dbdd;
+  --learn-accent-heat-3: #e2bbbf;
+  --learn-accent-heat-4: #d2949a;
+  --learn-accent-heat-5: #a52a36;
+  /* Job Tracker */
+  --jobs-accent-icon: #2b3340;
+  --jobs-accent: #2b3340;
+  --jobs-accent-fill: #2b3340;
+  --jobs-accent-hover: #262d38;
+  --jobs-accent-on: #ffffff;
+  --jobs-accent-text: #2b3340;
+  --jobs-accent-soft: #dae1ec;
+  --jobs-accent-border: #2b3340;
+  --jobs-accent-focus: #2b3340;
+  --jobs-accent-heat-1: #f4f5f5;
+  --jobs-accent-heat-2: #dbdcdf;
+  --jobs-accent-heat-3: #bbbec2;
+  --jobs-accent-heat-4: #9599a0;
+  --jobs-accent-heat-5: #2b3340;
+  /* Research */
+  --research-accent-icon: #1d3f9e;
+  --research-accent: #1d3f9e;
+  --research-accent-fill: #1d3f9e;
+  --research-accent-hover: #1a378b;
+  --research-accent-on: #ffffff;
+  --research-accent-text: #1d3f9e;
+  --research-accent-soft: #d4dbed;
+  --research-accent-border: #1d3f9e;
+  --research-accent-focus: #1d3f9e;
+  --research-accent-heat-1: #f4f5fa;
+  --research-accent-heat-2: #d9deef;
+  --research-accent-heat-3: #b7c2e0;
+  --research-accent-heat-4: #8e9fce;
+  --research-accent-heat-5: #1d3f9e;
+  /* LLM Bench */
+  --llm-accent-icon: #1f6bff;
+  --llm-accent: #1f6bff;
+  --llm-accent-fill: #1f6bff;
+  --llm-accent-hover: #1b5ee0;
+  --llm-accent-on: #ffffff;
+  --llm-accent-text: #0d5bee;
+  --llm-accent-soft: #e4edff;
+  --llm-accent-border: #1f6bff;
+  --llm-accent-focus: #1f6bff;
+  --llm-accent-heat-1: #f4f8ff;
+  --llm-accent-heat-2: #d9e6ff;
+  --llm-accent-heat-3: #b7d0ff;
+  --llm-accent-heat-4: #8fb5ff;
+  --llm-accent-heat-5: #1f6bff;
+  /* accent of the current app, Home by default */
+  --accent-icon: var(--home-accent-icon);
+  --accent: var(--home-accent);
+  --accent-fill: var(--home-accent-fill);
+  --accent-hover: var(--home-accent-hover);
+  --accent-on: var(--home-accent-on);
+  --accent-text: var(--home-accent-text);
+  --accent-soft: var(--home-accent-soft);
+  --accent-border: var(--home-accent-border);
+  --accent-focus: var(--home-accent-focus);
+  --accent-heat-1: var(--home-accent-heat-1);
+  --accent-heat-2: var(--home-accent-heat-2);
+  --accent-heat-3: var(--home-accent-heat-3);
+  --accent-heat-4: var(--home-accent-heat-4);
+  --accent-heat-5: var(--home-accent-heat-5);
+}
+:root {
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-56: 56px;
+  --radius-tag: 8px;
+  --radius-inner: 11px;
+  --radius-tab: 12px;
+  --radius-control: 14px;
+  --radius-tabs: 16px;
+  --radius-card: 24px;
+  --radius-panel: 28px;
+  --radius-round: 999px;
+  --size-control: 44px;
+  --size-control-large: 52px;
+  --size-sidebar: 248px;
+  --size-phone-bar: 62px;
+  --font-sans: 'Figtree', -apple-system, 'SF Pro Text', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-reading: 'Source Serif 4', 'New York', Georgia, serif;
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Dark, from the system */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --ground: #10141c;
+    --surface: #1b212d;
+    --raised: #283040;
+    --hover: #323c4f;
+    --track: #252d3c;
+    --selected: #303a4c;
+    --line: #323b4d;
+    --line-strong: #8e99ae;
+    --text: #eef2f8;
+    --text-muted: #a6b0c2;
+    --scrim: rgba(4, 6, 10, 0.62);
+    --error: #ff8f86;
+    --error-soft: #3a2529;
+    --warning: #f5b83d;
+    --warning-soft: #38301f;
+    --success: #5fd48f;
+    --success-soft: #1d3530;
+    --danger-fill: #c3261c;
+    --danger-on: #ffffff;
+    --chart-1: #3d82ff;
+    --chart-2: #86a516;
+    --chart-3: #d4555d;
+    --chart-4: #1a9fe0;
+    --chart-other: #8592a9;
+    --chart-grid: #323b4d;
+    --heat-text: #ffffff;
+    --heat-text-full: #ffffff;
+    --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 16px 32px -16px rgba(0, 0, 0, 0.6);
+    --shadow-float: 0 0 0 1px #323b4d, 0 12px 32px -8px rgba(0, 0, 0, 0.7);
+    --shadow-selected: 0 1px 4px rgba(0, 0, 0, 0.4);
+    /* Home */
+    --home-accent-icon: #00837b;
+    --home-accent: #4fd1c7;
+    --home-accent-fill: #00837b;
+    --home-accent-hover: #00736c;
+    --home-accent-on: #ffffff;
+    --home-accent-text: #4fd1c7;
+    --home-accent-soft: #2e3e4e;
+    --home-accent-border: #4fd1c7;
+    --home-accent-focus: #4fd1c7;
+    --home-accent-heat-1: #192933;
+    --home-accent-heat-2: #153940;
+    --home-accent-heat-3: #104a4e;
+    --home-accent-heat-4: #096462;
+    --home-accent-heat-5: #00837b;
+    /* Todo */
+    --todo-accent-icon: #7a9b0c;
+    --todo-accent: #b4d043;
+    --todo-accent-fill: #627f00;
+    --todo-accent-hover: #567000;
+    --todo-accent-on: #ffffff;
+    --todo-accent-text: #b4d043;
+    --todo-accent-soft: #323d48;
+    --todo-accent-border: #b4d043;
+    --todo-accent-focus: #b4d043;
+    --todo-accent-heat-1: #212929;
+    --todo-accent-heat-2: #2c3822;
+    --todo-accent-heat-3: #39481a;
+    --todo-accent-heat-4: #4b610e;
+    --todo-accent-heat-5: #627f00;
+    /* Better News */
+    --news-accent-icon: #e0282e;
+    --news-accent: #ff8a7f;
+    --news-accent-fill: #e0282e;
+    --news-accent-hover: #c52328;
+    --news-accent-on: #ffffff;
+    --news-accent-text: #ff8a7f;
+    --news-accent-soft: #39394a;
+    --news-accent-border: #ff8a7f;
+    --news-accent-focus: #ff8a7f;
+    --news-accent-heat-1: #2b222d;
+    --news-accent-heat-2: #4a232d;
+    --news-accent-heat-3: #6e242d;
+    --news-accent-heat-4: #a1262e;
+    --news-accent-heat-5: #e0282e;
+    /* My Library */
+    --books-accent-icon: #1a95da;
+    --books-accent: #6cc6f7;
+    --books-accent-fill: #007bb6;
+    --books-accent-hover: #006ca0;
+    --books-accent-on: #ffffff;
+    --books-accent-text: #6cc6f7;
+    --books-accent-soft: #2e3d51;
+    --books-accent-border: #6cc6f7;
+    --books-accent-focus: #6cc6f7;
+    --books-accent-heat-1: #192838;
+    --books-accent-heat-2: #15374e;
+    --books-accent-heat-3: #104767;
+    --books-accent-heat-4: #095e8a;
+    --books-accent-heat-5: #007bb6;
+    /* Learn App */
+    --learn-accent-icon: #b43a45;
+    --learn-accent: #d4555d;
+    --learn-accent-fill: #b43a45;
+    --learn-accent-hover: #9e333d;
+    --learn-accent-on: #ffffff;
+    --learn-accent-text: #eef2f8;
+    --learn-accent-soft: #373a4c;
+    --learn-accent-border: #eef2f8;
+    --learn-accent-focus: #eef2f8;
+    --learn-accent-heat-1: #27232f;
+    --learn-accent-heat-2: #402733;
+    --learn-accent-heat-3: #5b2c37;
+    --learn-accent-heat-4: #83323d;
+    --learn-accent-heat-5: #b43a45;
+    /* Job Tracker */
+    --jobs-accent-icon: #5d6980;
+    --jobs-accent: #c9d1dc;
+    --jobs-accent-fill: #5d6980;
+    --jobs-accent-hover: #525c71;
+    --jobs-accent-on: #ffffff;
+    --jobs-accent-text: #c9d1dc;
+    --jobs-accent-soft: #323c4f;
+    --jobs-accent-border: #c9d1dc;
+    --jobs-accent-focus: #c9d1dc;
+    --jobs-accent-heat-1: #202734;
+    --jobs-accent-heat-2: #2b3241;
+    --jobs-accent-heat-3: #373f50;
+    --jobs-accent-heat-4: #485265;
+    --jobs-accent-heat-5: #5d6980;
+    /* Research */
+    --research-accent-icon: #3b58b0;
+    --research-accent: #9db4ff;
+    --research-accent-fill: #3b58b0;
+    --research-accent-hover: #344d9b;
+    --research-accent-on: #ffffff;
+    --research-accent-text: #9db4ff;
+    --research-accent-soft: #313b51;
+    --research-accent-border: #9db4ff;
+    --research-accent-focus: #9db4ff;
+    --research-accent-heat-1: #1e2537;
+    --research-accent-heat-2: #232e4c;
+    --research-accent-heat-3: #283864;
+    --research-accent-heat-4: #314686;
+    --research-accent-heat-5: #3b58b0;
+    /* LLM Bench */
+    --llm-accent-icon: #1f6bff;
+    --llm-accent: #8ab2ff;
+    --llm-accent-fill: #1f6bff;
+    --llm-accent-hover: #1b5ee0;
+    --llm-accent-on: #ffffff;
+    --llm-accent-text: #8ab2ff;
+    --llm-accent-soft: #2f3c55;
+    --llm-accent-border: #8ab2ff;
+    --llm-accent-focus: #8ab2ff;
+    --llm-accent-heat-1: #1b273e;
+    --llm-accent-heat-2: #1c335f;
+    --llm-accent-heat-3: #1d4085;
+    --llm-accent-heat-4: #1e53bc;
+    --llm-accent-heat-5: #1f6bff;
+  }
+}
+
+/* Dark, chosen by the reader */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: #10141c;
+  --surface: #1b212d;
+  --raised: #283040;
+  --hover: #323c4f;
+  --track: #252d3c;
+  --selected: #303a4c;
+  --line: #323b4d;
+  --line-strong: #8e99ae;
+  --text: #eef2f8;
+  --text-muted: #a6b0c2;
+  --scrim: rgba(4, 6, 10, 0.62);
+  --error: #ff8f86;
+  --error-soft: #3a2529;
+  --warning: #f5b83d;
+  --warning-soft: #38301f;
+  --success: #5fd48f;
+  --success-soft: #1d3530;
+  --danger-fill: #c3261c;
+  --danger-on: #ffffff;
+  --chart-1: #3d82ff;
+  --chart-2: #86a516;
+  --chart-3: #d4555d;
+  --chart-4: #1a9fe0;
+  --chart-other: #8592a9;
+  --chart-grid: #323b4d;
+  --heat-text: #ffffff;
+  --heat-text-full: #ffffff;
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 16px 32px -16px rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 0 0 1px #323b4d, 0 12px 32px -8px rgba(0, 0, 0, 0.7);
+  --shadow-selected: 0 1px 4px rgba(0, 0, 0, 0.4);
+  /* Home */
+  --home-accent-icon: #00837b;
+  --home-accent: #4fd1c7;
+  --home-accent-fill: #00837b;
+  --home-accent-hover: #00736c;
+  --home-accent-on: #ffffff;
+  --home-accent-text: #4fd1c7;
+  --home-accent-soft: #2e3e4e;
+  --home-accent-border: #4fd1c7;
+  --home-accent-focus: #4fd1c7;
+  --home-accent-heat-1: #192933;
+  --home-accent-heat-2: #153940;
+  --home-accent-heat-3: #104a4e;
+  --home-accent-heat-4: #096462;
+  --home-accent-heat-5: #00837b;
+  /* Todo */
+  --todo-accent-icon: #7a9b0c;
+  --todo-accent: #b4d043;
+  --todo-accent-fill: #627f00;
+  --todo-accent-hover: #567000;
+  --todo-accent-on: #ffffff;
+  --todo-accent-text: #b4d043;
+  --todo-accent-soft: #323d48;
+  --todo-accent-border: #b4d043;
+  --todo-accent-focus: #b4d043;
+  --todo-accent-heat-1: #212929;
+  --todo-accent-heat-2: #2c3822;
+  --todo-accent-heat-3: #39481a;
+  --todo-accent-heat-4: #4b610e;
+  --todo-accent-heat-5: #627f00;
+  /* Better News */
+  --news-accent-icon: #e0282e;
+  --news-accent: #ff8a7f;
+  --news-accent-fill: #e0282e;
+  --news-accent-hover: #c52328;
+  --news-accent-on: #ffffff;
+  --news-accent-text: #ff8a7f;
+  --news-accent-soft: #39394a;
+  --news-accent-border: #ff8a7f;
+  --news-accent-focus: #ff8a7f;
+  --news-accent-heat-1: #2b222d;
+  --news-accent-heat-2: #4a232d;
+  --news-accent-heat-3: #6e242d;
+  --news-accent-heat-4: #a1262e;
+  --news-accent-heat-5: #e0282e;
+  /* My Library */
+  --books-accent-icon: #1a95da;
+  --books-accent: #6cc6f7;
+  --books-accent-fill: #007bb6;
+  --books-accent-hover: #006ca0;
+  --books-accent-on: #ffffff;
+  --books-accent-text: #6cc6f7;
+  --books-accent-soft: #2e3d51;
+  --books-accent-border: #6cc6f7;
+  --books-accent-focus: #6cc6f7;
+  --books-accent-heat-1: #192838;
+  --books-accent-heat-2: #15374e;
+  --books-accent-heat-3: #104767;
+  --books-accent-heat-4: #095e8a;
+  --books-accent-heat-5: #007bb6;
+  /* Learn App */
+  --learn-accent-icon: #b43a45;
+  --learn-accent: #d4555d;
+  --learn-accent-fill: #b43a45;
+  --learn-accent-hover: #9e333d;
+  --learn-accent-on: #ffffff;
+  --learn-accent-text: #eef2f8;
+  --learn-accent-soft: #373a4c;
+  --learn-accent-border: #eef2f8;
+  --learn-accent-focus: #eef2f8;
+  --learn-accent-heat-1: #27232f;
+  --learn-accent-heat-2: #402733;
+  --learn-accent-heat-3: #5b2c37;
+  --learn-accent-heat-4: #83323d;
+  --learn-accent-heat-5: #b43a45;
+  /* Job Tracker */
+  --jobs-accent-icon: #5d6980;
+  --jobs-accent: #c9d1dc;
+  --jobs-accent-fill: #5d6980;
+  --jobs-accent-hover: #525c71;
+  --jobs-accent-on: #ffffff;
+  --jobs-accent-text: #c9d1dc;
+  --jobs-accent-soft: #323c4f;
+  --jobs-accent-border: #c9d1dc;
+  --jobs-accent-focus: #c9d1dc;
+  --jobs-accent-heat-1: #202734;
+  --jobs-accent-heat-2: #2b3241;
+  --jobs-accent-heat-3: #373f50;
+  --jobs-accent-heat-4: #485265;
+  --jobs-accent-heat-5: #5d6980;
+  /* Research */
+  --research-accent-icon: #3b58b0;
+  --research-accent: #9db4ff;
+  --research-accent-fill: #3b58b0;
+  --research-accent-hover: #344d9b;
+  --research-accent-on: #ffffff;
+  --research-accent-text: #9db4ff;
+  --research-accent-soft: #313b51;
+  --research-accent-border: #9db4ff;
+  --research-accent-focus: #9db4ff;
+  --research-accent-heat-1: #1e2537;
+  --research-accent-heat-2: #232e4c;
+  --research-accent-heat-3: #283864;
+  --research-accent-heat-4: #314686;
+  --research-accent-heat-5: #3b58b0;
+  /* LLM Bench */
+  --llm-accent-icon: #1f6bff;
+  --llm-accent: #8ab2ff;
+  --llm-accent-fill: #1f6bff;
+  --llm-accent-hover: #1b5ee0;
+  --llm-accent-on: #ffffff;
+  --llm-accent-text: #8ab2ff;
+  --llm-accent-soft: #2f3c55;
+  --llm-accent-border: #8ab2ff;
+  --llm-accent-focus: #8ab2ff;
+  --llm-accent-heat-1: #1b273e;
+  --llm-accent-heat-2: #1c335f;
+  --llm-accent-heat-3: #1d4085;
+  --llm-accent-heat-4: #1e53bc;
+  --llm-accent-heat-5: #1f6bff;
+  --accent-icon: var(--home-accent-icon);
+  --accent: var(--home-accent);
+  --accent-fill: var(--home-accent-fill);
+  --accent-hover: var(--home-accent-hover);
+  --accent-on: var(--home-accent-on);
+  --accent-text: var(--home-accent-text);
+  --accent-soft: var(--home-accent-soft);
+  --accent-border: var(--home-accent-border);
+  --accent-focus: var(--home-accent-focus);
+  --accent-heat-1: var(--home-accent-heat-1);
+  --accent-heat-2: var(--home-accent-heat-2);
+  --accent-heat-3: var(--home-accent-heat-3);
+  --accent-heat-4: var(--home-accent-heat-4);
+  --accent-heat-5: var(--home-accent-heat-5);
+}
+
+/* One line per app: which accent to use */
+[data-app='home'],
+[data-app='home'] [data-theme] {
+  --accent-icon: var(--home-accent-icon);
+  --accent: var(--home-accent);
+  --accent-fill: var(--home-accent-fill);
+  --accent-hover: var(--home-accent-hover);
+  --accent-on: var(--home-accent-on);
+  --accent-text: var(--home-accent-text);
+  --accent-soft: var(--home-accent-soft);
+  --accent-border: var(--home-accent-border);
+  --accent-focus: var(--home-accent-focus);
+  --accent-heat-1: var(--home-accent-heat-1);
+  --accent-heat-2: var(--home-accent-heat-2);
+  --accent-heat-3: var(--home-accent-heat-3);
+  --accent-heat-4: var(--home-accent-heat-4);
+  --accent-heat-5: var(--home-accent-heat-5);
+}
+[data-app='todo'],
+[data-app='todo'] [data-theme] {
+  --accent-icon: var(--todo-accent-icon);
+  --accent: var(--todo-accent);
+  --accent-fill: var(--todo-accent-fill);
+  --accent-hover: var(--todo-accent-hover);
+  --accent-on: var(--todo-accent-on);
+  --accent-text: var(--todo-accent-text);
+  --accent-soft: var(--todo-accent-soft);
+  --accent-border: var(--todo-accent-border);
+  --accent-focus: var(--todo-accent-focus);
+  --accent-heat-1: var(--todo-accent-heat-1);
+  --accent-heat-2: var(--todo-accent-heat-2);
+  --accent-heat-3: var(--todo-accent-heat-3);
+  --accent-heat-4: var(--todo-accent-heat-4);
+  --accent-heat-5: var(--todo-accent-heat-5);
+}
+[data-app='news'],
+[data-app='news'] [data-theme] {
+  --accent-icon: var(--news-accent-icon);
+  --accent: var(--news-accent);
+  --accent-fill: var(--news-accent-fill);
+  --accent-hover: var(--news-accent-hover);
+  --accent-on: var(--news-accent-on);
+  --accent-text: var(--news-accent-text);
+  --accent-soft: var(--news-accent-soft);
+  --accent-border: var(--news-accent-border);
+  --accent-focus: var(--news-accent-focus);
+  --accent-heat-1: var(--news-accent-heat-1);
+  --accent-heat-2: var(--news-accent-heat-2);
+  --accent-heat-3: var(--news-accent-heat-3);
+  --accent-heat-4: var(--news-accent-heat-4);
+  --accent-heat-5: var(--news-accent-heat-5);
+}
+[data-app='books'],
+[data-app='books'] [data-theme] {
+  --accent-icon: var(--books-accent-icon);
+  --accent: var(--books-accent);
+  --accent-fill: var(--books-accent-fill);
+  --accent-hover: var(--books-accent-hover);
+  --accent-on: var(--books-accent-on);
+  --accent-text: var(--books-accent-text);
+  --accent-soft: var(--books-accent-soft);
+  --accent-border: var(--books-accent-border);
+  --accent-focus: var(--books-accent-focus);
+  --accent-heat-1: var(--books-accent-heat-1);
+  --accent-heat-2: var(--books-accent-heat-2);
+  --accent-heat-3: var(--books-accent-heat-3);
+  --accent-heat-4: var(--books-accent-heat-4);
+  --accent-heat-5: var(--books-accent-heat-5);
+}
+[data-app='learn'],
+[data-app='learn'] [data-theme] {
+  --accent-icon: var(--learn-accent-icon);
+  --accent: var(--learn-accent);
+  --accent-fill: var(--learn-accent-fill);
+  --accent-hover: var(--learn-accent-hover);
+  --accent-on: var(--learn-accent-on);
+  --accent-text: var(--learn-accent-text);
+  --accent-soft: var(--learn-accent-soft);
+  --accent-border: var(--learn-accent-border);
+  --accent-focus: var(--learn-accent-focus);
+  --accent-heat-1: var(--learn-accent-heat-1);
+  --accent-heat-2: var(--learn-accent-heat-2);
+  --accent-heat-3: var(--learn-accent-heat-3);
+  --accent-heat-4: var(--learn-accent-heat-4);
+  --accent-heat-5: var(--learn-accent-heat-5);
+}
+[data-app='jobs'],
+[data-app='jobs'] [data-theme] {
+  --accent-icon: var(--jobs-accent-icon);
+  --accent: var(--jobs-accent);
+  --accent-fill: var(--jobs-accent-fill);
+  --accent-hover: var(--jobs-accent-hover);
+  --accent-on: var(--jobs-accent-on);
+  --accent-text: var(--jobs-accent-text);
+  --accent-soft: var(--jobs-accent-soft);
+  --accent-border: var(--jobs-accent-border);
+  --accent-focus: var(--jobs-accent-focus);
+  --accent-heat-1: var(--jobs-accent-heat-1);
+  --accent-heat-2: var(--jobs-accent-heat-2);
+  --accent-heat-3: var(--jobs-accent-heat-3);
+  --accent-heat-4: var(--jobs-accent-heat-4);
+  --accent-heat-5: var(--jobs-accent-heat-5);
+}
+[data-app='research'],
+[data-app='research'] [data-theme] {
+  --accent-icon: var(--research-accent-icon);
+  --accent: var(--research-accent);
+  --accent-fill: var(--research-accent-fill);
+  --accent-hover: var(--research-accent-hover);
+  --accent-on: var(--research-accent-on);
+  --accent-text: var(--research-accent-text);
+  --accent-soft: var(--research-accent-soft);
+  --accent-border: var(--research-accent-border);
+  --accent-focus: var(--research-accent-focus);
+  --accent-heat-1: var(--research-accent-heat-1);
+  --accent-heat-2: var(--research-accent-heat-2);
+  --accent-heat-3: var(--research-accent-heat-3);
+  --accent-heat-4: var(--research-accent-heat-4);
+  --accent-heat-5: var(--research-accent-heat-5);
+}
+[data-app='llm'],
+[data-app='llm'] [data-theme] {
+  --accent-icon: var(--llm-accent-icon);
+  --accent: var(--llm-accent);
+  --accent-fill: var(--llm-accent-fill);
+  --accent-hover: var(--llm-accent-hover);
+  --accent-on: var(--llm-accent-on);
+  --accent-text: var(--llm-accent-text);
+  --accent-soft: var(--llm-accent-soft);
+  --accent-border: var(--llm-accent-border);
+  --accent-focus: var(--llm-accent-focus);
+  --accent-heat-1: var(--llm-accent-heat-1);
+  --accent-heat-2: var(--llm-accent-heat-2);
+  --accent-heat-3: var(--llm-accent-heat-3);
+  --accent-heat-4: var(--llm-accent-heat-4);
+  --accent-heat-5: var(--llm-accent-heat-5);
+}
+
+@font-face {
+  font-family: 'Figtree';
+  src: url('Figtree-latin-ext.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range:
+    U+100-130, U+132-151, U+154-2BA, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Figtree';
+  src: url('Figtree-latin.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}

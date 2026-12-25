@@ -8,9 +8,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "^5.2.0",
-    "@fontsource/plus-jakarta-sans": "^5.2.0",
-    "@fontsource/source-serif-4": "^5.2.0",
     "mermaid": "^12.3.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

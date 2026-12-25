@@ -7,12 +7,15 @@ import { createClient, type ApiClient } from './lib/client.ts';
 import { createDb } from './lib/db.ts';
 import { startApiServer, type ApiHandle } from './lib/server.ts';
 import {
+  addActivity,
   awardBadge,
   createBadge,
   createCourse,
+  createDegree,
   createUser,
   enrolUser,
   removeBadges,
+  removeDegrees,
   setLessonProgress,
   type FixtureUser,
 } from './lib/fixtures.ts';
@@ -172,6 +175,44 @@ describe('GET /api/v1/profiles/:handle', () => {
     const moved = after.sections.courses as { completed: Record<string, unknown>[]; inProgress: unknown[] };
     expect(moved.inProgress).toEqual([]);
     expect(moved.completed[0]).toMatchObject({ slug: course.slug, totalLessons: 2, completedLessons: 2 });
+  });
+
+  it('counts a finished course towards a degree, as required or as an elective but never both', async () => {
+    const { user, client } = await session();
+    const [done, open] = [await createCourse(db, { lessons: [{ slug: 'one' }] }), await createCourse(db, { lessons: [{ slug: 'one' }] })];
+    await enrolUser(db, user.id, done.id);
+    await setLessonProgress(db, user.id, done.lessons[0]!.id);
+    const tag = Date.now();
+    const slugs = [`zz-half-${tag}`, `zz-elective-${tag}`, `zz-both-${tag}`];
+    try {
+      await createDegree(db, { slug: slugs[0]!, requiredSlugs: [done.slug, open.slug] });
+      await createDegree(db, { slug: slugs[1]!, electivesChoose: 1, electivesFrom: [done.slug, open.slug] });
+      await createDegree(db, { slug: slugs[2]!, requiredSlugs: [done.slug], electivesChoose: 2, electivesFrom: [done.slug, open.slug] });
+      const body = (await client.get(`/api/v1/profiles/${user.handle}`)).json as ProfileBody;
+      const degrees = body.sections.degrees as { slug: string; percent: number; earned: boolean }[];
+      expect(slugs.map((slug) => degrees.find((d) => d.slug === slug)?.percent)).toEqual([50, 100, 33]);
+      expect(degrees.every((d) => !d.earned)).toBe(true); // earning is the award, not the percentage
+    } finally {
+      await removeDegrees(db, slugs);
+    }
+  });
+
+  it('shows the latest activity first, and a day by day count with its streaks', async () => {
+    const { user, client } = await session();
+    const course = await createCourse(db, { title: 'Knots', lessons: [{ slug: 'one' }] });
+    const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
+    for (const n of [5, 4, 3, 1, 0]) await addActivity(db, user.id, { type: 'lesson_completed', occurredAt: daysAgo(n), courseId: course.id, lessonId: course.lessons[0]!.id });
+    await addActivity(db, user.id, { type: 'badge_awarded', occurredAt: daysAgo(0) });
+
+    const { sections } = (await client.get(`/api/v1/profiles/${user.handle}`)).json as ProfileBody;
+    const feed = sections.activity_feed as Record<string, unknown>[];
+    expect(feed).toHaveLength(6);
+    expect(feed[0]).toMatchObject({ type: 'badge_awarded' });
+    expect(feed[0]!.course ?? null).toBeNull();
+    expect(feed[5]).toMatchObject({ type: 'lesson_completed', course: { slug: course.slug, title: 'Knots' }, lesson: { slug: 'one' } });
+    const heatmap = sections.activity_heatmap as { days: { count: number }[]; maxCount: number; currentStreak: number; longestStreak: number };
+    expect(heatmap).toMatchObject({ maxCount: 2, currentStreak: 2, longestStreak: 3 });
+    expect(heatmap.days.slice(-6).map((d) => d.count)).toEqual([1, 1, 1, 0, 1, 2]);
   });
 });
 

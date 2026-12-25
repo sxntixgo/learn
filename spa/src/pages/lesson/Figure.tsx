@@ -13,8 +13,6 @@
  * anything at render time.
  */
 
-import styles from './lesson.module.css';
-
 export interface FigureProps {
   svg: string;
   caption: string;
@@ -22,9 +20,9 @@ export interface FigureProps {
 
 export default function Figure({ svg, caption }: FigureProps) {
   return (
-    <figure className={styles.figure}>
-      <div className={styles.figureSvg} dangerouslySetInnerHTML={{ __html: svg }} />
-      <figcaption className={styles.figureCaption}>{caption}</figcaption>
+    <figure className="figure">
+      <div className="drawing" dangerouslySetInnerHTML={{ __html: svg }} />
+      <figcaption className="dl-muted">{caption}</figcaption>
     </figure>
   );
 }

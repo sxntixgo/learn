@@ -4,7 +4,8 @@ import { Link, redirect, useLoaderData, useNavigate } from 'react-router';
 import type { SearchResults } from '../lib/api';
 import { AuthRequiredError, fetchMeOrNull, fetchSearch } from '../lib/api';
 import { loginRedirectPath } from '../lib/next-path';
-import styles from './search.module.css';
+import { PageHead } from '../daylight/Shell';
+import { Empty, Icon } from '../daylight/ui';
 
 /*
  * Search (PL7 wide, P8 narrow — docs/design/2026-09-02-artboard-spec.md
@@ -98,64 +99,62 @@ export default function SearchPage() {
 
   if (data.unavailable) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Search</h1>
-        <p className={styles.empty}>
-          Search isn&rsquo;t available for this account. If that seems wrong, ask whoever administers this instance.
-        </p>
-      </div>
+      <>
+        <PageHead title="Search" />
+        <Empty icon="search" title="Search is not available for this account">
+          If that seems wrong, ask an admin of this site.
+        </Empty>
+      </>
     );
   }
 
   return (
-    <div className={styles.page} key={q}>
-      <h1 className={styles.title}>Search</h1>
-      <p className={styles.intro}>Find a lesson by title or by words in its text, across every course you can see.</p>
+    <div className="dl-stack" key={q}>
+      <PageHead title="Search" sub="Words in the title or text of every lesson you can see" />
 
-      <form method="get" action="/search" className={styles.form} role="search" onSubmit={onSubmit}>
-        <label htmlFor="search-q" className={styles.label}>
-          Search lessons
-        </label>
-        <div className={styles.inputRow}>
+      <form method="get" action="/search" className="searchform" role="search" onSubmit={onSubmit}>
+        <div className="dl-search">
+          <Icon name="search" />
           <input
-            id="search-q"
             name="q"
             type="search"
+            aria-label="Search lessons"
+            placeholder="Search lessons"
             defaultValue={q}
-            className={styles.input}
-            placeholder="e.g. recursion, photosynthesis…"
+            className="dl-input"
             maxLength={200}
           />
-          <button type="submit" className={styles.submitButton}>
-            Search
-          </button>
         </div>
+        <button type="submit" className="dl-btn is-primary">
+          Search
+        </button>
       </form>
 
       {!hasQuery ? (
-        <p className={styles.empty}>
-          Type a word or phrase above and press Search to look through lesson titles and text.
-        </p>
+        <Empty icon="search" title="Find a lesson">
+          Type a word or a phrase and press Search.
+        </Empty>
       ) : data.groups.length === 0 ? (
-        <p className={styles.empty}>
-          No lessons matched &ldquo;{q}&rdquo;. Try a different word, check the spelling, or search for something
-          more general.
-        </p>
+        <Empty icon="search" title={`No lessons with “${q}”`}>
+          Try another word, or check the spelling.
+        </Empty>
       ) : (
-        <div className={styles.results}>
-          {data.groups.map((group) => (
-            <section key={group.courseSlug} className={styles.group} aria-labelledby={`group-${group.courseSlug}`}>
-              <h2 id={`group-${group.courseSlug}`} className={styles.groupTitle}>
-                {group.courseTitle}
-              </h2>
-              <ul className={styles.lessonList}>
-                {group.lessons.map((lesson) => (
-                  <li key={lesson.lessonSlug}>
-                    <Link
-                      to={`/courses/${encodeURIComponent(group.courseSlug)}/lessons/${encodeURIComponent(lesson.lessonSlug)}`}
-                      className={styles.lessonCard}
-                    >
-                      <span className={styles.lessonTitle}>{lesson.title}</span>
+        data.groups.map((group) => (
+          <section
+            key={group.courseSlug}
+            className="dl-card"
+            aria-labelledby={`group-${group.courseSlug}`}
+          >
+            <h2 id={`group-${group.courseSlug}`}>{group.courseTitle}</h2>
+            <ul className="plain">
+              {group.lessons.map((lesson) => (
+                <li key={lesson.lessonSlug} className="rowitem">
+                  <Link
+                    to={`/courses/${encodeURIComponent(group.courseSlug)}/lessons/${encodeURIComponent(lesson.lessonSlug)}`}
+                    className="dl-row"
+                  >
+                    <span className="grow">
+                      <b>{lesson.title}</b>
                       {/*
                        * `lesson.snippet` is server-rendered by
                        * api-go/internal/search's `renderSnippet`: the raw
@@ -173,17 +172,18 @@ export default function SearchPage() {
                        * contain. That is what makes rendering it as HTML
                        * safe rather than merely convenient.
                        */}
-                      <span
-                        className={styles.lessonSnippet}
+                      <small
+                        className="snippet"
                         dangerouslySetInnerHTML={{ __html: lesson.snippet }}
                       />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+                    </span>
+                    <Icon name="right" size={20} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   );

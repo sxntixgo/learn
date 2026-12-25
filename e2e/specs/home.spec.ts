@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { E2eFixtures } from '../fixtures.ts';
 import { E2E_DEGREE_TITLE } from '../fixtures.ts';
@@ -85,7 +92,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.goto(`/login?next=${encodeURIComponent('/me')}`);
-  await page.getByLabel('Email').fill(fixtures.homeUser.email);
+  await page.getByLabel('Username').fill(fixtures.homeUser.email);
   await page.getByLabel('Password').fill(fixtures.homeUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/me$/);
@@ -97,7 +104,7 @@ async function withHome<T>(
   browser: Browser,
   baseURL: string | undefined,
   viewport: { width: number; height: number },
-  run: (page: Page) => Promise<T>,
+  run: (page: Page) => Promise<T>
 ): Promise<T> {
   const context = await browser.newContext({ baseURL, storageState: homeState, viewport });
   try {
@@ -118,7 +125,10 @@ async function withHome<T>(
  * precisely the failure a stylesheet reading cannot see. So both: visible AND
  * a real box.
  */
-async function expectRendered(locator: Locator, label: string): Promise<{ x: number; y: number; width: number; height: number }> {
+async function expectRendered(
+  locator: Locator,
+  label: string
+): Promise<{ x: number; y: number; width: number; height: number }> {
   await expect(locator, `${label} is not visible`).toBeVisible();
   const box = await locator.boundingBox();
   expect(box, `${label} has no bounding box`).not.toBeNull();
@@ -130,18 +140,29 @@ async function expectRendered(locator: Locator, label: string): Promise<{ x: num
 for (const { name, width, height } of WIDTHS) {
   const tier = tierOf(width);
 
-  test(`every M1 element renders at ${width} (${name}, ${tier} tier)`, async ({ browser, baseURL }) => {
+  test(`every M1 element renders at ${width} (${name}, ${tier} tier)`, async ({
+    browser,
+    baseURL,
+  }) => {
     await withHome(browser, baseURL, { width, height }, async (page) => {
       // ---- Resume banner: percent, module/lesson eyebrow, title, course,
       // two statistics, and the action. The artboard's whole top block.
       const banner = page.getByRole('region', { name: 'Where you left off' });
       await expectRendered(banner, 'resume banner');
-      await expectRendered(banner.getByText(/^\d+%$/).first(), 'resume percent');
-      await expectRendered(banner.getByText(/Module \d+ · Lesson \d+/), 'resume eyebrow (module · lesson)');
-      await expectRendered(banner.getByText('Getting started', { exact: true }), 'resume lesson title');
-      await expectRendered(banner.getByText('E2E Course', { exact: true }), 'resume course title');
-      await expectRendered(banner.getByText('Streak', { exact: false }).first(), 'streak statistic');
-      await expectRendered(banner.getByText('This week', { exact: false }).first(), 'this-week statistic');
+      await expectRendered(banner.getByText(/^\d+% of the course/), 'resume percent');
+      await expectRendered(
+        banner.getByText(/^E2E Course, module \d+, lesson \d+$/),
+        'resume course, module and lesson'
+      );
+      await expectRendered(
+        banner.getByText('Getting started', { exact: true }),
+        'resume lesson title'
+      );
+      await expectRendered(banner.getByText('Day streak').first(), 'streak statistic');
+      await expectRendered(
+        banner.getByText('This week', { exact: false }).first(),
+        'this-week statistic'
+      );
       await expectRendered(banner.getByRole('link', { name: /Resume/ }), 'Resume action');
 
       // The streak is a real number off a real event, not a rendered zero:
@@ -149,38 +170,43 @@ for (const { name, width, height } of WIDTHS) {
       await expect(banner.getByRole('listitem').first()).toContainText(/[1-9]/);
 
       // ---- The timezone line. M1 draws it directly under the banner.
-      await expectRendered(page.getByText(/Times (are )?shown in/), 'timezone line');
+      await expectRendered(page.getByText(/^(Exact times|Times)/), 'timezone line');
 
       // ---- Recent activity, with at least the enrolment the fixture wrote.
       const feed = page.getByRole('region', { name: 'Recent activity' });
       await expectRendered(feed, 'Recent activity section');
-      await expectRendered(feed.getByText(/Enrolled in/).first(), 'an activity row');
+      await expectRendered(feed.getByText(/Enrolled/).first(), 'an activity row');
 
       // ---- Up next: both numbered rows. Two, because the fixture has
       // finished nothing and UP_NEXT_COUNT is 2 (web/app/me/page.tsx).
       const upNext = page.getByRole('region', { name: 'Up next' });
       await expectRendered(upNext, 'Up next section');
       await expect(upNext.getByRole('listitem')).toHaveCount(2);
-      await expectRendered(upNext.getByText('01', { exact: true }), 'Up next row number 01');
-      await expectRendered(upNext.getByText('02', { exact: true }), 'Up next row number 02');
+      await expectRendered(upNext.getByText('1', { exact: true }), 'Up next row number 1');
+      await expectRendered(upNext.getByText('2', { exact: true }), 'Up next row number 2');
 
       // ---- Degree progress: the not-started card. `homeUser` is enrolled
       // in E2E_COURSE_SLUG, the fixture degree's sole requirement, and has
       // finished nothing — so this is a real "0 of 1", not a stub.
       const degreeCard = page.getByRole('region', { name: E2E_DEGREE_TITLE });
       await expectRendered(degreeCard, 'Degree progress card');
-      await expectRendered(degreeCard.getByText('Degree progress', { exact: true }), 'Degree progress eyebrow');
       await expect(degreeCard).toContainText('0 of 1 course complete');
 
       // ---- Your courses: the section rule's action, one numbered row, its
       // progress bar and its count.
       const courses = page.getByRole('region', { name: 'Your courses' });
       await expectRendered(courses, 'Your courses section');
-      await expectRendered(courses.getByRole('link', { name: /Browse catalog/ }), 'Browse catalog link');
+      await expectRendered(
+        courses.getByRole('link', { name: /Browse catalog/ }),
+        'Browse catalog link'
+      );
       const courseRow = courses.getByRole('listitem').first();
       await expectRendered(courseRow, 'a course row');
-      await expectRendered(courseRow.getByRole('link', { name: 'E2E Course' }), 'the course row title link');
-      await expect(courseRow).toContainText('0/2');
+      await expectRendered(
+        courseRow.getByRole('link', { name: /E2E Course/ }),
+        'the course row title link'
+      );
+      await expect(courseRow).toContainText('0 of 2 lessons');
       /*
        * The progress bar's TRACK, located structurally because it carries no
        * text and no role of its own: CourseList.tsx's row is
@@ -190,7 +216,7 @@ for (const { name, width, height } of WIDTHS) {
        * is the regression worth catching. It is invisible in the markup and
        * in a screenshot alike, which is why it is measured.
        */
-      const track = courseRow.locator(':scope > span').nth(2).locator(':scope > span').first();
+      const track = courseRow.locator('.dl-progress');
       const trackBox = await expectRendered(track, 'the course progress bar');
       expect(trackBox.width, 'progress bar collapsed').toBeGreaterThan(4);
 
@@ -202,24 +228,27 @@ for (const { name, width, height } of WIDTHS) {
        * is asserted here rather than trusted to survive.
        */
       await expectRendered(
-        page.getByRole('link', { name: /badges, degrees and activity grid are on your profile/ }),
-        'the link out to the profile',
+        page.getByRole('link', { name: /Your profile/ }),
+        'the link out to the profile'
       );
 
       // ---- Nothing is duplicated per tier. A CSS-hidden second copy of a
       // block would satisfy every assertion above and put every number in
       // the page twice for a screen reader.
       for (const heading of ['Recent activity', 'Up next', 'Your courses']) {
-        await expect(page.getByRole('heading', { name: heading, exact: true }), heading).toHaveCount(1);
+        await expect(
+          page.getByRole('heading', { name: heading, exact: true }),
+          heading
+        ).toHaveCount(1);
       }
       await expect(
         page.getByRole('heading', { name: E2E_DEGREE_TITLE, exact: true }),
-        'Degree progress heading',
+        'Degree progress heading'
       ).toHaveCount(1);
 
       // ---- And the page fits its viewport. 375 is where this fails first.
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       );
       expect(overflow, 'the page scrolls horizontally').toBeLessThanOrEqual(1);
     });
@@ -228,11 +257,20 @@ for (const { name, width, height } of WIDTHS) {
   test(`the ${tier} tier's Home layout at ${width} (${name})`, async ({ browser, baseURL }) => {
     await withHome(browser, baseURL, { width, height }, async (page) => {
       const banner = page.getByRole('region', { name: 'Where you left off' });
-      const percent = await expectRendered(banner.getByText(/^\d+%$/).first(), 'resume percent');
+      const percent = await expectRendered(
+        banner.getByText(/^\d+% of the course/),
+        'resume percent'
+      );
       const stats = await expectRendered(banner.getByRole('list'), 'the banner statistics');
-      const feed = await expectRendered(page.getByRole('region', { name: 'Recent activity' }), 'Recent activity');
+      const feed = await expectRendered(
+        page.getByRole('region', { name: 'Recent activity' }),
+        'Recent activity'
+      );
       const upNext = await expectRendered(page.getByRole('region', { name: 'Up next' }), 'Up next');
-      const degree = await expectRendered(page.getByRole('region', { name: E2E_DEGREE_TITLE }), 'Degree progress');
+      const degree = await expectRendered(
+        page.getByRole('region', { name: E2E_DEGREE_TITLE }),
+        'Degree progress'
+      );
 
       if (tier === 'narrow') {
         /*
@@ -243,11 +281,23 @@ for (const { name, width, height } of WIDTHS) {
          * row span). The degree card is last of the three: upnext, feed,
          * degree (me.module.css's `.band` grid-template-areas).
          */
-        expect(stats.y, 'the statistics are not below the percent').toBeGreaterThan(percent.y + percent.height - 1);
-        expect(upNext.y + upNext.height, 'Up next does not sit above the feed').toBeLessThanOrEqual(feed.y + 1);
+        // Beside each other as soon as there is room, on a phone below.
+        if (width < 720) {
+          expect(stats.y, 'the statistics are not below the percent').toBeGreaterThan(
+            percent.y + percent.height - 1
+          );
+        }
+        expect(upNext.y + upNext.height, 'Up next does not sit above the feed').toBeLessThanOrEqual(
+          feed.y + 1
+        );
         expect(Math.abs(feed.x - upNext.x), 'the band is not one column').toBeLessThanOrEqual(1);
-        expect(degree.y + 1, 'the degree card does not sit below the feed').toBeGreaterThan(feed.y + feed.height - 1);
-        expect(Math.abs(feed.x - degree.x), 'the degree card is not in the same column').toBeLessThanOrEqual(1);
+        expect(degree.y + 1, 'the degree card does not sit below the feed').toBeGreaterThan(
+          feed.y + feed.height - 1
+        );
+        expect(
+          Math.abs(feed.x - degree.x),
+          'the degree card is not in the same column'
+        ).toBeLessThanOrEqual(1);
       } else {
         /*
          * M1: the banner is a single row — percent, identity, statistics,
@@ -255,12 +305,19 @@ for (const { name, width, height } of WIDTHS) {
          * The right column stacks Up next above the degree card
          * (me.module.css's wide `.band`: 'feed upnext' / 'feed degree').
          */
-        expect(stats.x, 'the statistics are not beside the percent').toBeGreaterThan(percent.x + percent.width - 1);
-        expect(feed.x + feed.width, 'the feed is not left of Up next').toBeLessThanOrEqual(upNext.x + 1);
+        expect(stats.x, 'the statistics are not beside the percent').toBeGreaterThan(
+          percent.x + percent.width - 1
+        );
+        expect(feed.x + feed.width, 'the feed is not left of Up next').toBeLessThanOrEqual(
+          upNext.x + 1
+        );
         expect(upNext.y, 'the band is not two columns').toBeLessThan(feed.y + feed.height);
-        expect(Math.abs(upNext.x - degree.x), 'the degree card is not in the right column').toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(upNext.x - degree.x),
+          'the degree card is not in the right column'
+        ).toBeLessThanOrEqual(1);
         expect(degree.y + 1, 'the degree card does not sit below Up next').toBeGreaterThan(
-          upNext.y + upNext.height - 1,
+          upNext.y + upNext.height - 1
         );
       }
     });
@@ -286,14 +343,16 @@ test('axe: the populated Home at 375', async ({ browser, baseURL }) => {
     const results = await new AxeBuilder({ page }).analyze();
     console.log(`[a11y] home (375, populated): ${results.violations.length} violation(s)`);
     for (const v of results.violations) {
-      console.log(`[a11y]   ${v.impact ?? 'unknown'} — ${v.id}: ${v.help} (${v.nodes.length} node(s)) ${v.helpUrl}`);
+      console.log(
+        `[a11y]   ${v.impact ?? 'unknown'} — ${v.id}: ${v.help} (${v.nodes.length} node(s)) ${v.helpUrl}`
+      );
     }
     const critical = results.violations.filter((v) => v.impact === 'critical');
     expect(
       critical,
       `Critical accessibility violations on the populated Home:\n${critical
         .map((v) => `- ${v.id}: ${v.help} (${v.nodes.length} node(s)) ${v.helpUrl}`)
-        .join('\n')}`,
+        .join('\n')}`
     ).toEqual([]);
   });
 });

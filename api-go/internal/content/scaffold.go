@@ -5,10 +5,7 @@ package content
 // structure and order"). Its output is a FIRST DRAFT a human then edits, not a
 // finished manifest; the specific things it deliberately refuses to guess
 // (tracks, a title it cannot find, module ids it cannot disambiguate) are the
-// same ones the Node tool refuses. Every summary line, skip reason and exit
-// code mirrors that CLI, and the rendered YAML is byte-identical for the same
-// tree: renderCourseYAML reproduces what `yaml`'s stringify(manifest,
-// { lineWidth: 0 }) emits for this document shape.
+// same ones the Node tool refuses.
 
 import (
 	"fmt"
@@ -21,6 +18,7 @@ import (
 	"strings"
 	"unicode"
 
+	yaml "go.yaml.in/yaml/v3"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -99,16 +97,6 @@ var (
 	titleWordSplitRe  = regexp.MustCompile(`\s+`)
 	parseTitleHintRe  = regexp.MustCompile(`(?i)title`)
 	trailingFileExtRe = regexp.MustCompile(`\.[^./]+$`)
-	// Literal ports of the `yaml` core-schema tag.test regexes (schema/core/
-	// {int,float,bool}.js, common/null.js): a plain string matching any of
-	// them would re-parse as that type, so stringify quotes it. Note int has
-	// no leading-zero rule ("0812" resolves to 812) and oct/hex take no sign.
-	scaffoldPlainIntRe    = regexp.MustCompile(`^[-+]?[0-9]+$`)
-	scaffoldPlainOctRe    = regexp.MustCompile(`^0o[0-7]+$`)
-	scaffoldPlainHexRe    = regexp.MustCompile(`^0x[0-9a-fA-F]+$`)
-	scaffoldPlainFloatExp = regexp.MustCompile(`^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)[eE][-+]?[0-9]+$`)
-	scaffoldPlainFloatRe  = regexp.MustCompile(`^[-+]?(?:\.[0-9]+|[0-9]+\.[0-9]*)$`)
-	scaffoldPlainSpecialF = regexp.MustCompile(`^(?:[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$`)
 )
 
 // scaffoldCollator mirrors `a.localeCompare(b, 'en')` — CLDR-root ordering for
@@ -360,219 +348,35 @@ const tracksComment = "# No tracks were inferred. Tracks are a human judgement c
 	"# tracks:\n" +
 	"#   - { id: example, name: Example, hue: blue }\n"
 
-// scaffoldScalar writes one scalar the way `yaml`'s stringify does with
-// lineWidth 0: plain when representable, a literal block for multi-line text,
-// double quotes otherwise (single quotes only when that avoids escaping every
-// embedded double quote).
-func scaffoldScalar(w *strings.Builder, s string, indent string) {
-	if s == "" {
-		w.WriteString(`""`)
-		return
-	}
-	if strings.Contains(s, "\n") {
-		marker, content, keepBlanks, ok := literalBlockOf(s)
-		if ok {
-			w.WriteString(marker + "\n")
-			for _, line := range strings.Split(content, "\n") {
-				if line != "" {
-					w.WriteString(indent + "  ")
-					w.WriteString(line)
-				}
-				w.WriteString("\n")
-			}
-			for range keepBlanks {
-				w.WriteString("\n")
-			}
-			return
-		}
-		scaffoldDoubleQuoted(w, s)
-		return
-	}
-	if scaffoldPlainSafe(s) {
-		w.WriteString(s)
-		return
-	}
-	if strings.Contains(s, `"`) && !strings.Contains(s, `'`) && !scaffoldNeedsEscapes(s) {
-		w.WriteString("'" + strings.ReplaceAll(s, "'", "''") + "'")
-		return
-	}
-	scaffoldDoubleQuoted(w, s)
+type draftManifest struct {
+	Schema  int           `yaml:"schema"`
+	Slug    string        `yaml:"slug"`
+	Title   string        `yaml:"title"`
+	Modules []draftModule `yaml:"modules"`
 }
 
-// literalBlockOf decides whether `yaml` renders a multi-line string as a
-// literal block (it does even for lines with trailing spaces or tab-indented
-// content), returning the chomping header, the body without its trailing
-// newlines and how many blank lines follow it. A \r, a control character or a
-// first line starting with whitespace makes the library fall back to quoting —
-// in the last case it actually keeps a block with an explicit indentation
-// indicator (`|2-`), which this document's value domain never reaches; quoted
-// output there is a deliberate degradation.
-func literalBlockOf(s string) (header, body string, trailingBlanks int, ok bool) {
-	if strings.ContainsRune(s, '\r') {
-		return "", "", 0, false
-	}
-	for _, r := range s {
-		if (r < 0x20 && r != '\n' && r != '\t') || r == 0x7f {
-			return "", "", 0, false
-		}
-	}
-	if strings.HasPrefix(s, " ") || strings.HasPrefix(s, "\t") {
-		return "", "", 0, false
-	}
-	trailingNewlines := 0
-	for suffix := s; strings.HasSuffix(suffix, "\n"); trailingNewlines++ {
-		suffix = strings.TrimSuffix(suffix, "\n")
-		s = suffix
-	}
-	body = s
-	switch {
-	case trailingNewlines == 0:
-		return "|-", body, 0, true
-	case trailingNewlines == 1:
-		return "|", body, 0, true
-	default:
-		return "|+", body, trailingNewlines - 1, true
-	}
+type draftModule struct {
+	ID      string   `yaml:"id"`
+	Title   string   `yaml:"title"`
+	Lessons []string `yaml:"lessons"`
 }
 
-// scaffoldPlainSafe is the plain-scalar frontend test for this document's
-// value domain: leading indicators, ": ", trailing ":", " #", surrounding
-// whitespace, control characters and any string that would re-parse as a
-// bool/null/int/float all force quoting.
-func scaffoldPlainSafe(s string) bool {
-	if s == "" {
-		return false
-	}
-	for _, r := range s {
-		if (r < 0x20 && r != '\t') || r == 0x7f {
-			return false
-		}
-	}
-	switch s[0] {
-	case '#', '&', '*', '!', '|', '>', '\'', '"', '%', '@', '`', ',', '[', ']', '{', '}':
-		return false
-	case '-', '?', ':':
-		if len(s) == 1 || s[1] == ' ' {
-			return false
-		}
-	}
-	if strings.Contains(s, ": ") || strings.HasSuffix(s, ":") {
-		return false
-	}
-	if strings.Contains(s, " #") {
-		return false
-	}
-	first := rune(s[0])
-	last := []rune(s)[len([]rune(s))-1]
-	if first == ' ' || first == '\t' || last == ' ' || last == '\t' {
-		return false
-	}
-	return !scaffoldResolvesNonString(s)
-}
-
-// scaffoldResolvesNonString: would `yaml`'s core schema re-parse this plain
-// scalar as something other than a string? (Booleans and null only in their
-// YAML 1.2 spellings — yes/no/on/off stay strings.)
-func scaffoldResolvesNonString(s string) bool {
-	switch s {
-	case "true", "True", "TRUE", "false", "False", "FALSE", "null", "Null", "NULL", "~":
-		return true
-	}
-	return scaffoldPlainIntRe.MatchString(s) ||
-		scaffoldPlainOctRe.MatchString(s) ||
-		scaffoldPlainHexRe.MatchString(s) ||
-		scaffoldPlainFloatExp.MatchString(s) ||
-		scaffoldPlainFloatRe.MatchString(s) ||
-		scaffoldPlainSpecialF.MatchString(s)
-}
-
-// scaffoldNeedsEscapes reports whether any double-quoted-only escape sequence
-// would be required; a backslash or a double quote needs none inside a
-// single-quoted scalar, which is why they are not listed here.
-func scaffoldNeedsEscapes(s string) bool {
-	for _, r := range s {
-		if (r < 0x20 && r != '\t') || r == 0x7f {
-			return true
-		}
-	}
-	return false
-}
-
-// scaffoldDoubleQuoted escapes the way `yaml` does: short escapes for the C0
-// controls, \" and \\, everything else literal.
-func scaffoldDoubleQuoted(w *strings.Builder, s string) {
-	w.WriteByte('"')
-	for _, r := range s {
-		switch r {
-		case '"':
-			w.WriteString(`\"`)
-		case '\\':
-			w.WriteString(`\\`)
-		case '\x00':
-			w.WriteString(`\0`)
-		case '\a':
-			w.WriteString(`\a`)
-		case '\b':
-			w.WriteString(`\b`)
-		case '\t':
-			w.WriteString(`\t`)
-		case '\n':
-			w.WriteString(`\n`)
-		case '\v':
-			w.WriteString(`\v`)
-		case '\f':
-			w.WriteString(`\f`)
-		case '\r':
-			w.WriteString(`\r`)
-		default:
-			if r < 0x20 || r == 0x7f {
-				fmt.Fprintf(w, `\x%02x`, r)
-			} else {
-				w.WriteRune(r)
-			}
-		}
-	}
-	w.WriteByte('"')
-}
-
-// renderCourseYAML renders the draft manifest — schema, slug, title and the
-// modules list — exactly as stringify(manifest, { lineWidth: 0 }) would, with
-// the no-tracks comment spliced in just before the `modules:` key.
+// renderCourseYAML renders the draft manifest, with the no-tracks comment just
+// before the modules.
 func renderCourseYAML(slug, title string, modules []ScaffoldModule) string {
-	var body strings.Builder
-	body.WriteString("schema: 1\n")
-	body.WriteString("slug: ")
-	scaffoldScalar(&body, slug, "")
-	body.WriteString("\ntitle: ")
-	scaffoldScalar(&body, title, "")
-	body.WriteString("\nmodules:")
-	if len(modules) == 0 {
-		body.WriteString(" []\n")
-	} else {
-		body.WriteString("\n")
-		for _, m := range modules {
-			body.WriteString("  - id: ")
-			scaffoldScalar(&body, m.ID, "  ")
-			body.WriteString("\n    title: ")
-			scaffoldScalar(&body, m.Title, "  ")
-			if len(m.Lessons) == 0 {
-				body.WriteString("\n    lessons: []\n")
-				continue
-			}
-			body.WriteString("\n    lessons:\n")
-			for _, l := range m.Lessons {
-				body.WriteString("      - ")
-				scaffoldScalar(&body, l.RelPath, "      ")
-				body.WriteString("\n")
-			}
+	draft := draftManifest{Schema: 1, Slug: slug, Title: title}
+	for _, m := range modules {
+		module := draftModule{ID: m.ID, Title: m.Title}
+		for _, l := range m.Lessons {
+			module.Lessons = append(module.Lessons, l.RelPath)
 		}
+		draft.Modules = append(draft.Modules, module)
 	}
-
-	if idx := strings.Index(body.String(), "\nmodules:"); idx != -1 {
-		out := body.String()
-		return out[:idx+1] + tracksComment + out[idx+1:]
-	}
-	return tracksComment + body.String()
+	var out strings.Builder
+	enc := yaml.NewEncoder(&out)
+	enc.SetIndent(2)
+	_ = enc.Encode(draft) // text and numbers into memory: cannot fail
+	return strings.Replace(out.String(), "\nmodules:", "\n"+tracksComment+"modules:", 1)
 }
 
 // ScaffoldCourse scaffolds a course.yaml draft from a repository tree. It does

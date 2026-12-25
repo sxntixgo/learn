@@ -37,7 +37,7 @@ export function summarizeImportCounts(counts: ImportCounts): string {
     parts.push(`${bits.join(', ')} ${label}${c.created + c.updated + c.archived === 1 ? '' : 's'}`);
   }
 
-  return parts.length === 0 ? 'Nothing changed' : parts.join(' · ');
+  return parts.length === 0 ? 'Nothing changed' : parts.join(', ');
 }
 
 /** Shortens a git commit sha to its conventional 7-character display form, or null through unchanged. */

@@ -1,84 +1,50 @@
-/*
- * "Your courses" — the numbered rows at the foot of M1 and P2, with the
- * `BROWSE CATALOG →` link on the section rule.
- *
- * The same three courses the wide rail lists under `ENROLLED`, from the same
- * `GET /api/v1/me/courses`. They are listed twice on purpose at wide tier
- * (the rail is chrome that follows you between screens; this is Home saying
- * where you are), and only here at narrow, where the rail's `.enrolled`
- * block is `display: none` precisely so this list is the only one — see
- * app/_shell/nav.module.css and Phase 2's outcome note.
- *
- * The module/next-lesson line is the row's reason to exist rather than a
- * decoration: "Module 2 of 3 · The Base Case is next" is the only place
- * outside the banner that says what opening a course would actually do.
- */
-
 import { Link } from 'react-router';
 import type { CoursePlan } from '../lib/home';
-import { twoDigit } from '../lib/home';
-import styles from './me.module.css';
+import Progress from '../components/Progress';
+import { Empty } from '../daylight/ui';
 
-export interface CourseListProps {
-  courses: readonly CoursePlan[];
-}
-
+/** "Module 2 of 3, Aperture is next". Every part is optional, because a course can be empty or finished. */
 function subtitleFor(course: CoursePlan): string {
-  const parts: string[] = [];
   if (course.next && course.moduleCount > 0) {
-    parts.push(`Module ${course.next.moduleNumber} of ${course.moduleCount}`);
-    parts.push(`${course.next.lesson.title} is next`);
-  } else if (course.totalLessons > 0 && course.completedLessons >= course.totalLessons) {
-    parts.push('Every lesson complete');
-  } else if (course.moduleCount > 0) {
-    parts.push(`${course.moduleCount} ${course.moduleCount === 1 ? 'module' : 'modules'}`);
+    return `Module ${course.next.moduleNumber} of ${course.moduleCount}, ${course.next.lesson.title} is next`;
   }
-  return parts.join(' · ');
+  if (course.totalLessons > 0 && course.completedLessons >= course.totalLessons)
+    return 'Every lesson complete';
+  return course.moduleCount > 0
+    ? `${course.moduleCount} ${course.moduleCount === 1 ? 'module' : 'modules'}`
+    : '';
 }
 
-export default function CourseList({ courses }: CourseListProps) {
+export default function CourseList({ courses }: { courses: readonly CoursePlan[] }) {
   return (
-    <section className={styles.courses} aria-labelledby="your-courses-heading">
-      <div className={styles.sectionHead}>
-        <h2 className={styles.sectionTitle} id="your-courses-heading">
-          Your courses
-        </h2>
-        <Link className={styles.sectionAction} to="/">
-          Browse catalog <span aria-hidden="true">→</span>
+    <section className="dl-stack" aria-labelledby="your-courses-heading">
+      <div className="sectionhead">
+        <h2 id="your-courses-heading">Your courses</h2>
+        <Link className="dl-btn on-ground" to="/">
+          Browse catalog
         </Link>
       </div>
-
       {courses.length === 0 ? (
-        <p className={styles.coursesEmpty}>
-          You are not enrolled in anything yet. Every course on the catalog says what it covers before you join.
-        </p>
+        <div className="dl-card">
+          <Empty icon="cards" title="No courses yet">
+            Pick one in the catalog. Every course says what it covers before you join.
+          </Empty>
+        </div>
       ) : (
-        <ol className={styles.courseList}>
-          {courses.map((course, index) => {
-            const subtitle = subtitleFor(course);
-            return (
-              <li className={styles.courseRow} key={course.slug}>
-                <span className={styles.courseNumber} aria-hidden="true">
-                  {twoDigit(index + 1)}
-                </span>
-                <span className={styles.courseBody}>
-                  <Link className={styles.courseTitle} to={course.href}>
-                    {course.title}
-                  </Link>
-                  {subtitle ? <span className={styles.courseMeta}>{subtitle}</span> : null}
-                </span>
-                <span className={styles.courseProgress}>
-                  <span className={styles.bar}>
-                    <span className={styles.barFill} style={{ width: `${course.percent}%` }} />
-                  </span>
-                  <span className={styles.courseCount}>
-                    {course.completedLessons}/{course.totalLessons}
-                    <span className={styles.srOnly}> lessons complete ({course.percent}%)</span>
-                  </span>
-                </span>
-              </li>
-            );
-          })}
+        <ol className="coursegrid">
+          {courses.map((course) => (
+            <li key={course.slug}>
+              <Link className="dl-card coursecard" to={course.href}>
+                <b>{course.title}</b>
+                <small>{subtitleFor(course)}</small>
+                <Progress percent={course.percent} />
+                <small>
+                  {course.completedLessons} of {course.totalLessons}{' '}
+                  {course.totalLessons === 1 ? 'lesson' : 'lessons'}
+                </small>
+              </Link>
+            </li>
+          ))}
         </ol>
       )}
     </section>

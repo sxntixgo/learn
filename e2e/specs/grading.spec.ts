@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
 import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
@@ -50,7 +57,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.goto(`/login?next=${encodeURIComponent('/grading')}`);
-  await page.getByLabel('Email').fill(fixtures.teacherUser.email);
+  await page.getByLabel('Username').fill(fixtures.teacherUser.email);
   await page.getByLabel('Password').fill(fixtures.teacherUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/grading$/);
@@ -63,7 +70,7 @@ async function withTeacher<T>(
   baseURL: string | undefined,
   viewport: { width: number; height: number },
   path: string,
-  run: (page: Page) => Promise<T>,
+  run: (page: Page) => Promise<T>
 ): Promise<T> {
   const context = await browser.newContext({ baseURL, storageState: teacherState, viewport });
   try {
@@ -82,7 +89,7 @@ async function withTeacher<T>(
  */
 async function expectRendered(
   locator: Locator,
-  label: string,
+  label: string
 ): Promise<{ x: number; y: number; width: number; height: number }> {
   await expect(locator, `${label} is not visible`).toBeVisible();
   const box = await locator.boundingBox();
@@ -94,7 +101,7 @@ async function expectRendered(
 
 async function expectNoHorizontalScroll(page: Page, label: string): Promise<void> {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow, `${label} scrolls horizontally`).toBeLessThanOrEqual(1);
 }
@@ -106,7 +113,10 @@ const submissionPath =
 
 test.describe('grading queue', () => {
   for (const { name, width, height } of WIDTHS) {
-    test(`renders with no horizontal scroll at ${width} (${name})`, async ({ browser, baseURL }) => {
+    test(`renders with no horizontal scroll at ${width} (${name})`, async ({
+      browser,
+      baseURL,
+    }) => {
       await withTeacher(browser, baseURL, { width, height }, '/grading', async (page) => {
         await expect(page.getByRole('heading', { name: 'Grading queue', level: 1 })).toBeVisible();
         // The seeded exerciseSubmission (api-go/internal/e2eseed) is the one
@@ -136,7 +146,10 @@ test.describe('grading view — split layout', () => {
 
         // The sidebar: the rubric heading and the return control, each once.
         await expect(page.getByRole('heading', { name: /Rubric/, level: 2 })).toHaveCount(1);
-        await expectRendered(page.getByRole('heading', { name: /Rubric/, level: 2 }), 'the rubric heading');
+        await expectRendered(
+          page.getByRole('heading', { name: /Rubric/, level: 2 }),
+          'the rubric heading'
+        );
         const returnButton = page.getByRole('button', { name: 'Return to student' });
         await expect(returnButton).toHaveCount(1);
         await expectRendered(returnButton, 'the return-to-student button');
@@ -145,12 +158,18 @@ test.describe('grading view — split layout', () => {
       });
     });
 
-    test(`the ${tier} tier collapses/splits the grading view at ${width}`, async ({ browser, baseURL }) => {
+    test(`the ${tier} tier collapses/splits the grading view at ${width}`, async ({
+      browser,
+      baseURL,
+    }) => {
       await withTeacher(browser, baseURL, { width, height }, submissionPath, async (page) => {
-        const mainBox = await expectRendered(page.getByText(/An exercise lesson seeded/), 'the submission column');
+        const mainBox = await expectRendered(
+          page.getByText(/An exercise lesson seeded/),
+          'the submission column'
+        );
         const sidebarBox = await expectRendered(
           page.getByRole('heading', { name: /Rubric/, level: 2 }),
-          'the rubric sidebar',
+          'the rubric sidebar'
         );
 
         if (tier === 'narrow') {
@@ -158,17 +177,18 @@ test.describe('grading view — split layout', () => {
           // column's content, not beside it.
           expect(
             sidebarBox.y,
-            'narrow tier: the rubric sidebar is not stacked below the submission column',
+            'narrow tier: the rubric sidebar is not stacked below the submission column'
           ).toBeGreaterThanOrEqual(mainBox.y + mainBox.height - 1);
         } else {
           // Split: the sidebar sits to the right of the submission column,
           // roughly level with it, not stacked below.
-          expect(sidebarBox.x, 'wide tier: the rubric sidebar is not to the right of the submission column').toBeGreaterThan(
-            mainBox.x + mainBox.width - 1,
-          );
+          expect(
+            sidebarBox.x,
+            'wide tier: the rubric sidebar is not to the right of the submission column'
+          ).toBeGreaterThan(mainBox.x + mainBox.width - 1);
           expect(
             sidebarBox.y,
-            'wide tier: the rubric sidebar has dropped below the submission column instead of splitting beside it',
+            'wide tier: the rubric sidebar has dropped below the submission column instead of splitting beside it'
           ).toBeLessThan(mainBox.y + mainBox.height);
         }
       });

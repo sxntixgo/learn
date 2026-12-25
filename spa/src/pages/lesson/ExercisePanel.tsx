@@ -46,7 +46,7 @@ import Quiz from './Quiz';
 import RubricDisplay from './RubricDisplay';
 import AwardAnnouncement from './AwardAnnouncement';
 import { ProseHtml } from './prose-html';
-import styles from './lesson.module.css';
+import { ErrorText, Icon, Note } from '../../daylight/ui';
 
 type Block = components['schemas']['Block'];
 type CodeBlock = Extract<Block, { type: 'code' }>;
@@ -85,7 +85,7 @@ type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 function initialAnnotationsByBlock(
   blocks: Block[],
   submission: Submission | null,
-  studentUserId: string,
+  studentUserId: string
 ): Record<number, Annotation[]> {
   const map: Record<number, Annotation[]> = {};
   if (!submission) return map;
@@ -123,7 +123,7 @@ export default function ExercisePanel({
   // state) is what keeps two saves fired in quick succession from racing
   // each other's payload.
   const annotationsRef = useRef<Record<number, Annotation[]>>(
-    initialAnnotationsByBlock(blocks, initialSubmission, studentUserId),
+    initialAnnotationsByBlock(blocks, initialSubmission, studentUserId)
   );
   const saveSeqRef = useRef(0);
 
@@ -137,8 +137,8 @@ export default function ExercisePanel({
     setSaveStatus('saving');
     setSaveErrorMessage(null);
 
-    const payload: SubmissionAnnotationInput[] = Object.entries(annotationsRef.current).flatMap(([index, anns]) =>
-      toSubmissionAnnotationInputs(anns, Number(index)),
+    const payload: SubmissionAnnotationInput[] = Object.entries(annotationsRef.current).flatMap(
+      ([index, anns]) => toSubmissionAnnotationInputs(anns, Number(index))
     );
 
     let saved: Submission;
@@ -177,7 +177,9 @@ export default function ExercisePanel({
         // technique Quiz.tsx uses on a pass.
         revalidator.revalidate();
       } catch (err) {
-        setSubmitErrorMessage(err instanceof Error ? err.message : 'Could not submit this exercise.');
+        setSubmitErrorMessage(
+          err instanceof Error ? err.message : 'Could not submit this exercise.'
+        );
       }
     });
   }
@@ -186,19 +188,20 @@ export default function ExercisePanel({
   // API already has stored. Submitting while the latest edit hasn't saved
   // (still in flight, or failed) would silently hand in a stale draft, so
   // both states block the button rather than letting that happen quietly.
-  const submitDisabled = isSubmitPending || readOnly || saveStatus === 'saving' || saveStatus === 'error';
+  const submitDisabled =
+    isSubmitPending || readOnly || saveStatus === 'saving' || saveStatus === 'error';
 
   return (
     <>
-      <div className={styles.body}>
+      <div className="lessonbody">
         {blocks.map((block, index) => {
           if (block.type === 'prose') {
-            return <ProseHtml key={index} className={styles.prose} html={block.html} />;
+            return <ProseHtml key={index} className="prose" html={block.html} />;
           }
           if (block.type === 'code') {
             const codeBlock = block as AnnotatedCodeBlock;
             return (
-              <div key={index} className={styles.code}>
+              <div key={index} className="codeblock">
                 <AnnotatableCode
                   // Remounts only when the submission's STATUS changes (a
                   // draft going read-only on submit) — never on an
@@ -211,7 +214,9 @@ export default function ExercisePanel({
                   readOnly={readOnly}
                   authorAnnotations={codeBlock.annotations}
                   initialAnnotations={
-                    submission ? fromGradedAnnotations(submission.annotations, index, studentUserId) : []
+                    submission
+                      ? fromGradedAnnotations(submission.annotations, index, studentUserId)
+                      : []
                   }
                   onChange={readOnly ? undefined : (next) => handleBlockChange(index, next)}
                 />
@@ -219,7 +224,9 @@ export default function ExercisePanel({
             );
           }
           if (block.type === 'chart') {
-            return <Chart key={index} kind={block.kind} caption={block.caption} data={block.data} />;
+            return (
+              <Chart key={index} kind={block.kind} caption={block.caption} data={block.data} />
+            );
           }
           if (block.type === 'figure') {
             return <Figure key={index} svg={block.svg} caption={block.caption} />;
@@ -249,56 +256,49 @@ export default function ExercisePanel({
         })}
       </div>
 
-      <div className={styles.exercise}>
+      <div className="lessonend">
         {readOnly ? (
           <>
-            <p className={styles.progressDone}>{submission?.status === 'returned' ? 'Returned' : 'Submitted'}</p>
-            {/* Design §9.1: an exercise completes on SUBMIT, so the submit
-                response is the one that can carry an award. `awarded` is
-                absent on a GET and on a draft save, so nothing renders when
-                this panel is merely showing an older submission. */}
+            <p className="dl-status is-ok">
+              <Icon name="check" />
+              {submission?.status === 'returned' ? 'Returned' : 'Submitted'}
+            </p>
             <AwardAnnouncement awarded={submission?.awarded} />
           </>
         ) : (
           <>
-            <p className={styles.exerciseSaveStatus} role="status">
-              {saveStatus === 'idle'
-                ? 'Nothing saved yet. Add a note, or press Submit to hand in an empty response.'
-                : null}
-              {saveStatus === 'saving' ? 'Saving…' : null}
-              {saveStatus === 'saved' ? 'Draft saved.' : null}
-              {saveStatus === 'error' ? 'Your last change did not save.' : null}
-            </p>
             {saveStatus === 'error' ? (
-              <p className={styles.progressError} role="alert">
-                {saveErrorMessage ?? 'Could not save your draft.'}{' '}
-                <button type="button" className={styles.quizRetakeButton} onClick={() => void saveDraft()}>
-                  Retry save
-                </button>
-              </p>
+              <Note
+                tone="err"
+                action={
+                  <button type="button" className="dl-btn" onClick={() => void saveDraft()}>
+                    Retry save
+                  </button>
+                }
+              >
+                <b>Your last change did not save</b>
+                {saveErrorMessage ?? 'Could not save your draft.'} Save it before you submit.
+              </Note>
             ) : null}
-            <div className={styles.progressControl}>
+            <div className="chips">
               <button
                 type="button"
-                className={styles.completeButton}
+                className="dl-btn is-primary"
                 onClick={handleSubmit}
                 disabled={submitDisabled}
                 aria-busy={isSubmitPending}
               >
                 {isSubmitPending ? 'Submitting…' : 'Submit exercise'}
               </button>
-              {saveStatus === 'saving' ? (
-                <p className={styles.progressNote}>Waiting for your last change to save before you can submit.</p>
-              ) : null}
-              {saveStatus === 'error' ? (
-                <p className={styles.progressNote}>Save your latest change before submitting.</p>
-              ) : null}
-              {submitErrorMessage ? (
-                <p className={styles.progressError} role="alert">
-                  {submitErrorMessage}
-                </p>
-              ) : null}
+              <p className="dl-muted small" role="status">
+                {saveStatus === 'idle'
+                  ? 'Nothing saved yet. Add a note, or submit without one.'
+                  : null}
+                {saveStatus === 'saving' ? 'Saving…' : null}
+                {saveStatus === 'saved' ? 'Draft saved.' : null}
+              </p>
             </div>
+            {submitErrorMessage ? <ErrorText>{submitErrorMessage}</ErrorText> : null}
           </>
         )}
       </div>

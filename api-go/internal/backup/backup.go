@@ -89,6 +89,7 @@ func Run(ctx context.Context, connectionString string, opts Options) (Result, er
 		"-h", parts.Host, "-p", parts.Port, "-U", parts.User, "-Fc", "-f", file, parts.Database)
 	cmd.Env = append(os.Environ(), "PGPASSWORD="+parts.Password)
 	if out, err := cmd.CombinedOutput(); err != nil {
+		_ = os.Remove(file) // half a dump would count as one, and push a good one out
 		msg := strings.TrimSpace(string(out))
 		if msg == "" {
 			msg = err.Error()

@@ -20,7 +20,7 @@
 
 import type { DegreeProgress, DegreeRequirement } from '../lib/api';
 import { describeDegreeProgress, formatAwardedAt } from '../lib/badges';
-import styles from './badges.module.css';
+import { Icon, Note } from '../daylight/ui';
 
 export interface DegreeListProps {
   degrees: DegreeProgress[];
@@ -28,19 +28,23 @@ export interface DegreeListProps {
 }
 
 function Requirement({ requirement }: { requirement: DegreeRequirement }) {
-  if (!requirement.imported) {
-    return (
-      <li className={styles.reqMissing}>
-        <span aria-hidden="true">? </span>
-        {requirement.slug} (not on this instance)
-      </li>
-    );
-  }
+  const title = requirement.imported ? (requirement.title ?? requirement.slug) : requirement.slug;
+  const note = !requirement.imported
+    ? 'not on this site yet'
+    : requirement.completed
+      ? 'complete'
+      : 'not complete';
   return (
-    <li className={requirement.completed ? styles.reqDone : styles.reqTodo}>
-      <span aria-hidden="true">{requirement.completed ? '✓ ' : '· '}</span>
-      {requirement.title ?? requirement.slug}
-      <span className={styles.srOnly}>{requirement.completed ? ' — complete' : ' — not complete'}</span>
+    <li>
+      {requirement.completed ? (
+        <Icon name="check" size={18} />
+      ) : (
+        <i className="ring" aria-hidden="true" />
+      )}
+      <span>
+        {title}
+        <span className={requirement.imported ? 'dl-sr' : 'dl-muted'}>, {note}</span>
+      </span>
     </li>
   );
 }
@@ -48,44 +52,42 @@ function Requirement({ requirement }: { requirement: DegreeRequirement }) {
 export default function DegreeList({ degrees, timezone }: DegreeListProps) {
   if (degrees.length === 0) {
     return (
-      <p className={styles.empty}>
-        No degrees are declared on this instance yet. A curriculum repo declares them in its course.yaml, and your
-        progress toward each one appears here.
+      <p className="dl-muted">
+        No degrees yet. Courses bring them, and your progress shows up here.
       </p>
     );
   }
-
   return (
-    <ul className={styles.degrees}>
+    <ul className="plain dl-stack">
       {degrees.map((degree) => {
         const awardedAt = formatAwardedAt(degree.awardedAt, timezone);
         return (
-          <li key={degree.slug} className={degree.earned ? styles.degreeEarned : styles.degreeLocked}>
-            <div className={styles.degreeHead}>
-              <h3 className={styles.degreeTitle}>{degree.title}</h3>
-              <p className={styles.status}>
-                {degree.earned ? `Earned${awardedAt ? ` · ${awardedAt}` : ''}` : describeDegreeProgress(degree)}
+          <li key={degree.slug} className="dl-card award">
+            <Icon name="shield" className={degree.earned ? 'is-earned' : undefined} />
+            <div className="grow">
+              <h3>{degree.title}</h3>
+              {degree.description ? <p>{degree.description}</p> : null}
+              <p className="dl-muted small">
+                {degree.earned
+                  ? `Earned${awardedAt ? ` ${awardedAt}` : ''}`
+                  : describeDegreeProgress(degree)}
               </p>
+              <ul className="requirements">
+                {degree.required.map((requirement) => (
+                  <Requirement key={`req-${requirement.slug}`} requirement={requirement} />
+                ))}
+                {degree.electives?.from.map((requirement) => (
+                  <Requirement key={`elective-${requirement.slug}`} requirement={requirement} />
+                ))}
+              </ul>
+              {degree.satisfiable ? null : (
+                <Note tone="warn">
+                  {degree.missingCourses.length === 1
+                    ? `The course ${degree.missingCourses[0]} is not on this site yet, so nobody can finish this degree here.`
+                    : `${degree.missingCourses.length} of its courses are not on this site yet, so nobody can finish this degree here.`}
+                </Note>
+              )}
             </div>
-
-            {degree.description ? <p className={styles.description}>{degree.description}</p> : null}
-
-            <ul className={styles.requirements}>
-              {degree.required.map((requirement) => (
-                <Requirement key={`req-${requirement.slug}`} requirement={requirement} />
-              ))}
-              {degree.electives?.from.map((requirement) => (
-                <Requirement key={`elective-${requirement.slug}`} requirement={requirement} />
-              ))}
-            </ul>
-
-            {degree.satisfiable ? null : (
-              <p className={styles.unsatisfiable}>
-                {degree.missingCourses.length === 1
-                  ? `One course this degree names (${degree.missingCourses[0]}) has not been imported on this instance, so it cannot be completed here yet.`
-                  : `${degree.missingCourses.length} courses this degree names have not been imported on this instance, so it cannot be completed here yet.`}
-              </p>
-            )}
           </li>
         );
       })}

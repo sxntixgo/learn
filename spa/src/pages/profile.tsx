@@ -1,4 +1,4 @@
-import { Link, useLoaderData } from 'react-router';
+import { Link, useLoaderData, useRouteLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { fetchMyBadges, fetchMyDegrees, fetchProfile } from '../lib/api';
 import type { BadgeProgress, DegreeProgress, Profile } from '../lib/api';
@@ -8,7 +8,10 @@ import { sectionHasContent } from '../lib/profile-sections';
 import BadgesSection, { badgesSectionHasContent } from './BadgesSection';
 import DegreesSection, { degreesSectionHasContent } from './DegreesSection';
 import Heatmap from './Heatmap';
-import styles from './profile.module.css';
+import ActivityFeed from '../home/ActivityFeed';
+import Progress from '../components/Progress';
+import { PageHead } from '../daylight/Shell';
+import { Empty, Icon } from '../daylight/ui';
 
 /*
  * THE PUBLIC PROFILE PAGE — /u/{handle} (design §11). Ported from
@@ -59,158 +62,186 @@ function displayNameOf(profile: Profile): string {
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'UTC' });
+  return new Date(iso).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 export default function ProfilePage() {
   const { profile, ownerBadges, ownerDegrees } = useLoaderData() as ProfileData;
+  const signedIn = (useRouteLoaderData('root') as { user: unknown }).user !== null;
   if (!profile) {
     return (
-      <div className={styles.page}>
-        <p className={styles.empty}>There is no profile at this address.</p>
-        <p className={styles.ownerNote}>
-          <Link className={styles.ownerLink} to="/">
+      <Empty
+        icon="person"
+        title="There is no profile at this address"
+        action={
+          <Link className="dl-btn on-ground" to="/">
             Back to the catalog
           </Link>
-        </p>
-      </div>
+        }
+      />
     );
   }
+
   const { sections } = profile;
   const name = displayNameOf(profile);
   const badgesContent = badgesSectionHasContent({ ownerBadges, publicBadges: sections.badges });
-  const degreesContent = degreesSectionHasContent({ ownerDegrees, publicDegrees: sections.degrees });
-  const timezone = sections.activity_heatmap?.timezone ?? 'UTC';
+  const degreesContent = degreesSectionHasContent({
+    ownerDegrees,
+    publicDegrees: sections.degrees,
+  });
+  const heatmap = sections.activity_heatmap;
+  const timezone = heatmap?.timezone ?? 'UTC';
   const empty =
     !badgesContent &&
     !degreesContent &&
     !sectionHasContent(sections, 'courses') &&
     !sectionHasContent(sections, 'activity_feed') &&
     !sectionHasContent(sections, 'activity_heatmap');
+  const sub = `@${profile.handle}, joined ${formatDate(profile.joinedAt)}`;
+  const picture = <Avatar avatar={profile.avatar} size={signedIn ? 56 : 80} label={null} />;
+
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <Avatar avatar={profile.avatar} size={96} label={null} />
-        <div className={styles.identity}>
-          <h1 className={styles.name}>{name}</h1>
-          <p className={styles.handle}>@{profile.handle}</p>
-          <p className={styles.joined}>Joined {formatDate(profile.joinedAt)}</p>
-        </div>
-      </header>
-      {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : null}
-      {profile.viewer === 'owner' ? (
-        <p className={styles.ownerNote}>
-          This is your profile, shown to you in full.{' '}
-          <Link className={styles.ownerLink} to="/settings/profile">
-            Choose what other people see
-          </Link>
-          .
-        </p>
-      ) : null}
+    <>
+      {signedIn ? (
+        <PageHead title={name} sub={sub} aside={picture}>
+          {profile.viewer === 'owner' ? (
+            <Link className="dl-btn on-ground" to="/settings/profile">
+              Choose what others see
+            </Link>
+          ) : null}
+        </PageHead>
+      ) : (
+        <header className="publichead">
+          {picture}
+          <div>
+            <h1>{name}</h1>
+            <p className="dl-muted">{sub}</p>
+          </div>
+        </header>
+      )}
+
+      {profile.bio ? <p className="bio">{profile.bio}</p> : null}
+
       {empty ? (
-        <p className={styles.empty}>
-          {name} hasn’t shared anything on their profile
-          {profile.viewer === 'anonymous' ? ' publicly' : ''}.
-        </p>
+        <Empty
+          icon="person"
+          title={`${name} hasn’t shared anything${profile.viewer === 'anonymous' ? ' publicly' : ''}`}
+        >
+          {profile.viewer === 'owner'
+            ? 'Badges and degrees show up here once you earn them.'
+            : null}
+        </Empty>
       ) : null}
-      {badgesContent ? (
-        <section className={styles.section} aria-labelledby="profile-badges">
-          <h2 className={styles.sectionTitle} id="profile-badges">
-            Badges
-          </h2>
-          <BadgesSection ownerBadges={ownerBadges} publicBadges={sections.badges} timezone={timezone} />
-        </section>
-      ) : null}
-      {degreesContent ? (
-        <section className={styles.section} aria-labelledby="profile-degrees">
-          <h2 className={styles.sectionTitle} id="profile-degrees">
-            Degrees
-          </h2>
-          <DegreesSection ownerDegrees={ownerDegrees} publicDegrees={sections.degrees} timezone={timezone} />
-        </section>
-      ) : null}
-      {sectionHasContent(sections, 'courses') ? (
-        <section className={styles.section} aria-labelledby="profile-courses">
-          <h2 className={styles.sectionTitle} id="profile-courses">
-            Courses
-          </h2>
-          <h3 className={styles.subTitle}>Completed</h3>
-          {sections.courses!.completed.length === 0 ? (
-            <p className={styles.sectionEmpty}>Nothing completed yet.</p>
-          ) : (
-            <ul className={styles.courseList}>
-              {sections.courses!.completed.map((course) => (
-                <li className={styles.course} key={course.slug}>
-                  <Link className={styles.courseLink} to={`/courses/${course.slug}`}>
-                    {course.title}
-                  </Link>
-                  <span className={styles.courseCount}>
-                    {course.completedLessons} of {course.totalLessons} lessons
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h3 className={styles.subTitle}>In progress</h3>
-          {sections.courses!.inProgress.length === 0 ? (
-            <p className={styles.sectionEmpty}>Nothing in progress.</p>
-          ) : (
-            <ul className={styles.courseList}>
-              {sections.courses!.inProgress.map((course) => (
-                <li className={styles.course} key={course.slug}>
-                  <Link className={styles.courseLink} to={`/courses/${course.slug}`}>
-                    {course.title}
-                  </Link>
-                  <span className={styles.courseCount}>
-                    {course.completedLessons} of {course.totalLessons} lessons
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
-      {sections.activity_heatmap ? (
-        <section className={styles.section} aria-labelledby="profile-heatmap">
-          <h2 className={styles.sectionTitle} id="profile-heatmap">
-            Activity
-          </h2>
-          <Heatmap days={sections.activity_heatmap.days} maxCount={sections.activity_heatmap.maxCount} />
-          <p className={styles.streaks}>
-            Current streak {sections.activity_heatmap.currentStreak} · longest{' '}
-            {sections.activity_heatmap.longestStreak} · times shown in {sections.activity_heatmap.timezone}
+
+      {heatmap ? (
+        <section className="dl-card" aria-labelledby="profile-heatmap">
+          <h2 id="profile-heatmap">Activity</h2>
+          <Heatmap days={heatmap.days} maxCount={heatmap.maxCount} />
+          <p className="dl-muted small">
+            Current streak {heatmap.currentStreak} {heatmap.currentStreak === 1 ? 'day' : 'days'},
+            longest {heatmap.longestStreak}. Days are in {heatmap.timezone} time.
           </p>
         </section>
       ) : null}
-      {sectionHasContent(sections, 'activity_feed') ? (
-        <section className={styles.section} aria-labelledby="profile-feed">
-          <h2 className={styles.sectionTitle} id="profile-feed">
-            Recent activity
-          </h2>
-          <ol className={styles.feed}>
-            {sections.activity_feed?.map((event, index) => (
-              <li className={styles.event} key={`${event.occurredAt}-${index}`}>
-                <span className={styles.eventType}>{event.type.replace(/_/g, ' ')}</span>
-                <span className={styles.eventWhat}>
-                  {event.lesson?.slug && event.course ? (
-                    <Link
-                      className={styles.eventLink}
-                      to={`/courses/${event.course.slug}/lessons/${event.lesson.slug}`}
-                    >
-                      {event.lesson.title ?? event.lesson.slug}
-                    </Link>
-                  ) : (
-                    (event.lesson?.title ?? event.course?.title ?? '')
-                  )}
-                </span>
-                <time className={styles.eventDate} dateTime={event.occurredAt}>
-                  {formatDate(event.occurredAt)}
-                </time>
-              </li>
-            ))}
-          </ol>
+
+      {badgesContent ? (
+        <section className="dl-stack" aria-labelledby="profile-badges">
+          <div className="sectionhead">
+            <h2 id="profile-badges">Badges</h2>
+          </div>
+          <BadgesSection
+            ownerBadges={ownerBadges}
+            publicBadges={sections.badges}
+            timezone={timezone}
+          />
         </section>
       ) : null}
-    </div>
+
+      {degreesContent ? (
+        <section className="dl-stack" aria-labelledby="profile-degrees">
+          <div className="sectionhead">
+            <h2 id="profile-degrees">Degrees</h2>
+          </div>
+          <DegreesSection
+            ownerDegrees={ownerDegrees}
+            publicDegrees={sections.degrees}
+            timezone={timezone}
+          />
+        </section>
+      ) : null}
+
+      {sectionHasContent(sections, 'courses') || sectionHasContent(sections, 'activity_feed') ? (
+        <div className="homegrid">
+          {sectionHasContent(sections, 'activity_feed') ? (
+            <section className="dl-card" aria-labelledby="profile-feed">
+              <h2 id="profile-feed">Recent activity</h2>
+              <ActivityFeed events={sections.activity_feed ?? []} timezone={timezone} />
+            </section>
+          ) : null}
+          {sectionHasContent(sections, 'courses') ? (
+            <section className="dl-card" aria-labelledby="profile-courses">
+              <h2 id="profile-courses">Courses</h2>
+              <Courses
+                title="In progress"
+                none="Nothing in progress."
+                courses={sections.courses!.inProgress}
+              />
+              <Courses
+                title="Completed"
+                none="Nothing completed yet."
+                courses={sections.courses!.completed}
+              />
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function Courses({
+  title,
+  none,
+  courses,
+}: {
+  title: string;
+  none: string;
+  courses: NonNullable<Profile['sections']['courses']>['completed'];
+}) {
+  return (
+    <>
+      <h3 className="groupname">{title}</h3>
+      {courses.length === 0 ? (
+        <p className="dl-muted small">{none}</p>
+      ) : (
+        <ul className="plain">
+          {courses.map((course) => (
+            <li key={course.slug} className="rowitem">
+              <Link className="dl-row" to={`/courses/${course.slug}`}>
+                <span className="grow">
+                  <b>{course.title}</b>
+                  <small>
+                    {course.completedLessons} of {course.totalLessons} lessons
+                  </small>
+                  <Progress
+                    percent={
+                      course.totalLessons > 0
+                        ? (course.completedLessons / course.totalLessons) * 100
+                        : 0
+                    }
+                  />
+                </span>
+                <Icon name="right" size={20} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

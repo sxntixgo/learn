@@ -16,13 +16,15 @@ import type { E2eFixtures } from '../fixtures.ts';
  * pointing it at a shared fixture would leave the rest of the suite unable to
  * sign in.
  */
-const fixtures: E2eFixtures = JSON.parse(readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'));
+const fixtures: E2eFixtures = JSON.parse(
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
+);
 
 test.describe.configure({ mode: 'serial' });
 
 async function signIn(page: Page, email: string, password: string, next = '/settings/account') {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Username').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/^(?!.*\/login\?).*$/);
@@ -59,7 +61,7 @@ test('an admin can reach the form and change their password', async ({ browser }
 
     // The rest of the screen still refuses, correctly — an admin account is
     // instance infrastructure and cannot export or delete itself.
-    await expect(page.getByText(/aren’t available for an admin account/)).toBeVisible();
+    await expect(page.getByText(/An admin account has no learning data to download/)).toBeVisible();
   });
 
   // And the new password is the one that works now.
@@ -86,7 +88,7 @@ test('a student can change their password, and the old one stops working', async
 
   await withPage(browser, async (page) => {
     await page.goto('/login');
-    await page.getByLabel('Email').fill(fixtures.passwordUser.email);
+    await page.getByLabel('Username').fill(fixtures.passwordUser.email);
     await page.getByLabel('Password').fill(fixtures.passwordUser.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     // The API's own wording, checked rather than guessed: `INVALID_CREDENTIALS`
@@ -132,11 +134,16 @@ test('a mismatched confirmation is caught without touching the API', async ({ br
   });
 });
 
-test('the menu leads here, so the entry point is not a promise the page breaks', async ({ browser }) => {
+test('the sidebar leads here, so the entry point is not a promise the page breaks', async ({
+  browser,
+}) => {
   await withPage(browser, async (page) => {
     await signIn(page, fixtures.passwordUser.email, 'student-changed-password-1', '/');
-    await page.locator('details').first().locator('summary').click();
-    await page.getByRole('link', { name: 'Account & password' }).click();
+    await page
+      .getByRole('navigation', { name: 'Primary' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
+    await page.getByText('Account', { exact: true }).click();
 
     await expect(page).toHaveURL(/\/settings\/account$/);
     await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();

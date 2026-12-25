@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -223,78 +223,24 @@ func (v *validator) validate(sch *sobj, docURL string, inst any, path string, er
 	if ref, ok := sch.vals["$ref"].(string); ok {
 		target, url, err := v.resolveRef(ref, docURL)
 		if err != nil {
-			*errs = append(*errs, ValidationError{Path: path, Message: err.Error()})
+			report(errs, path, err.Error())
 			return
 		}
 		v.validate(target, url, inst, path, errs)
 		return // our schemas use bare {$ref} documents; no sibling keywords to apply
 	}
 
-	typeBad := false
-	if want, ok := sch.vals["type"]; ok && !matchesType(want, inst) {
-		typeBad = true
-		if leadingTypeError(sch) {
-			*errs = append(*errs, ValidationError{Path: path, Message: "must be " + typeNames(want)})
-		}
+	want, typed := sch.vals["type"]
+	typeBad := typed && !matchesType(want, inst)
+	leading := leadingTypeError(sch)
+	if typeBad && leading {
+		report(errs, path, "must be "+typeNames(want))
 	}
-
-	// The any-typed group first, in AJV's registration order: const, enum, oneOf.
-	if c, ok := sch.get("const"); ok && !eqSchemaValue(c, inst) {
-		*errs = append(*errs, ValidationError{Path: path, Message: "must be equal to constant"})
-	}
-
-	if enum, ok := sch.vals["enum"].([]any); ok {
-		found := false
-		for _, alt := range enum {
-			if eqSchemaValue(alt, inst) {
-				found = true
-				break
-			}
-		}
-		if !found {
-			*errs = append(*errs, ValidationError{Path: path, Message: "must be equal to one of the allowed values"})
-		}
-	}
-
-	if branches, ok := sch.vals["oneOf"].([]any); ok {
-		// discriminator sits in AJV's object group even though its sibling oneOf
-		// is any-typed; a discriminated union only runs on plain objects.
-		if d, ok := sch.sub("discriminator"); ok {
-			if obj, isObj := inst.(map[string]any); isObj {
-				v.validateDiscriminated(branches, d, docURL, obj, path, errs)
-			}
-		} else {
-			var failed [][]ValidationError
-			matched := 0
-			for _, b := range branches {
-				branch, ok := b.(*sobj)
-				if !ok {
-					continue
-				}
-				var buf []ValidationError
-				v.validate(branch, docURL, inst, path, &buf)
-				if len(buf) == 0 {
-					matched++
-				} else {
-					failed = append(failed, buf)
-				}
-			}
-			if matched != 1 {
-				for _, buf := range failed { // AJV allErrors: the failing branches' own errors first...
-					*errs = append(*errs, buf...)
-				}
-				// ...then the oneOf verdict. (With exactly one match every nested
-				// error is discarded — annotation's line/lines oneOf relies on it.)
-				*errs = append(*errs, ValidationError{Path: path, Message: "must match exactly one schema in oneOf"})
-			}
-		}
-	}
-
+	v.validateAnyKind(sch, docURL, inst, path, errs)
 	if typeBad {
-		if !leadingTypeError(sch) {
+		if !leading {
 			// AJV reports it at the failing guarded group's `else` — after the any-group.
-			want := sch.vals["type"]
-			*errs = append(*errs, ValidationError{Path: path, Message: "must be " + typeNames(want)})
+			report(errs, path, "must be "+typeNames(want))
 		}
 		// Nothing else on this node can fire unless the instance's own kind is a
 		// guarded group this schema actually populates (e.g. 2.5 vs integer+minimum).
@@ -307,82 +253,138 @@ func (v *validator) validate(sch *sobj, docURL string, inst any, path string, er
 	// data, not on the schema's declaration), each in AJV's rule registration order.
 	switch inst := inst.(type) {
 	case float64:
-		for _, kw := range []struct{ name, op string }{
-			{"minimum", ">="}, {"maximum", "<="}, {"exclusiveMinimum", ">"}, {"exclusiveMaximum", "<"},
-		} {
-			n, ok := numLit(sch, kw.name)
-			if !ok {
-				continue
-			}
-			bad := (kw.op == ">=" && inst < n) || (kw.op == "<=" && inst > n) ||
-				(kw.op == ">" && inst <= n) || (kw.op == "<" && inst >= n)
-			if bad {
-				*errs = append(*errs, ValidationError{Path: path,
-					Message: fmt.Sprintf("must be %s %s", kw.op, litOf(sch, kw.name))})
-			}
-		}
-
+		validateNumber(sch, inst, path, errs)
 	case string:
-		if n, ok := numLit(sch, "minLength"); ok && utf16Len(inst) < int(n) {
-			*errs = append(*errs, ValidationError{Path: path, Message: notFewer(int(n), "characters")})
-		}
-		if n, ok := numLit(sch, "maxLength"); ok && utf16Len(inst) > int(n) {
-			*errs = append(*errs, ValidationError{Path: path, Message: notMore(int(n), "characters")})
-		}
-		if pat, ok := sch.vals["pattern"].(string); ok && !stringsMatches(pat, inst) {
-			*errs = append(*errs, ValidationError{Path: path, Message: fmt.Sprintf("must match pattern %q", pat)})
-		}
-
+		validateString(sch, inst, path, errs)
 	case []any:
-		if n, ok := numLit(sch, "minItems"); ok && len(inst) < int(n) {
-			*errs = append(*errs, ValidationError{Path: path, Message: notFewer(int(n), "items")})
-		}
-		if n, ok := numLit(sch, "maxItems"); ok && len(inst) > int(n) {
-			*errs = append(*errs, ValidationError{Path: path, Message: notMore(int(n), "items")})
-		}
-		if items, ok := sch.vals["items"].(*sobj); ok {
-			for i, el := range inst {
-				v.validate(items, docURL, el, indexPath(path, i), errs)
-			}
-		}
-		if contains, ok := sch.vals["contains"].(*sobj); ok {
-			v.validateContains(sch, contains, docURL, inst, path, errs)
-		}
-
+		v.validateArray(sch, docURL, inst, path, errs)
 	case map[string]any:
-		if req, ok := sch.vals["required"].([]any); ok {
-			for _, r := range req {
-				key, _ := r.(string)
-				if _, present := inst[key]; !present {
-					*errs = append(*errs, ValidationError{Path: path,
-						Message: fmt.Sprintf("must have required property '%s'", key)})
-				}
+		v.validateObject(sch, docURL, inst, path, errs)
+	}
+}
+
+func report(errs *[]ValidationError, path, message string) {
+	*errs = append(*errs, ValidationError{Path: path, Message: message})
+}
+
+// validateAnyKind runs the any-typed group in AJV's registration order: const, enum, oneOf.
+func (v *validator) validateAnyKind(sch *sobj, docURL string, inst any, path string, errs *[]ValidationError) {
+	if c, ok := sch.get("const"); ok && !eqSchemaValue(c, inst) {
+		report(errs, path, "must be equal to constant")
+	}
+	if enum, ok := sch.vals["enum"].([]any); ok &&
+		!slices.ContainsFunc(enum, func(alt any) bool { return eqSchemaValue(alt, inst) }) {
+		report(errs, path, "must be equal to one of the allowed values")
+	}
+	branches, ok := sch.vals["oneOf"].([]any)
+	if !ok {
+		return
+	}
+	// discriminator sits in AJV's object group even though its sibling oneOf
+	// is any-typed; a discriminated union only runs on plain objects.
+	d, discriminated := sch.sub("discriminator")
+	if !discriminated {
+		v.validateOneOf(branches, docURL, inst, path, errs)
+	} else if obj, isObj := inst.(map[string]any); isObj {
+		v.validateDiscriminated(branches, d, docURL, obj, path, errs)
+	}
+}
+
+// validateOneOf wants exactly one matching branch. Otherwise it reports, as AJV
+// with allErrors does, the failing branches' own errors and then the verdict.
+// (With one match every nested error is discarded — annotation's line/lines
+// oneOf relies on it.)
+func (v *validator) validateOneOf(branches []any, docURL string, inst any, path string, errs *[]ValidationError) {
+	var failed []ValidationError
+	matched := 0
+	for _, b := range branches {
+		branch, ok := b.(*sobj)
+		if !ok {
+			continue
+		}
+		var buf []ValidationError
+		v.validate(branch, docURL, inst, path, &buf)
+		if len(buf) == 0 {
+			matched++
+		}
+		failed = append(failed, buf...)
+	}
+	if matched != 1 {
+		*errs = append(*errs, failed...)
+		report(errs, path, "must match exactly one schema in oneOf")
+	}
+}
+
+func validateNumber(sch *sobj, inst float64, path string, errs *[]ValidationError) {
+	for _, kw := range []struct {
+		name, op string
+		ok       func(limit float64) bool
+	}{
+		{"minimum", ">=", func(n float64) bool { return inst >= n }},
+		{"maximum", "<=", func(n float64) bool { return inst <= n }},
+		{"exclusiveMinimum", ">", func(n float64) bool { return inst > n }},
+		{"exclusiveMaximum", "<", func(n float64) bool { return inst < n }},
+	} {
+		if n, set := numLit(sch, kw.name); set && !kw.ok(n) {
+			report(errs, path, fmt.Sprintf("must be %s %s", kw.op, litOf(sch, kw.name)))
+		}
+	}
+}
+
+// validateSize checks a minimum and a maximum count of characters or items.
+func validateSize(sch *sobj, minKey, maxKey string, size int, unit, path string, errs *[]ValidationError) {
+	if n, ok := numLit(sch, minKey); ok && size < int(n) {
+		report(errs, path, notFewer(int(n), unit))
+	}
+	if n, ok := numLit(sch, maxKey); ok && size > int(n) {
+		report(errs, path, notMore(int(n), unit))
+	}
+}
+
+func validateString(sch *sobj, inst, path string, errs *[]ValidationError) {
+	validateSize(sch, "minLength", "maxLength", utf16Len(inst), "characters", path, errs)
+	if pat, ok := sch.vals["pattern"].(string); ok && !stringsMatches(pat, inst) {
+		report(errs, path, fmt.Sprintf("must match pattern %q", pat))
+	}
+}
+
+func (v *validator) validateArray(sch *sobj, docURL string, inst []any, path string, errs *[]ValidationError) {
+	validateSize(sch, "minItems", "maxItems", len(inst), "items", path, errs)
+	if items, ok := sch.vals["items"].(*sobj); ok {
+		for i, el := range inst {
+			v.validate(items, docURL, el, indexPath(path, i), errs)
+		}
+	}
+	if contains, ok := sch.vals["contains"].(*sobj); ok {
+		v.validateContains(sch, contains, docURL, inst, path, errs)
+	}
+}
+
+func (v *validator) validateObject(sch *sobj, docURL string, inst map[string]any, path string, errs *[]ValidationError) {
+	required, _ := sch.vals["required"].([]any)
+	for _, r := range required {
+		key, _ := r.(string)
+		if _, present := inst[key]; !present {
+			report(errs, path, fmt.Sprintf("must have required property '%s'", key))
+		}
+	}
+	props, ok := sch.sub("properties")
+	if !ok {
+		return
+	}
+	if sch.vals["additionalProperties"] == false {
+		for key := range inst {
+			// One error PER additional property (ajv 8 allErrors behavior),
+			// each at the parent path with the same message.
+			if _, declared := props.vals[key]; !declared {
+				report(errs, path, "must NOT have additional properties")
 			}
 		}
-		if props, ok := sch.sub("properties"); ok {
-			if ap, ok := sch.vals["additionalProperties"]; ok && ap == false {
-				var extras []string
-				for key := range inst {
-					if _, declared := props.vals[key]; !declared {
-						extras = append(extras, key)
-					}
-				}
-				sort.Strings(extras) // AJV iterates the data object's own keys; a Go map has no order to keep
-				for range extras {
-					// One error PER additional property (ajv 8 allErrors behavior),
-					// each at the parent path with the same message.
-					*errs = append(*errs, ValidationError{Path: path, Message: "must NOT have additional properties"})
-				}
-			}
-			for _, key := range props.keys { // children follow the schema file's property order
-				child, ok := props.vals[key].(*sobj)
-				if !ok {
-					continue
-				}
-				if val, present := inst[key]; present {
-					v.validate(child, docURL, val, childPath(path, key), errs)
-				}
-			}
+	}
+	for _, key := range props.keys { // children follow the schema file's property order
+		child, isSchema := props.vals[key].(*sobj)
+		if val, present := inst[key]; isSchema && present {
+			v.validate(child, docURL, val, childPath(path, key), errs)
 		}
 	}
 }
@@ -393,33 +395,24 @@ func (v *validator) validate(sch *sobj, docURL string, inst any, path string, er
 // AND uses a keyword belonging to that type's rule group. integer, boolean and
 // null have no rule group; multi-type nodes check their type before anything.
 func leadingTypeError(sch *sobj) bool {
-	want, ok := sch.vals["type"]
-	if !ok {
-		return true
-	}
-	single, isStr := want.(string)
-	if !isStr {
-		return true // multi-type or absent: reported up front
-	}
-	var group []string
-	switch single {
-	case "number":
-		group = []string{"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"}
-	case "string":
-		group = []string{"minLength", "maxLength", "pattern"}
-	case "array":
-		group = []string{"minItems", "maxItems", "items", "contains"}
-	case "object":
-		group = []string{"required", "additionalProperties", "properties", "discriminator"}
-	default: // integer, boolean, null — no group of their own
-		return true
-	}
-	for _, kw := range group {
-		if _, ok := sch.vals[kw]; ok {
-			return false
-		}
-	}
-	return true
+	single, isStr := sch.vals["type"].(string)
+	return !isStr || !usesGroup(sch, single)
+}
+
+// kindKeywords are the keywords of AJV's type-guarded rule groups. integer,
+// boolean and null have no group of their own.
+var kindKeywords = map[string][]string{
+	"number": {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"},
+	"string": {"minLength", "maxLength", "pattern"},
+	"array":  {"minItems", "maxItems", "items", "contains"},
+	"object": {"required", "additionalProperties", "properties", "discriminator"},
+}
+
+func usesGroup(sch *sobj, kind string) bool {
+	return slices.ContainsFunc(kindKeywords[kind], func(kw string) bool {
+		_, ok := sch.vals[kw]
+		return ok
+	})
 }
 
 // unguardedKindPossible reports whether the instance's kind opens one of AJV's
@@ -429,29 +422,13 @@ func leadingTypeError(sch *sobj) bool {
 func unguardedKindPossible(sch *sobj, inst any) bool {
 	switch inst.(type) {
 	case float64:
-		for _, kw := range []string{"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"} {
-			if _, ok := sch.vals[kw]; ok {
-				return true
-			}
-		}
+		return usesGroup(sch, "number")
 	case string:
-		for _, kw := range []string{"minLength", "maxLength", "pattern"} {
-			if _, ok := sch.vals[kw]; ok {
-				return true
-			}
-		}
+		return usesGroup(sch, "string")
 	case []any:
-		for _, kw := range []string{"minItems", "maxItems", "items", "contains"} {
-			if _, ok := sch.vals[kw]; ok {
-				return true
-			}
-		}
+		return usesGroup(sch, "array")
 	case map[string]any:
-		for _, kw := range []string{"required", "additionalProperties", "properties", "discriminator"} {
-			if _, ok := sch.vals[kw]; ok {
-				return true
-			}
-		}
+		return usesGroup(sch, "object")
 	}
 	return false
 }

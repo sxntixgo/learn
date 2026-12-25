@@ -1,42 +1,26 @@
-/*
- * "Up next" — the numbered lessons after the one the resume banner points
- * at (M1's right column, P2's second block).
- *
- * THE EMPHASISED ROW IS THE CHECKPOINT, NOT THE FIRST ONE. Both artboards
- * invert exactly one card, and in both it is the quiz — P2 emphasises row
- * `08` while its row `06` is the very lesson the banner resumes, so the
- * inversion cannot be "the next one". `data-kind` carries it, so the rule
- * lives in CSS with the rest of the treatment.
- */
-
 import { Link } from 'react-router';
 import type { PlannedLesson } from '../lib/home';
-import { lessonMeta, twoDigit } from '../lib/home';
-import styles from './me.module.css';
+import { lessonMeta } from '../lib/home';
+import { Icon } from '../daylight/ui';
 
-export interface UpNextProps {
-  lessons: readonly PlannedLesson[];
-}
-
-export default function UpNext({ lessons }: UpNextProps) {
+/** The next lessons of the course you are on. Nothing when there are none. */
+export default function UpNext({ lessons }: { lessons: readonly PlannedLesson[] }) {
   if (lessons.length === 0) return null;
-
   return (
-    <section className={styles.upNext} aria-labelledby="up-next-heading">
-      <h2 className={styles.sectionTitle} id="up-next-heading">
-        Up next
-      </h2>
-      <ol className={styles.upNextList}>
+    <section className="dl-card" aria-labelledby="up-next-heading">
+      <h2 id="up-next-heading">Up next</h2>
+      <ol className="plain">
         {lessons.map((entry) => (
-          <li className={styles.upNextItem} data-kind={entry.lesson.kind} key={entry.lesson.slug}>
-            <Link className={styles.upNextLink} to={entry.href}>
-              <span className={styles.upNextNumber} aria-hidden="true">
-                {twoDigit(entry.number)}
+          <li key={entry.lesson.slug} className="rowitem">
+            <Link className="dl-row" to={entry.href}>
+              <span className="numtile" aria-hidden="true">
+                {entry.number}
               </span>
-              <span className={styles.upNextBody}>
-                <span className={styles.upNextTitle}>{entry.lesson.title}</span>
-                <span className={styles.upNextMeta}>{lessonMeta(entry.lesson)}</span>
+              <span className="grow">
+                <b>{entry.lesson.title}</b>
+                <small>{lessonMeta(entry.lesson)}</small>
               </span>
+              <Icon name="right" size={20} />
             </Link>
           </li>
         ))}

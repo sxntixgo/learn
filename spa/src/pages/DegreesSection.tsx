@@ -44,7 +44,8 @@
 import type { DegreeProgress, ProfileDegree } from '../lib/api';
 import { formatAwardedAt } from '../lib/badges';
 import DegreeList from './DegreeList';
-import styles from './badges.module.css';
+import Progress from '../components/Progress';
+import { Icon } from '../daylight/ui';
 
 export interface DegreesSectionProps {
   /** Earned + full requirement detail, present only when this viewer IS the profile's owner. */
@@ -63,7 +64,9 @@ function hasRealProgress(degree: DegreeProgress): boolean {
 
 /** Whether there is anything at all to show — the same question for either data source. */
 export function degreesSectionHasContent({ ownerDegrees, publicDegrees }: DegreesSource): boolean {
-  return ownerDegrees !== null ? ownerDegrees.some(hasRealProgress) : (publicDegrees?.length ?? 0) > 0;
+  return ownerDegrees !== null
+    ? ownerDegrees.some(hasRealProgress)
+    : (publicDegrees?.length ?? 0) > 0;
 }
 
 /** "1 IN PROGRESS" — PL9/P9's own eyebrow. Works for either shape: both carry `earned`. */
@@ -73,7 +76,11 @@ function tallyLine(degrees: ReadonlyArray<{ earned: boolean }>): string {
   return `${inProgress} in progress`;
 }
 
-export default function DegreesSection({ ownerDegrees, publicDegrees, timezone }: DegreesSectionProps) {
+export default function DegreesSection({
+  ownerDegrees,
+  publicDegrees,
+  timezone,
+}: DegreesSectionProps) {
   if (ownerDegrees !== null) {
     // Filtered the same way degreesSectionHasContent decided to render this
     // section at all — a degree the owner has never touched does not
@@ -81,7 +88,7 @@ export default function DegreesSection({ ownerDegrees, publicDegrees, timezone }
     const relevant = ownerDegrees.filter(hasRealProgress);
     return (
       <>
-        <p className={styles.tally}>{tallyLine(relevant)}</p>
+        <p className="dl-muted">{tallyLine(relevant)}</p>
         <DegreeList degrees={relevant} timezone={timezone} />
       </>
     );
@@ -90,19 +97,23 @@ export default function DegreesSection({ ownerDegrees, publicDegrees, timezone }
   const degrees = publicDegrees ?? [];
   return (
     <>
-      <p className={styles.tally}>{tallyLine(degrees)}</p>
-      <ul className={styles.degrees}>
+      <p className="dl-muted">{tallyLine(degrees)}</p>
+      <ul className="plain dl-stack">
         {degrees.map((degree) => {
           const awardedAt = formatAwardedAt(degree.awardedAt, timezone);
           return (
-            <li key={degree.slug} className={degree.earned ? styles.degreeEarned : styles.degreeLocked}>
-              <div className={styles.degreeHead}>
-                <h3 className={styles.degreeTitle}>{degree.title}</h3>
-                <p className={styles.status}>
-                  {degree.earned ? `Earned${awardedAt ? ` · ${awardedAt}` : ''}` : `${degree.percent}% complete`}
+            <li key={degree.slug} className="dl-card award">
+              <Icon name="shield" className={degree.earned ? 'is-earned' : undefined} />
+              <div className="grow">
+                <h3>{degree.title}</h3>
+                {degree.description ? <p>{degree.description}</p> : null}
+                <p className="dl-muted small">
+                  {degree.earned
+                    ? `Earned${awardedAt ? ` ${awardedAt}` : ''}`
+                    : `${degree.percent}% complete`}
                 </p>
+                {degree.earned ? null : <Progress percent={degree.percent} />}
               </div>
-              {degree.description ? <p className={styles.description}>{degree.description}</p> : null}
             </li>
           );
         })}

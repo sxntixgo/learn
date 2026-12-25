@@ -30,7 +30,7 @@ import type { E2eFixtures } from '../fixtures.ts';
  */
 
 const fixtures: E2eFixtures = JSON.parse(
-  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
 );
 
 const LESSON = `/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`;
@@ -57,7 +57,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.goto(`/login?next=${encodeURIComponent(LESSON)}`);
-  await page.getByLabel('Email').fill(fixtures.viewportUser.email);
+  await page.getByLabel('Username').fill(fixtures.viewportUser.email);
   await page.getByLabel('Password').fill(fixtures.viewportUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(new RegExp(`${LESSON}$`));
@@ -70,7 +70,7 @@ async function onLesson<T>(
   baseURL: string | undefined,
   viewport: { width: number; height: number },
   theme: 'light' | 'dark',
-  run: (page: Page) => Promise<T>,
+  run: (page: Page) => Promise<T>
 ): Promise<T> {
   const context = await browser.newContext({ baseURL, storageState: authState, viewport });
   try {
@@ -96,7 +96,7 @@ async function measure(page: Page) {
     if (!block) throw new Error('no annotatable block on the page');
 
     const codeLefts = [...block.querySelectorAll('[class*="lineCode"]')].map((el) =>
-      round(el.getBoundingClientRect().left),
+      round(el.getBoundingClientRect().left)
     );
     /*
      * TWO DIFFERENT BOXES, and conflating them is a trap I fell into once.
@@ -132,23 +132,29 @@ async function measure(page: Page) {
  */
 for (const theme of THEMES) {
   for (const { name, width, height } of WIDTHS) {
-    test(`${name}, ${theme}: code and annotation cards share one column`, async ({ browser, baseURL }) => {
+    test(`${name}, ${theme}: code and annotation cards share one column`, async ({
+      browser,
+      baseURL,
+    }) => {
       const { codeLefts, cards, blockRight } = await onLesson(
         browser,
         baseURL,
         { width, height },
         theme,
-        measure,
+        measure
       );
 
-      expect(codeLefts.length, 'no code lines rendered — the assertion would be vacuous').toBeGreaterThan(3);
+      expect(
+        codeLefts.length,
+        'no code lines rendered — the assertion would be vacuous'
+      ).toBeGreaterThan(3);
 
       // THE ORIGINAL BUG, stated directly. A monospace block whose lines
       // begin at different x positions is broken however good it looks.
       const distinct = [...new Set(codeLefts)];
       expect(
         distinct,
-        `code lines start at ${distinct.length} different x positions: ${distinct.join(', ')}`,
+        `code lines start at ${distinct.length} different x positions: ${distinct.join(', ')}`
       ).toHaveLength(1);
 
       if (cards.length === 0) return; // the seeded lesson rendered no annotations
@@ -159,7 +165,7 @@ for (const theme of THEMES) {
         // 3.59px and a tolerance that forgave it would forgive the bug.
         expect(
           Math.abs(card.left - codeLeft),
-          `card ${i} starts at ${card.left}, code column at ${codeLeft}`,
+          `card ${i} starts at ${card.left}, code column at ${codeLeft}`
         ).toBeLessThanOrEqual(1);
 
         // The other half of --anno-card-reserve's job: the CARD (not its
@@ -167,7 +173,7 @@ for (const theme of THEMES) {
         // width, or it is unreadable at the narrow tier.
         expect(
           card.cardRight,
-          `card ${i} renders past the block's visible right edge`,
+          `card ${i} renders past the block's visible right edge`
         ).toBeLessThanOrEqual(blockRight + 1);
       }
     });

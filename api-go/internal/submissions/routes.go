@@ -41,23 +41,17 @@ const (
 // openapi/openapi.yaml under /courses/{courseSlug}/lessons/{lessonSlug}/* and
 // /grading/queue.
 func Register(r *httpx.Router, pool *db.Pool) {
-	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", getSelfHandler(pool))
-	r.PUT("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", putDraftHandler(pool))
-	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission/submit", submitHandler(pool))
-	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId", teacherGetHandler(pool))
-	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId/grade", gradeHandler(pool))
-	r.GET("/api/v1/grading/queue", queueHandler(pool))
-}
-
-func fail(w http.ResponseWriter, err error) {
-	httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
+	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", httpx.Handle(pool, getSelfHandler))
+	r.PUT("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", httpx.Handle(pool, putDraftHandler))
+	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission/submit", httpx.Handle(pool, submitHandler))
+	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId", httpx.Handle(pool, teacherGetHandler))
+	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId/grade", httpx.Handle(pool, gradeHandler))
+	r.GET("/api/v1/grading/queue", httpx.Handle(pool, queueHandler))
 }
 
 // awardedNotice is the OpenAPI AwardNotice (the shape progress.ts, quiz.ts and
 // submissions.ts all return); noAwards is "nothing was earned".
 type awardedNotice = progression.Notice
-
-func noAwards() awardedNotice { return progression.NoAwards() }
 
 // querier lets the child-row loaders run on the pool (plain reads) or on a tx
 // (inside a write), exactly as submissions.ts passes Pool | PoolClient.
@@ -77,26 +71,19 @@ type resolvedLesson struct {
 	blocks   []byte // raw jsonb text — the snapshot is taken from it
 }
 
-// resolveLesson: findCourse then findLiveLesson, or the reply to send instead.
-// Shared by all six routes so they cannot drift apart on what "this lesson is
-// reachable" means (same two-query shape as quiz.ts, so a wrong slug says
-// WHICH one 404ed). A miss becomes lookupFailure — the route replies with a
-// PLAIN {message} body (TS: reply.code(err.code).send({ message })), unlike a
-// database error, which throws and gets Fastify's full error envelope.
-type lookupFailure struct {
-	status  int
-	message string
-}
-
-func resolveLesson(ctx context.Context, pool *db.Pool, courseSlug, lessonSlug string) (*resolvedLesson, *lookupFailure, error) {
+// resolveLesson: findCourse then findLiveLesson, or the refusal to send
+// instead. Shared by all six routes so they cannot drift apart on what "this
+// lesson is reachable" means (same two-query shape as quiz.ts, so a wrong slug
+// says WHICH one 404ed).
+func resolveLesson(ctx context.Context, pool *db.Pool, courseSlug, lessonSlug string) (*resolvedLesson, error) {
 	var courseID string
 	var owner pgtype.Text
 	err := pool.QueryRow(ctx, "select id, owner_id from courses where slug = $1", courseSlug).Scan(&courseID, &owner)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, &lookupFailure{http.StatusNotFound, "Course not found: " + courseSlug}, nil
+		return nil, httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	out := &resolvedLesson{courseID: courseID}
@@ -110,12 +97,12 @@ func resolveLesson(ctx context.Context, pool *db.Pool, courseSlug, lessonSlug st
      where l.course_id = $1 and l.slug = $2 and l.archived_at is null and m.archived_at is null`,
 		courseID, lessonSlug).Scan(&out.lesson, &out.slug, &out.kind, &out.blocks)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, &lookupFailure{http.StatusNotFound, "Lesson not found: " + lessonSlug}, nil
+		return nil, httpx.Refuse(http.StatusNotFound, "Lesson not found: "+lessonSlug)
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return out, nil, nil
+	return out, nil
 }
 
 // wrongKind is one rule per lesson kind (design §9.1): anything but exercise
@@ -532,7 +519,7 @@ func anchorError(blocks []any, annotations []anchor) string {
 			return "annotations[" + strconv.Itoa(i) + "]: block " + jsNum(a.blockIndex) +
 				" of this submission is not an annotatable code block."
 		}
-		lines := codeLineCount(source)
+		lines := content.CodeLineCount(source)
 		if a.endLine > float64(lines) {
 			return "annotations[" + strconv.Itoa(i) + "]: lines " + jsNum(a.startLine) + "-" + jsNum(a.endLine) +
 				" fall outside block " + jsNum(a.blockIndex) + ", which has " + strconv.Itoa(lines) + " lines."
@@ -549,17 +536,6 @@ func anchorsOfStudent(annotations []annotationInput) []anchor {
 		out = append(out, anchor{a.blockIndex, a.startLine, a.endLine})
 	}
 	return out
-}
-
-// codeLineCount counts source lines the way spa/src/lib/annotations.ts does —
-// a trailing newline does not add a line (shiki emits a final empty span; the
-// web splitter drops it).
-func codeLineCount(source string) int {
-	lines := strings.Split(source, "\n")
-	if len(lines) > 1 && lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	return max(1, len(lines))
 }
 
 // snapshotBlocks parses a jsonb array defensively: anything this function does
@@ -881,53 +857,42 @@ func matchRubricScores(criteria []rubricCriterion, inputs []rubricScoreInput) ([
 // GET — the actor's own submission. "You have not started this exercise" is a
 // 404 on the SUBMISSION (the web client maps it to null), never an empty
 // object.
-func getSelfHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
+func getSelfHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
-		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if nf != nil {
-			httpx.WriteMessage(w, nf.status, nf.message)
-			return
-		}
-
-		// Same SELF ownership context as lesson:progress:write — a submission
-		// is about the actor's own work. A teacher reads a student's through
-		// submission:grade below, which is OWN_COURSE-scoped.
-		if !policy.Can(actor, "lesson:exercise:read", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		submission, err := scanSubmission(pool.QueryRow(r.Context(),
-			`select `+submissionColumns+` from exercise_submissions where user_id = $1 and lesson_id = $2`,
-			actor.ID, resolved.lesson))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if submission == nil {
-			httpx.WriteMessage(w, http.StatusNotFound, "No submission yet for lesson: "+lessonSlug)
-			return
-		}
-
-		annotations, err := loadAnnotations(r.Context(), pool, submission.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		rubricScores, err := loadRubricScores(r.Context(), pool, submission.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, submission, annotations, rubricScores, nil))
+	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	if err != nil {
+		return err
 	}
+
+	// Same SELF ownership context as lesson:progress:write — a submission
+	// is about the actor's own work. A teacher reads a student's through
+	// submission:grade below, which is OWN_COURSE-scoped.
+	if !policy.Can(actor, "lesson:exercise:read", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+
+	submission, err := scanSubmission(pool.QueryRow(r.Context(),
+		`select `+submissionColumns+` from exercise_submissions where user_id = $1 and lesson_id = $2`,
+		actor.ID, resolved.lesson))
+	if err != nil {
+		return err
+	}
+	if submission == nil {
+		return httpx.Refuse(http.StatusNotFound, "No submission yet for lesson: "+lessonSlug)
+	}
+
+	annotations, err := loadAnnotations(r.Context(), pool, submission.id)
+	if err != nil {
+		return err
+	}
+	rubricScores, err := loadRubricScores(r.Context(), pool, submission.id)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, submission, annotations, rubricScores, nil))
+	return nil
 }
 
 // replaceAnnotations: a draft is the current state of the student's work, not
@@ -951,120 +916,99 @@ func replaceAnnotations(ctx context.Context, tx pgx.Tx, submission *storedSubmis
 }
 
 // PUT — save a draft.
-func putDraftHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
+func putDraftHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
-		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if nf != nil {
-			httpx.WriteMessage(w, nf.status, nf.message)
-			return
-		}
-		if !policy.Can(actor, "lesson:exercise:save", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		if out, err := notEnrolled(r.Context(), pool, actor.ID, resolved.courseID); err != nil {
-			fail(w, err)
-			return
-		} else if out {
-			httpx.WriteMessage(w, http.StatusForbidden, "You are not enrolled in this course.")
-			return
-		}
-		if msg := wrongKind(resolved.kind); msg != "" {
-			httpx.WriteMessage(w, http.StatusConflict, msg)
-			return
-		}
-
-		body := fieldsOf(httpx.BodyOf(r))
-		if msg := inputError(body["annotations"]); msg != "" {
-			httpx.WriteMessage(w, http.StatusBadRequest, msg)
-			return
-		}
-		annotations := normalizeInput(body["annotations"])
-
-		tx, err := pool.Begin(r.Context())
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer tx.Rollback(r.Context()) // no-op after Commit; covers every early return below
-
-		submission, err := lockSubmission(r.Context(), tx, actor.ID, resolved.lesson)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		// THE REFUSAL THAT MATTERS: a submitted or returned submission is
-		// finished work — the student's, and by then possibly the teacher's
-		// too. A draft save must not quietly become an edit of it. 409 with
-		// the state named, never a silent no-op.
-		if submission != nil && submission.status != "draft" {
-			msg := "This submission has already been submitted; it can no longer be edited."
-			if submission.status == "returned" {
-				msg = "This submission has been graded and returned; it can no longer be edited."
-			}
-			httpx.WriteMessage(w, http.StatusConflict, msg)
-			return
-		}
-
-		// The snapshot to validate against: the STORED one for an existing
-		// draft (never re-read from the lesson — that is the whole rule), and
-		// the lesson as presented only when there is nothing yet.
-		snapshot := snapshotBlocks(submission.snapshotOrPresent(resolved))
-		if msg := anchorError(snapshot, anchorsOfStudent(annotations)); msg != "" {
-			// Rolls back before the row is created, so a rejected first save
-			// leaves no half-started submission behind.
-			httpx.WriteMessage(w, http.StatusBadRequest, msg)
-			return
-		}
-
-		if submission == nil {
-			submission, err = createSubmission(r.Context(), tx, actor.ID, resolved)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-		}
-
-		if err := replaceAnnotations(r.Context(), tx, submission, actor.ID, annotations); err != nil {
-			fail(w, err)
-			return
-		}
-		saved, err := scanSubmission(tx.QueryRow(r.Context(),
-			`update exercise_submissions set updated_at = now() where id = $1 returning `+submissionColumns,
-			submission.id))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		stored, err := loadAnnotations(r.Context(), tx, saved.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		// A draft is never graded (grade 409s on status 'draft'), so this is
-		// always empty here — loaded anyway so the response shape is identical
-		// across every submission route.
-		storedRubricScores, err := loadRubricScores(r.Context(), tx, saved.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		if err := tx.Commit(r.Context()); err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, saved, stored, storedRubricScores, nil))
+	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	if err != nil {
+		return err
 	}
+	if !policy.Can(actor, "lesson:exercise:save", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	if out, err := notEnrolled(r.Context(), pool, actor.ID, resolved.courseID); err != nil {
+		return err
+	} else if out {
+		return httpx.Refuse(http.StatusForbidden, "You are not enrolled in this course.")
+	}
+	if msg := wrongKind(resolved.kind); msg != "" {
+		return httpx.Refuse(http.StatusConflict, msg)
+	}
+
+	body := fieldsOf(httpx.BodyOf(r))
+	if msg := inputError(body["annotations"]); msg != "" {
+		return httpx.Refuse(http.StatusBadRequest, msg)
+	}
+	annotations := normalizeInput(body["annotations"])
+
+	tx, err := pool.Begin(r.Context())
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(r.Context()) // no-op after Commit; covers every early return below
+
+	submission, err := lockSubmission(r.Context(), tx, actor.ID, resolved.lesson)
+	if err != nil {
+		return err
+	}
+
+	// THE REFUSAL THAT MATTERS: a submitted or returned submission is
+	// finished work — the student's, and by then possibly the teacher's
+	// too. A draft save must not quietly become an edit of it. 409 with
+	// the state named, never a silent no-op.
+	if submission != nil && submission.status != "draft" {
+		msg := "This submission has already been submitted; it can no longer be edited."
+		if submission.status == "returned" {
+			msg = "This submission has been graded and returned; it can no longer be edited."
+		}
+		return httpx.Refuse(http.StatusConflict, msg)
+	}
+
+	// The snapshot to validate against: the STORED one for an existing
+	// draft (never re-read from the lesson — that is the whole rule), and
+	// the lesson as presented only when there is nothing yet.
+	snapshot := snapshotBlocks(submission.snapshotOrPresent(resolved))
+	if msg := anchorError(snapshot, anchorsOfStudent(annotations)); msg != "" {
+		// Rolls back before the row is created, so a rejected first save
+		// leaves no half-started submission behind.
+		return httpx.Refuse(http.StatusBadRequest, msg)
+	}
+
+	if submission == nil {
+		submission, err = createSubmission(r.Context(), tx, actor.ID, resolved)
+		if err != nil {
+			return err
+		}
+	}
+
+	if err := replaceAnnotations(r.Context(), tx, submission, actor.ID, annotations); err != nil {
+		return err
+	}
+	saved, err := scanSubmission(tx.QueryRow(r.Context(),
+		`update exercise_submissions set updated_at = now() where id = $1 returning `+submissionColumns,
+		submission.id))
+	if err != nil {
+		return err
+	}
+
+	stored, err := loadAnnotations(r.Context(), tx, saved.id)
+	if err != nil {
+		return err
+	}
+	// A draft is never graded (grade 409s on status 'draft'), so this is
+	// always empty here — loaded anyway so the response shape is identical
+	// across every submission route.
+	storedRubricScores, err := loadRubricScores(r.Context(), tx, saved.id)
+	if err != nil {
+		return err
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, saved, stored, storedRubricScores, nil))
+	return nil
 }
 
 // snapshotOrPresent is the PUT route's snapshot choice: the frozen bytes of an
@@ -1084,151 +1028,127 @@ func (s *storedSubmission) snapshotOrPresent(lesson *resolvedLesson) json.RawMes
 // drafts are written through PUT, and keeping the two apart is what makes both
 // "submitting is idempotent" and "a submitted submission cannot be edited by
 // any request at all" provable at once.
-func submitHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
+func submitHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
-		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	if err != nil {
+		return err
+	}
+	if !policy.Can(actor, "lesson:exercise:submit", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	if out, err := notEnrolled(r.Context(), pool, actor.ID, resolved.courseID); err != nil {
+		return err
+	} else if out {
+		return httpx.Refuse(http.StatusForbidden, "You are not enrolled in this course.")
+	}
+	if msg := wrongKind(resolved.kind); msg != "" {
+		return httpx.Refuse(http.StatusConflict, msg)
+	}
+
+	tx, err := pool.Begin(r.Context())
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(r.Context()) // no-op after Commit
+
+	// Lock-then-read, the same idempotence technique as progress.ts and
+	// quiz.ts: the state is decided BEFORE the write, so a second submit
+	// sees alreadySubmitted and emits no second event.
+	submission, err := lockSubmission(r.Context(), tx, actor.ID, resolved.lesson)
+	if err != nil {
+		return err
+	}
+	if submission != nil && submission.status != "draft" {
+		stored, err := loadAnnotations(r.Context(), tx, submission.id)
 		if err != nil {
-			fail(w, err)
-			return
+			return err
 		}
-		if nf != nil {
-			httpx.WriteMessage(w, nf.status, nf.message)
-			return
-		}
-		if !policy.Can(actor, "lesson:exercise:submit", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		if out, err := notEnrolled(r.Context(), pool, actor.ID, resolved.courseID); err != nil {
-			fail(w, err)
-			return
-		} else if out {
-			httpx.WriteMessage(w, http.StatusForbidden, "You are not enrolled in this course.")
-			return
-		}
-		if msg := wrongKind(resolved.kind); msg != "" {
-			httpx.WriteMessage(w, http.StatusConflict, msg)
-			return
-		}
-
-		tx, err := pool.Begin(r.Context())
+		storedRubricScores, err := loadRubricScores(r.Context(), tx, submission.id)
 		if err != nil {
-			fail(w, err)
-			return
+			return err
 		}
-		defer tx.Rollback(r.Context()) // no-op after Commit
+		if err := tx.Commit(r.Context()); err != nil {
+			return err
+		}
+		// Nothing changed, so nothing was earned: a retried submit reports
+		// no awards, exactly as it emits no second activity event.
+		awarded := progression.NoAwards()
+		httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, submission, stored, storedRubricScores, &awarded))
+		return nil
+	}
 
-		// Lock-then-read, the same idempotence technique as progress.ts and
-		// quiz.ts: the state is decided BEFORE the write, so a second submit
-		// sees alreadySubmitted and emits no second event.
-		submission, err := lockSubmission(r.Context(), tx, actor.ID, resolved.lesson)
+	// Submitting an exercise never opened is legitimate — it may be
+	// answered with no annotations at all — and still needs a snapshot of
+	// what was on screen.
+	if submission == nil {
+		submission, err = createSubmission(r.Context(), tx, actor.ID, resolved)
 		if err != nil {
-			fail(w, err)
-			return
+			return err
 		}
-		if submission != nil && submission.status != "draft" {
-			stored, err := loadAnnotations(r.Context(), tx, submission.id)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			storedRubricScores, err := loadRubricScores(r.Context(), tx, submission.id)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			if err := tx.Commit(r.Context()); err != nil {
-				fail(w, err)
-				return
-			}
-			// Nothing changed, so nothing was earned: a retried submit reports
-			// no awards, exactly as it emits no second activity event.
-			awarded := noAwards()
-			httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, submission, stored, storedRubricScores, &awarded))
-			return
-		}
+	}
 
-		// Submitting an exercise never opened is legitimate — it may be
-		// answered with no annotations at all — and still needs a snapshot of
-		// what was on screen.
-		if submission == nil {
-			submission, err = createSubmission(r.Context(), tx, actor.ID, resolved)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-		}
-
-		saved, err := scanSubmission(tx.QueryRow(r.Context(), `
+	saved, err := scanSubmission(tx.QueryRow(r.Context(), `
         update exercise_submissions
             set status = 'submitted', submitted_at = now(), updated_at = now()
           where id = $1
       returning `+submissionColumns, submission.id))
-		if err != nil {
-			fail(w, err)
-			return
-		}
+	if err != nil {
+		return err
+	}
 
-		// Design §9.1: an exercise completes on SUBMIT — not markable through
-		// the progress route (which 409s a kind:"exercise" completion), and
-		// not dependent on a teacher ever looking at it.
-		if _, err := tx.Exec(r.Context(), `
+	// Design §9.1: an exercise completes on SUBMIT — not markable through
+	// the progress route (which 409s a kind:"exercise" completion), and
+	// not dependent on a teacher ever looking at it.
+	if _, err := tx.Exec(r.Context(), `
         insert into lesson_progress (user_id, lesson_id, state, completed_at, updated_at)
         values ($1, $2, 'complete', now(), now())
         on conflict (user_id, lesson_id) do update set
           state = 'complete',
           completed_at = coalesce(lesson_progress.completed_at, now()),
           updated_at = now()`,
-			actor.ID, resolved.lesson); err != nil {
-			fail(w, err)
-			return
-		}
+		actor.ID, resolved.lesson); err != nil {
+		return err
+	}
 
-		meta, err := json.Marshal(struct {
-			SubmissionID string `json:"submissionId"`
-			SnapshotHash string `json:"snapshotHash"`
-		}{saved.id, saved.hash})
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if _, err := tx.Exec(r.Context(), `
+	meta, err := json.Marshal(struct {
+		SubmissionID string `json:"submissionId"`
+		SnapshotHash string `json:"snapshotHash"`
+	}{saved.id, saved.hash})
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(r.Context(), `
           insert into activity_events (user_id, type, course_id, lesson_id, meta)
           values ($1, 'exercise_submitted', $2, $3, $4::jsonb)`,
-			actor.ID, resolved.courseID, resolved.lesson, string(meta)); err != nil {
-			fail(w, err)
-			return
-		}
-
-		// §9.3's synchronous evaluation applies to this progress write: same
-		// tx, after the lesson_progress row above, so the exercise just handed
-		// in counts toward exercises_passed.
-		awarded, err := progression.EvaluateAndAward(r.Context(), tx, actor.ID, progression.TriggerExerciseSubmitted)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		stored, err := loadAnnotations(r.Context(), tx, saved.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		storedRubricScores, err := loadRubricScores(r.Context(), tx, saved.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		if err := tx.Commit(r.Context()); err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, saved, stored, storedRubricScores, &awarded))
+		actor.ID, resolved.courseID, resolved.lesson, string(meta)); err != nil {
+		return err
 	}
+
+	// §9.3's synchronous evaluation applies to this progress write: same
+	// tx, after the lesson_progress row above, so the exercise just handed
+	// in counts toward exercises_passed.
+	awarded, err := progression.EvaluateAndAward(r.Context(), tx, actor.ID, progression.TriggerExerciseSubmitted)
+	if err != nil {
+		return err
+	}
+
+	stored, err := loadAnnotations(r.Context(), tx, saved.id)
+	if err != nil {
+		return err
+	}
+	storedRubricScores, err := loadRubricScores(r.Context(), tx, saved.id)
+	if err != nil {
+		return err
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, saved, stored, storedRubricScores, &awarded))
+	return nil
 }
 
 // ── teacher routes ───────────────────────────────────────────────────────
@@ -1240,57 +1160,45 @@ func courseContext(ownerID *string) policy.Resource {
 }
 
 // GET .../submissions/:userId — a teacher's view of one student's submission.
-func teacherGetHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		courseSlug, lessonSlug, userId := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug"), httpx.Param(r, "userId")
+func teacherGetHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	courseSlug, lessonSlug, userId := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug"), httpx.Param(r, "userId")
 
-		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if nf != nil {
-			httpx.WriteMessage(w, nf.status, nf.message)
-			return
-		}
-
-		// §9.4: "visible to ... teachers of the owning course". OWN_COURSE,
-		// not a role check — lesson:exercise:read deliberately has no teacher
-		// cell so this is the only door.
-		if !policy.Can(actor, "submission:grade", courseContext(resolved.ownerID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		if msg := wrongKind(resolved.kind); msg != "" {
-			httpx.WriteMessage(w, http.StatusConflict, msg)
-			return
-		}
-
-		submission, err := scanSubmission(pool.QueryRow(r.Context(),
-			`select `+submissionColumns+` from exercise_submissions where user_id = $1 and lesson_id = $2`,
-			userId, resolved.lesson))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if submission == nil {
-			httpx.WriteMessage(w, http.StatusNotFound, "No submission from this student for lesson: "+lessonSlug)
-			return
-		}
-
-		annotations, err := loadAnnotations(r.Context(), pool, submission.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		rubricScores, err := loadRubricScores(r.Context(), pool, submission.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, submission, annotations, rubricScores, nil))
+	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	if err != nil {
+		return err
 	}
+
+	// §9.4: "visible to ... teachers of the owning course". OWN_COURSE,
+	// not a role check — lesson:exercise:read deliberately has no teacher
+	// cell so this is the only door.
+	if !policy.Can(actor, "submission:grade", courseContext(resolved.ownerID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	if msg := wrongKind(resolved.kind); msg != "" {
+		return httpx.Refuse(http.StatusConflict, msg)
+	}
+
+	submission, err := scanSubmission(pool.QueryRow(r.Context(),
+		`select `+submissionColumns+` from exercise_submissions where user_id = $1 and lesson_id = $2`,
+		userId, resolved.lesson))
+	if err != nil {
+		return err
+	}
+	if submission == nil {
+		return httpx.Refuse(http.StatusNotFound, "No submission from this student for lesson: "+lessonSlug)
+	}
+
+	annotations, err := loadAnnotations(r.Context(), pool, submission.id)
+	if err != nil {
+		return err
+	}
+	rubricScores, err := loadRubricScores(r.Context(), pool, submission.id)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, submission, annotations, rubricScores, nil))
+	return nil
 }
 
 // gradeWrite is one annotation with its FINAL (parentId, anchor): a top-level
@@ -1319,238 +1227,206 @@ func anchorsOfGrade(writes []gradeWrite) []anchor {
 // header justifies re-grading in place), annotations only ever INSERT, so a
 // grade call can never edit or delete feedback already given — "the student
 // cannot silently lose feedback they have read" holds by construction.
-func gradeHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		courseSlug, lessonSlug, userId := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug"), httpx.Param(r, "userId")
+func gradeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	courseSlug, lessonSlug, userId := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug"), httpx.Param(r, "userId")
 
-		resolved, nf, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if nf != nil {
-			httpx.WriteMessage(w, nf.status, nf.message)
-			return
-		}
+	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	if err != nil {
+		return err
+	}
 
-		courseCtx := courseContext(resolved.ownerID)
-		if !policy.Can(actor, "submission:grade", courseCtx) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+	courseCtx := courseContext(resolved.ownerID)
+	if !policy.Can(actor, "submission:grade", courseCtx) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		body := fieldsOf(httpx.BodyOf(r))
+	body := fieldsOf(httpx.BodyOf(r))
 
-		// A second, narrower gate: MATRIX carries submission:grade and
-		// rubric:score as two cells of the same row, deliberately checked
-		// separately so a future TA with rubric:score but not submission:grade
-		// needs no route change. Checked against the RAW body — all this needs
-		// to know is "did the caller ask to score anything at all".
-		rubricRaw := orEmptyArray(body["rubricScores"]) // body.rubricScores ?? []
-		if arr, ok := rubricRaw.([]any); ok && len(arr) > 0 && !policy.Can(actor, "rubric:score", courseCtx) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+	// A second, narrower gate: MATRIX carries submission:grade and
+	// rubric:score as two cells of the same row, deliberately checked
+	// separately so a future TA with rubric:score but not submission:grade
+	// needs no route change. Checked against the RAW body — all this needs
+	// to know is "did the caller ask to score anything at all".
+	rubricRaw := orEmptyArray(body["rubricScores"]) // body.rubricScores ?? []
+	if arr, ok := rubricRaw.([]any); ok && len(arr) > 0 && !policy.Can(actor, "rubric:score", courseCtx) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		if msg := wrongKind(resolved.kind); msg != "" {
-			httpx.WriteMessage(w, http.StatusConflict, msg)
-			return
-		}
+	if msg := wrongKind(resolved.kind); msg != "" {
+		return httpx.Refuse(http.StatusConflict, msg)
+	}
 
-		if msg := rubricScoreInputError(rubricRaw); msg != "" {
-			httpx.WriteMessage(w, http.StatusBadRequest, msg)
-			return
-		}
-		rubricInputs := normalizeRubricScoreInput(rubricRaw)
+	if msg := rubricScoreInputError(rubricRaw); msg != "" {
+		return httpx.Refuse(http.StatusBadRequest, msg)
+	}
+	rubricInputs := normalizeRubricScoreInput(rubricRaw)
 
-		annotationsRaw := orEmptyArray(body["annotations"]) // body.annotations ?? []
-		if msg := gradeAnnotationInputError(annotationsRaw); msg != "" {
-			httpx.WriteMessage(w, http.StatusBadRequest, msg)
-			return
-		}
-		annotationInputs := normalizeGradeAnnotationInput(annotationsRaw)
+	annotationsRaw := orEmptyArray(body["annotations"]) // body.annotations ?? []
+	if msg := gradeAnnotationInputError(annotationsRaw); msg != "" {
+		return httpx.Refuse(http.StatusBadRequest, msg)
+	}
+	annotationInputs := normalizeGradeAnnotationInput(annotationsRaw)
 
-		tx, err := pool.Begin(r.Context())
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer tx.Rollback(r.Context()) // no-op after Commit
+	tx, err := pool.Begin(r.Context())
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(r.Context()) // no-op after Commit
 
-		// The same lockSubmission the student routes use — it is generic on
-		// whose (user_id, lesson_id) it locks, and a teacher grading is exactly
-		// as much "the current state of this row" as a student's draft save.
-		submission, err := lockSubmission(r.Context(), tx, userId, resolved.lesson)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if submission == nil {
-			httpx.WriteMessage(w, http.StatusNotFound, "No submission from this student for lesson: "+lessonSlug)
-			return
-		}
+	// The same lockSubmission the student routes use — it is generic on
+	// whose (user_id, lesson_id) it locks, and a teacher grading is exactly
+	// as much "the current state of this row" as a student's draft save.
+	submission, err := lockSubmission(r.Context(), tx, userId, resolved.lesson)
+	if err != nil {
+		return err
+	}
+	if submission == nil {
+		return httpx.Refuse(http.StatusNotFound, "No submission from this student for lesson: "+lessonSlug)
+	}
 
-		// §9.4's flow is submit -> grading queue -> returned. A draft is still
-		// the student's private work in progress; there is nothing to grade
-		// until it is handed in, so grading one is refused, not early-returned.
-		if submission.status == "draft" {
-			httpx.WriteMessage(w, http.StatusConflict,
-				"This submission is still a draft; there is nothing to grade until the student submits it.")
-			return
-		}
+	// §9.4's flow is submit -> grading queue -> returned. A draft is still
+	// the student's private work in progress; there is nothing to grade
+	// until it is handed in, so grading one is refused, not early-returned.
+	if submission.status == "draft" {
+		return httpx.Refuse(http.StatusConflict,
+			"This submission is still a draft; there is nothing to grade until the student submits it.")
+	}
 
-		criteria := rubricCriteriaOf(submission.snapshot)
-		matched, matchErr := matchRubricScores(criteria, rubricInputs)
-		if matchErr != "" {
-			httpx.WriteMessage(w, http.StatusBadRequest, matchErr)
-			return
-		}
+	criteria := rubricCriteriaOf(submission.snapshot)
+	matched, matchErr := matchRubricScores(criteria, rubricInputs)
+	if matchErr != "" {
+		return httpx.Refuse(http.StatusBadRequest, matchErr)
+	}
 
-		// Top-level annotations are validated against the snapshot with the
-		// SAME anchorError the student's PUT uses — one rule for "does this
-		// anchor exist", not two that could drift apart.
-		if msg := anchorError(snapshotBlocks(submission.snapshot), anchorsOfGrade(topLevelWrites(annotationInputs))); msg != "" {
-			httpx.WriteMessage(w, http.StatusBadRequest, msg)
-			return
-		}
+	// Top-level annotations are validated against the snapshot with the
+	// SAME anchorError the student's PUT uses — one rule for "does this
+	// anchor exist", not two that could drift apart.
+	if msg := anchorError(snapshotBlocks(submission.snapshot), anchorsOfGrade(topLevelWrites(annotationInputs))); msg != "" {
+		return httpx.Refuse(http.StatusBadRequest, msg)
+	}
 
-		// Resolve every annotation to its final (parentId, anchor). The WHERE
-		// clause below is the structural threading rule (Task B): a parentId
-		// belonging to another submission simply is not found here — and 0011's
-		// composite FK refuses it a second time at insert if this check were
-		// ever bypassed.
-		writes := make([]gradeWrite, 0, len(annotationInputs))
-		for i, input := range annotationInputs {
-			at := strconv.Itoa(i)
-			if input.parentID == nil {
-				writes = append(writes, gradeWrite{
-					parentID: nil, blockIndex: input.blockIndex, startLine: input.startLine, endLine: input.endLine,
-					body: input.body, track: input.track,
-				})
-				continue
-			}
-
-			var (
-				parentID       string
-				blockIndex     int32
-				startLine      int32
-				endLine        int32
-				parentOfParent *string
-			)
-			err := tx.QueryRow(r.Context(), `select id, block_index, start_line, end_line, parent_id
-               from annotations where id = $1 and submission_id = $2`,
-				*input.parentID, submission.id).
-				Scan(&parentID, &blockIndex, &startLine, &endLine, &parentOfParent)
-			if errors.Is(err, pgx.ErrNoRows) {
-				httpx.WriteMessage(w, http.StatusBadRequest,
-					"annotations["+at+"].parentId does not name an existing annotation on this submission.")
-				return
-			}
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			// Threading is one level (Task B): refused, not flattened, so a
-			// caller cannot believe it built a thread that does not exist.
-			if parentOfParent != nil {
-				httpx.WriteMessage(w, http.StatusBadRequest,
-					"annotations["+at+"]: cannot reply to a reply — threading is one level.")
-				return
-			}
-
-			writes = append(writes, gradeWrite{
-				parentID: &parentID, blockIndex: float64(blockIndex), startLine: float64(startLine), endLine: float64(endLine),
-				body: input.body, track: input.track,
-			})
-		}
-
-		for _, row := range matched {
-			if _, err := tx.Exec(r.Context(), `insert into rubric_scores (submission_id, criterion, points, max, track, scored_by)
+	writes, err := resolveGradeWrites(r.Context(), tx, submission.id, annotationInputs)
+	if err != nil {
+		return err
+	}
+	for _, row := range matched {
+		if _, err := tx.Exec(r.Context(), `insert into rubric_scores (submission_id, criterion, points, max, track, scored_by)
              values ($1, $2, $3, $4, $5, $6)
              on conflict (submission_id, criterion) do update set
                points = excluded.points, max = excluded.max, track = excluded.track,
                scored_by = excluded.scored_by, updated_at = now()`,
-				submission.id, row.criterion, row.points, row.max, row.track, actor.ID); err != nil {
-				fail(w, err)
-				return
-			}
+			submission.id, row.criterion, row.points, row.max, row.track, actor.ID); err != nil {
+			return err
 		}
+	}
 
-		for _, row := range writes {
-			if _, err := tx.Exec(r.Context(), `insert into annotations
+	for _, row := range writes {
+		if _, err := tx.Exec(r.Context(), `insert into annotations
                (submission_id, snapshot_hash, author_id, parent_id, block_index, start_line, end_line, body, track)
              values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-				submission.id, submission.hash, actor.ID, row.parentID,
-				int(row.blockIndex), int(row.startLine), int(row.endLine), row.body, row.track); err != nil {
-				fail(w, err)
-				return
-			}
+			submission.id, submission.hash, actor.ID, row.parentID,
+			int(row.blockIndex), int(row.startLine), int(row.endLine), row.body, row.track); err != nil {
+			return err
 		}
+	}
 
-		// THE RETURN FLOW. returned_at is stamped once — coalesce leaves a
-		// prior value untouched, so a re-grade cannot pretend the feedback
-		// arrived again — and status moves to 'returned' unconditionally
-		// (idempotent). Whether THIS call returns it, decided from state read
-		// before any write above, gates the activity event next.
-		wasReturned := submission.status == "returned"
-		saved, err := scanSubmission(tx.QueryRow(r.Context(), `
+	// THE RETURN FLOW. returned_at is stamped once — coalesce leaves a
+	// prior value untouched, so a re-grade cannot pretend the feedback
+	// arrived again — and status moves to 'returned' unconditionally
+	// (idempotent). Whether THIS call returns it, decided from state read
+	// before any write above, gates the activity event next.
+	wasReturned := submission.status == "returned"
+	saved, err := scanSubmission(tx.QueryRow(r.Context(), `
         update exercise_submissions
             set status = 'returned', returned_at = coalesce(returned_at, now()), updated_at = now()
           where id = $1
       returning `+submissionColumns, submission.id))
-		if err != nil {
-			fail(w, err)
-			return
-		}
+	if err != nil {
+		return err
+	}
 
-		// Exactly one exercise_returned event per submission, ever. Owned by
-		// the STUDENT (§10: "what tells a student their feedback has
-		// arrived"), not the grading teacher.
-		if !wasReturned {
-			meta, err := json.Marshal(struct {
-				SubmissionID string `json:"submissionId"`
-				GradedBy     string `json:"gradedBy"`
-			}{saved.id, actor.ID})
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			if _, err := tx.Exec(r.Context(), `
+	// Exactly one exercise_returned event per submission, ever. Owned by
+	// the STUDENT (§10: "what tells a student their feedback has
+	// arrived"), not the grading teacher.
+	if !wasReturned {
+		meta, err := json.Marshal(struct {
+			SubmissionID string `json:"submissionId"`
+			GradedBy     string `json:"gradedBy"`
+		}{saved.id, actor.ID})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(r.Context(), `
             insert into activity_events (user_id, type, course_id, lesson_id, meta)
             values ($1, 'exercise_returned', $2, $3, $4::jsonb)`,
-				userId, resolved.courseID, resolved.lesson, string(meta)); err != nil {
-				fail(w, err)
-				return
-			}
+			userId, resolved.courseID, resolved.lesson, string(meta)); err != nil {
+			return err
 		}
-
-		// A returned submission with rubric_scores is half of a track score —
-		// the submission_graded row's trigger. Evaluated for the STUDENT, never
-		// the grading teacher, and deliberately NOT reported here: an
-		// AwardNotice says what the CALLER earned.
-		if _, err := progression.EvaluateAndAward(r.Context(), tx, userId, progression.TriggerSubmissionGraded); err != nil {
-			fail(w, err)
-			return
-		}
-
-		stored, err := loadAnnotations(r.Context(), tx, saved.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		storedRubricScores, err := loadRubricScores(r.Context(), tx, saved.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		if err := tx.Commit(r.Context()); err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, saved, stored, storedRubricScores, nil))
 	}
+
+	// A returned submission with rubric_scores is half of a track score —
+	// the submission_graded row's trigger. Evaluated for the STUDENT, never
+	// the grading teacher, and deliberately NOT reported here: an
+	// AwardNotice says what the CALLER earned.
+	if _, err := progression.EvaluateAndAward(r.Context(), tx, userId, progression.TriggerSubmissionGraded); err != nil {
+		return err
+	}
+
+	stored, err := loadAnnotations(r.Context(), tx, saved.id)
+	if err != nil {
+		return err
+	}
+	storedRubricScores, err := loadRubricScores(r.Context(), tx, saved.id)
+	if err != nil {
+		return err
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, serialize(resolved.slug, saved, stored, storedRubricScores, nil))
+	return nil
+}
+
+// resolveGradeWrites gives every annotation its final (parentId, anchor). The
+// WHERE clause is the structural threading rule (Task B): a parentId belonging
+// to another submission simply is not found here — and 0011's composite FK
+// refuses it a second time at insert if this check were ever bypassed.
+func resolveGradeWrites(ctx context.Context, tx pgx.Tx, submissionID string, inputs []gradeAnnotationInput) ([]gradeWrite, error) {
+	writes := make([]gradeWrite, 0, len(inputs))
+	for i, input := range inputs {
+		write := gradeWrite(input)
+		if input.parentID != nil {
+			at := "annotations[" + strconv.Itoa(i) + "]"
+			var (
+				parentID                       string
+				blockIndex, startLine, endLine int32
+				parentOfParent                 *string
+			)
+			err := tx.QueryRow(ctx, `select id, block_index, start_line, end_line, parent_id
+               from annotations where id = $1 and submission_id = $2`,
+				*input.parentID, submissionID).
+				Scan(&parentID, &blockIndex, &startLine, &endLine, &parentOfParent)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, httpx.Refuse(http.StatusBadRequest,
+					at+".parentId does not name an existing annotation on this submission.")
+			}
+			if err != nil {
+				return nil, err
+			}
+			// Threading is one level (Task B): refused, not flattened, so a
+			// caller cannot believe it built a thread that does not exist.
+			if parentOfParent != nil {
+				return nil, httpx.Refuse(http.StatusBadRequest,
+					at+": cannot reply to a reply — threading is one level.")
+			}
+			write.parentID = &parentID
+			write.blockIndex, write.startLine, write.endLine = float64(blockIndex), float64(startLine), float64(endLine)
+		}
+		writes = append(writes, write)
+	}
+	return writes, nil
 }
 
 // topLevelWrites keeps the rows whose anchor the caller chose (parentId unset)
@@ -1595,16 +1471,14 @@ type queueEntry struct {
 // already been graded. Joined through modules to exclude archived content (so
 // an entry always resolves when the teacher clicks into it), oldest submitted
 // first with submission id as stable tiebreaker.
-func queueHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
+func queueHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
 
-		if !policy.Can(actor, "submission:queue:read", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+	if !policy.Can(actor, "submission:queue:read", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		rows, err := pool.Query(r.Context(), `
+	rows, err := pool.Query(r.Context(), `
         select es.id as submission_id,
                c.slug as course_slug, c.title as course_title,
                l.slug as lesson_slug, l.title as lesson_title,
@@ -1620,28 +1494,25 @@ func queueHandler(pool *db.Pool) http.HandlerFunc {
            and l.archived_at is null
            and m.archived_at is null
          order by es.submitted_at asc, es.id asc`, actor.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer rows.Close()
-
-		out := []queueEntry{}
-		for rows.Next() {
-			var e queueEntry
-			if err := rows.Scan(&e.SubmissionID, &e.CourseSlug, &e.CourseTitle, &e.LessonSlug, &e.LessonTitle,
-				&e.UserID, &e.StudentDisplayName, &e.StudentHandle, &e.SubmittedAt); err != nil {
-				fail(w, err)
-				return
-			}
-			out = append(out, e)
-		}
-		if err := rows.Err(); err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, out)
+	if err != nil {
+		return err
 	}
+	defer rows.Close()
+
+	out := []queueEntry{}
+	for rows.Next() {
+		var e queueEntry
+		if err := rows.Scan(&e.SubmissionID, &e.CourseSlug, &e.CourseTitle, &e.LessonSlug, &e.LessonTitle,
+			&e.UserID, &e.StudentDisplayName, &e.StudentHandle, &e.SubmittedAt); err != nil {
+			return err
+		}
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
 
 // fieldsOf is request.body ?? {} — the decoded JSON object, or nothing for an

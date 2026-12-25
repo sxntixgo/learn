@@ -44,31 +44,17 @@ const exclusionViolation = "23P01"
 // Register mounts the admin people, audit and degree routes. Same shape as
 // every other package: caller builds the router and passes it in.
 func Register(rt *httpx.Router, pool *db.Pool) {
-	rt.GET("/api/v1/admin/audit", listAudit(pool))
-	rt.GET("/api/v1/admin/users", listUsers(pool))
-	rt.POST("/api/v1/admin/users/:userId/roles", assignRole(pool))
-	rt.POST("/api/v1/admin/users/:userId/invite-budget", grantBudget(pool))
-	rt.GET("/api/v1/admin/degrees", listDegrees(pool))
+	rt.GET("/api/v1/admin/audit", httpx.Handle(pool, listAudit))
+	rt.GET("/api/v1/admin/users", httpx.Handle(pool, listUsers))
+	rt.POST("/api/v1/admin/users/:userId/roles", httpx.Handle(pool, assignRole))
+	rt.POST("/api/v1/admin/users/:userId/invite-budget", httpx.Handle(pool, grantBudget))
+	rt.GET("/api/v1/admin/degrees", httpx.Handle(pool, listDegrees))
 }
 
 // ---------------------------------------------------------------------------
 // shared helpers (fail/clampLimit/bodyObject duplicate the invites package on
 // purpose: each route package keeps its own copy of these tiny helpers)
 // ---------------------------------------------------------------------------
-
-func fail(w http.ResponseWriter, err error) {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code != "" {
-		httpx.WriteError(w, &httpx.FrameworkError{
-			StatusCode: http.StatusInternalServerError,
-			Code:       pgErr.Code,
-			Error:      "Internal Server Error",
-			Message:    pgErr.Message,
-		})
-		return
-	}
-	httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
-}
 
 // numberFromString is JS Number(str) for a query parameter: trim, empty is 0,
 // a full parse otherwise, NaN for anything else. "Infinity"/"1e999" come back
@@ -189,52 +175,46 @@ func loadUser(ctx context.Context, q db.Querier, userID string) (adminUserRow, b
 // GET /api/v1/admin/users — the roster the two mutations below act on
 // ---------------------------------------------------------------------------
 
-func listUsers(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		// Roles are re-read from the database, not trusted from the JWT: a
-		// demoted admin must lose this route with their role, not when their
-		// token expires (design §13 applied to reads too).
-		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
-		if err != nil { // never fall back to the token's roles
-			fail(w, err)
-			return
-		}
-		if !policy.Can(actor, "user:list", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+func listUsers(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	// Roles are re-read from the database, not trusted from the JWT: a
+	// demoted admin must lose this route with their role, not when their
+	// token expires (design §13 applied to reads too).
+	actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+	if err != nil { // never fall back to the token's roles
+		return err
+	}
+	if !policy.Can(actor, "user:list", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		limit := clampLimit(r.URL.Query().Get("limit"), r.URL.Query().Has("limit"))
-		rows, err := pool.Query(r.Context(),
-			`select `+userColumns+`
+	limit := clampLimit(r.URL.Query().Get("limit"), r.URL.Query().Has("limit"))
+	rows, err := pool.Query(r.Context(),
+		`select `+userColumns+`
            from users u
            left join user_roles r on r.user_id = u.id
           group by u.id
           order by u.created_at desc
           limit $1`, limit)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer rows.Close()
-
-		out := []userJSON{} // [], never null
-		for rows.Next() {
-			var row adminUserRow
-			if err := rows.Scan(&row.id, &row.email, &row.handle, &row.displayName,
-				&row.budget, &row.createdAt, &row.roles); err != nil {
-				fail(w, err)
-				return
-			}
-			out = append(out, serializeUser(row))
-		}
-		if err := rows.Err(); err != nil {
-			fail(w, err)
-			return
-		}
-
-		httpx.WriteJSON(w, http.StatusOK, out) // a bare array, as in Node
+	if err != nil {
+		return err
 	}
+	defer rows.Close()
+
+	out := []userJSON{} // [], never null
+	for rows.Next() {
+		var row adminUserRow
+		if err := rows.Scan(&row.id, &row.email, &row.handle, &row.displayName,
+			&row.budget, &row.createdAt, &row.roles); err != nil {
+			return err
+		}
+		out = append(out, serializeUser(row))
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, out) // a bare array, as in Node
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -293,115 +273,100 @@ func auditRoleChange(ctx context.Context, pool *db.Pool, actorID string, target 
 	return err
 }
 
-func assignRole(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		// Design §13: a privileged mutation re-reads its own roles first. When
-		// the actor's row is gone the fresh set is empty and the policy check
-		// below denies it — the same deliberate choice as invites.
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
-		if !policy.Can(actor, "role:assign", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		body := bodyObject(r)
-		// role is checked before granted — a body failing both names only the
-		// role (pinned wording from admin-people.ts).
-		role, ok := knownRole(body["role"])
-		if !ok {
-			httpx.WriteMessage(w, http.StatusBadRequest, "role must be one of: student, teacher, admin.")
-			return
-		}
-		granted, ok := parseGranted(body["granted"])
-		if !ok {
-			httpx.WriteMessage(w, http.StatusBadRequest, "granted must be true or false.")
-			return
-		}
-
-		target, found, err := loadUser(r.Context(), pool, httpx.Param(r, "userId"))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !found {
-			httpx.WriteMessage(w, http.StatusNotFound, "No such account.")
-			return
-		}
-
-		// The last remaining admin cannot be removed — not by anyone, and not
-		// by themself: a self-hosted instance without an operator is a
-		// permanent lockout, so this refuses BEFORE the delete. Revoking admin
-		// from an account that does not hold it loses nothing and stays legal.
-		if !granted && role == "admin" {
-			var lastAdmin bool
-			if err := pool.QueryRow(r.Context(),
-				`select exists (select 1 from user_roles where role = 'admin' and user_id = $1)
-				          and not exists (select 1 from user_roles where role = 'admin' and user_id <> $1)`,
-				target.id).Scan(&lastAdmin); err != nil {
-				fail(w, err)
-				return
-			}
-			if lastAdmin {
-				// The refusal is itself audited (§12): attempted revoke, under role.revoked.
-				if err := auditRoleChange(r.Context(), pool, actor.ID, target, role, granted); err != nil {
-					fail(w, err)
-					return
-				}
-				httpx.WriteMessage(w, http.StatusConflict,
-					"cannot remove the last remaining admin: grant admin to another account first.")
-				return
-			}
-		}
-
-		// §5.1's exclusivity is a DATABASE constraint — two concurrent grants
-		// under READ COMMITTED each see a snapshot without the other's row, so
-		// this lets the write fail and translates it rather than re-checking an
-		// invariant that cannot hold across statements.
-		if granted {
-			_, err = pool.Exec(r.Context(),
-				`insert into user_roles (user_id, role, granted_by) values ($1, $2, $3)
-         on conflict (user_id, role) do nothing`,
-				target.id, role, actor.ID)
-		} else {
-			_, err = pool.Exec(r.Context(),
-				`delete from user_roles where user_id = $1 and role = $2`, target.id, role)
-		}
-		if isExclusionViolation(err) {
-			// §5.1 refused the change — and a refusal is still a decision worth
-			// reading afterwards (§12): audit the ATTEMPT, under the action for
-			// what was asked for, before answering 409.
-			if auditErr := auditRoleChange(r.Context(), pool, actor.ID, target, role, granted); auditErr != nil {
-				fail(w, auditErr)
-				return
-			}
-			httpx.WriteMessage(w, http.StatusConflict,
-				"admin is exclusive of student and teacher (design §5.1). Remove the learner roles first, or use a separate operator account.")
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		if err := auditRoleChange(r.Context(), pool, actor.ID, target, role, granted); err != nil {
-			fail(w, err)
-			return
-		}
-
-		// The response is the roster row AFTER the change; if the account was
-		// deleted mid-request Node's non-null assertion crashes into a 500 and
-		// this leaks one too.
-		fresh, found, err := loadUser(r.Context(), pool, target.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !found {
-			fail(w, errors.New("user disappeared during role change"))
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, serializeUser(fresh))
+func assignRole(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	// Design §13: a privileged mutation re-reads its own roles first. When
+	// the actor's row is gone the fresh set is empty and the policy check
+	// below denies it — the same deliberate choice as invites.
+	actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+	if !policy.Can(actor, "role:assign", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	body := bodyObject(r)
+	// role is checked before granted — a body failing both names only the
+	// role (pinned wording from admin-people.ts).
+	role, ok := knownRole(body["role"])
+	if !ok {
+		return httpx.Refuse(http.StatusBadRequest, "role must be one of: student, teacher, admin.")
+	}
+	granted, ok := parseGranted(body["granted"])
+	if !ok {
+		return httpx.Refuse(http.StatusBadRequest, "granted must be true or false.")
+	}
+
+	target, found, err := loadUser(r.Context(), pool, httpx.Param(r, "userId"))
+	if err != nil {
+		return err
+	}
+	if !found {
+		return httpx.Refuse(http.StatusNotFound, "No such account.")
+	}
+
+	// The last remaining admin cannot be removed — not by anyone, and not
+	// by themself: a self-hosted instance without an operator is a
+	// permanent lockout, so this refuses BEFORE the delete. Revoking admin
+	// from an account that does not hold it loses nothing and stays legal.
+	if !granted && role == "admin" {
+		var lastAdmin bool
+		if err := pool.QueryRow(r.Context(),
+			`select exists (select 1 from user_roles where role = 'admin' and user_id = $1)
+			          and not exists (select 1 from user_roles where role = 'admin' and user_id <> $1)`,
+			target.id).Scan(&lastAdmin); err != nil {
+			return err
+		}
+		if lastAdmin {
+			// The refusal is itself audited (§12): attempted revoke, under role.revoked.
+			if err := auditRoleChange(r.Context(), pool, actor.ID, target, role, granted); err != nil {
+				return err
+			}
+			return httpx.Refuse(http.StatusConflict,
+				"cannot remove the last remaining admin: grant admin to another account first.")
+		}
+	}
+
+	// §5.1's exclusivity is a DATABASE constraint — two concurrent grants
+	// under READ COMMITTED each see a snapshot without the other's row, so
+	// this lets the write fail and translates it rather than re-checking an
+	// invariant that cannot hold across statements.
+	if granted {
+		_, err = pool.Exec(r.Context(),
+			`insert into user_roles (user_id, role, granted_by) values ($1, $2, $3)
+         on conflict (user_id, role) do nothing`,
+			target.id, role, actor.ID)
+	} else {
+		_, err = pool.Exec(r.Context(),
+			`delete from user_roles where user_id = $1 and role = $2`, target.id, role)
+	}
+	if isExclusionViolation(err) {
+		// §5.1 refused the change — and a refusal is still a decision worth
+		// reading afterwards (§12): audit the ATTEMPT, under the action for
+		// what was asked for, before answering 409.
+		if auditErr := auditRoleChange(r.Context(), pool, actor.ID, target, role, granted); auditErr != nil {
+			return auditErr
+		}
+		return httpx.Refuse(http.StatusConflict,
+			"admin is exclusive of student and teacher (design §5.1). Remove the learner roles first, or use a separate operator account.")
+	}
+	if err != nil {
+		return err
+	}
+
+	if err := auditRoleChange(r.Context(), pool, actor.ID, target, role, granted); err != nil {
+		return err
+	}
+
+	// The response is the roster row AFTER the change; if the account was
+	// deleted mid-request Node's non-null assertion crashes into a 500 and
+	// this leaks one too.
+	fresh, found, err := loadUser(r.Context(), pool, target.id)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errors.New("user disappeared during role change")
+	}
+	httpx.WriteJSON(w, http.StatusOK, serializeUser(fresh))
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -434,64 +399,54 @@ type budgetMetaJSON struct {
 	Budget         int     `json:"budget"`
 }
 
-func grantBudget(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
-		if !policy.Can(actor, "invite:budget:grant", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		budget, ok := parseBudget(bodyObject(r)["budget"])
-		if !ok {
-			httpx.WriteMessage(w, http.StatusBadRequest, "budget must be a whole number between 0 and 1000.")
-			return
-		}
-
-		target, found, err := loadUser(r.Context(), pool, httpx.Param(r, "userId"))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !found {
-			httpx.WriteMessage(w, http.StatusNotFound, "No such account.")
-			return
-		}
-
-		if _, err := pool.Exec(r.Context(),
-			`update users set platform_invite_budget = $2 where id = $1`, target.id, budget); err != nil {
-			fail(w, err)
-			return
-		}
-
-		// The previous value goes in the entry alongside the new one: "granted
-		// 10" is not the same story as "cut from 40 to 10". It comes from the
-		// row loaded above, which predates the UPDATE.
-		metaJSON, err := json.Marshal(budgetMetaJSON{Handle: target.handle, Email: target.email,
-			PreviousBudget: target.budget, Budget: budget})
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if _, err := pool.Exec(r.Context(),
-			`insert into audit_log (actor_id, action, target, meta)
-         values ($1, 'invite.budget_granted', $2, $3::jsonb)`,
-			actor.ID, target.id, string(metaJSON)); err != nil {
-			fail(w, err)
-			return
-		}
-
-		fresh, found, err := loadUser(r.Context(), pool, target.id)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !found { // same race as above; Node's non-null assertion 500s too
-			fail(w, errors.New("user disappeared during budget grant"))
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, serializeUser(fresh))
+func grantBudget(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+	if !policy.Can(actor, "invite:budget:grant", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	budget, ok := parseBudget(bodyObject(r)["budget"])
+	if !ok {
+		return httpx.Refuse(http.StatusBadRequest, "budget must be a whole number between 0 and 1000.")
+	}
+
+	target, found, err := loadUser(r.Context(), pool, httpx.Param(r, "userId"))
+	if err != nil {
+		return err
+	}
+	if !found {
+		return httpx.Refuse(http.StatusNotFound, "No such account.")
+	}
+
+	if _, err := pool.Exec(r.Context(),
+		`update users set platform_invite_budget = $2 where id = $1`, target.id, budget); err != nil {
+		return err
+	}
+
+	// The previous value goes in the entry alongside the new one: "granted
+	// 10" is not the same story as "cut from 40 to 10". It comes from the
+	// row loaded above, which predates the UPDATE.
+	metaJSON, err := json.Marshal(budgetMetaJSON{Handle: target.handle, Email: target.email,
+		PreviousBudget: target.budget, Budget: budget})
+	if err != nil {
+		return err
+	}
+	if _, err := pool.Exec(r.Context(),
+		`insert into audit_log (actor_id, action, target, meta)
+         values ($1, 'invite.budget_granted', $2, $3::jsonb)`,
+		actor.ID, target.id, string(metaJSON)); err != nil {
+		return err
+	}
+
+	fresh, found, err := loadUser(r.Context(), pool, target.id)
+	if err != nil {
+		return err
+	}
+	if !found { // same race as above; Node's non-null assertion 500s too
+		return errors.New("user disappeared during budget grant")
+	}
+	httpx.WriteJSON(w, http.StatusOK, serializeUser(fresh))
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -508,67 +463,61 @@ type auditEntryJSON struct {
 	OccurredAt  string          `json:"occurredAt"`
 }
 
-func listAudit(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
-		if err != nil { // never fall back to the token's roles
-			fail(w, err)
-			return
-		}
-		if !policy.Can(actor, "audit:read", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+func listAudit(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+	if err != nil { // never fall back to the token's roles
+		return err
+	}
+	if !policy.Can(actor, "audit:read", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		// Empty is "no filter" in Node (`typeof === 'string' && !== ''`); Go's
-		// Get returns "" for absent too, and both become a NULL parameter.
-		var action *string
-		if raw := r.URL.Query().Get("action"); raw != "" {
-			action = &raw
-		}
+	// Empty is "no filter" in Node (`typeof === 'string' && !== ''`); Go's
+	// Get returns "" for absent too, and both become a NULL parameter.
+	var action *string
+	if raw := r.URL.Query().Get("action"); raw != "" {
+		action = &raw
+	}
 
-		rows, err := pool.Query(r.Context(),
-			`select a.id, a.action, a.actor_id, a.target, a.meta, a.occurred_at, u.handle as actor_handle
+	rows, err := pool.Query(r.Context(),
+		`select a.id, a.action, a.actor_id, a.target, a.meta, a.occurred_at, u.handle as actor_handle
            from audit_log a
            left join users u on u.id = a.actor_id
           where ($2::text is null or a.action = $2::text)
           order by a.occurred_at desc, a.id desc
           limit $1`,
-			clampLimit(r.URL.Query().Get("limit"), r.URL.Query().Has("limit")), action)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer rows.Close()
-
-		out := []auditEntryJSON{} // [], never null
-		for rows.Next() {
-			var (
-				entry      auditEntryJSON
-				meta       json.RawMessage
-				occurredAt time.Time
-			)
-			if err := rows.Scan(&entry.ID, &entry.Action, &entry.ActorID, &entry.Target,
-				&meta, &occurredAt, &entry.ActorHandle); err != nil {
-				fail(w, err)
-				return
-			}
-			// meta is jsonb (not null): passing the stored bytes out untouched
-			// is byte-identical to what Node parses and re-stringifies.
-			if len(meta) == 0 {
-				meta = json.RawMessage("{}")
-			}
-			entry.Meta = meta
-			entry.OccurredAt = isoMillis(occurredAt)
-			out = append(out, entry)
-		}
-		if err := rows.Err(); err != nil {
-			fail(w, err)
-			return
-		}
-
-		httpx.WriteJSON(w, http.StatusOK, out) // a bare array, as in Node
+		clampLimit(r.URL.Query().Get("limit"), r.URL.Query().Has("limit")), action)
+	if err != nil {
+		return err
 	}
+	defer rows.Close()
+
+	out := []auditEntryJSON{} // [], never null
+	for rows.Next() {
+		var (
+			entry      auditEntryJSON
+			meta       json.RawMessage
+			occurredAt time.Time
+		)
+		if err := rows.Scan(&entry.ID, &entry.Action, &entry.ActorID, &entry.Target,
+			&meta, &occurredAt, &entry.ActorHandle); err != nil {
+			return err
+		}
+		// meta is jsonb (not null): passing the stored bytes out untouched
+		// is byte-identical to what Node parses and re-stringifies.
+		if len(meta) == 0 {
+			meta = json.RawMessage("{}")
+		}
+		entry.Meta = meta
+		entry.OccurredAt = isoMillis(occurredAt)
+		out = append(out, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, out) // a bare array, as in Node
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -592,101 +541,93 @@ type degreeAdminJSON struct {
 	AwardCount     int                  `json:"awardCount"`
 }
 
-func listDegrees(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "degree:list", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+func listDegrees(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "degree:list", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		rows, err := pool.Query(r.Context(),
-			`select d.slug, d.title, d.description, r.url as repo_url,
+	rows, err := pool.Query(r.Context(),
+		`select d.slug, d.title, d.description, r.url as repo_url,
               d.required_slugs, d.electives_choose, d.electives_from,
               (select count(*)::int from user_degrees ud where ud.degree_id = d.id) as award_count
            from degrees d
            left join content_repos r on r.id = d.repo_id
           order by d.title`)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer rows.Close()
-
-		// The instance's whole imported catalogue: satisfiability is about the
-		// degrees and what THIS instance has, not about any one learner.
-		imported := map[string]string{}
-		courses, err := pool.Query(r.Context(), `select slug, title from courses`)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		for courses.Next() {
-			var slug, title string
-			if err := courses.Scan(&slug, &title); err != nil {
-				courses.Close()
-				fail(w, err)
-				return
-			}
-			imported[slug] = title
-		}
-		coursesErr := courses.Err()
-		courses.Close()
-		if coursesErr != nil {
-			fail(w, coursesErr)
-			return
-		}
-
-		out := []degreeAdminJSON{} // [], never null
-		for rows.Next() {
-			var (
-				slug, title   string
-				description   *string
-				repoURL       *string
-				required      []string
-				electivesFrom []string
-				choose        int
-				awardCount    int
-			)
-			if err := rows.Scan(&slug, &title, &description, &repoURL,
-				&required, &choose, &electivesFrom, &awardCount); err != nil {
-				fail(w, err)
-				return
-			}
-
-			definition := progression.DegreeDefinition{
-				Slug: slug, Title: title, Description: description,
-				RequiredSlugs: required, ElectivesChoose: choose, ElectivesFrom: electivesFrom,
-			}
-			// An EMPTY completed set — computeDegreeProgress is asked only for
-			// satisfiable/missingCourses here (design §6.1's admin screen).
-			view := progression.ComputeDegreeProgress(definition, progression.DegreeContext{
-				ImportedCourses: imported,
-			})
-
-			if required == nil {
-				required = []string{}
-			}
-			electives := (*degreeElectivesJSON)(nil)
-			if choose > 0 || len(electivesFrom) > 0 {
-				from := electivesFrom
-				if from == nil {
-					from = []string{}
-				}
-				electives = &degreeElectivesJSON{Choose: choose, From: from}
-			}
-
-			out = append(out, degreeAdminJSON{
-				Slug: slug, Title: title, Description: description, RepoURL: repoURL,
-				Required: required, Electives: electives,
-				Satisfiable: view.Satisfiable, MissingCourses: view.MissingCourses, AwardCount: awardCount,
-			})
-		}
-		if err := rows.Err(); err != nil {
-			fail(w, err)
-			return
-		}
-
-		httpx.WriteJSON(w, http.StatusOK, out) // a bare array, as in Node
+	if err != nil {
+		return err
 	}
+	defer rows.Close()
+
+	// The instance's whole imported catalogue: satisfiability is about the
+	// degrees and what THIS instance has, not about any one learner.
+	imported := map[string]string{}
+	courses, err := pool.Query(r.Context(), `select slug, title from courses`)
+	if err != nil {
+		return err
+	}
+	for courses.Next() {
+		var slug, title string
+		if err := courses.Scan(&slug, &title); err != nil {
+			courses.Close()
+			return err
+		}
+		imported[slug] = title
+	}
+	coursesErr := courses.Err()
+	courses.Close()
+	if coursesErr != nil {
+		return coursesErr
+	}
+
+	out := []degreeAdminJSON{} // [], never null
+	for rows.Next() {
+		var (
+			slug, title   string
+			description   *string
+			repoURL       *string
+			required      []string
+			electivesFrom []string
+			choose        int
+			awardCount    int
+		)
+		if err := rows.Scan(&slug, &title, &description, &repoURL,
+			&required, &choose, &electivesFrom, &awardCount); err != nil {
+			return err
+		}
+
+		definition := progression.DegreeDefinition{
+			Slug: slug, Title: title, Description: description,
+			RequiredSlugs: required, ElectivesChoose: choose, ElectivesFrom: electivesFrom,
+		}
+		// An EMPTY completed set — computeDegreeProgress is asked only for
+		// satisfiable/missingCourses here (design §6.1's admin screen).
+		view := progression.ComputeDegreeProgress(definition, progression.DegreeContext{
+			ImportedCourses: imported,
+		})
+
+		if required == nil {
+			required = []string{}
+		}
+		electives := (*degreeElectivesJSON)(nil)
+		if choose > 0 || len(electivesFrom) > 0 {
+			from := electivesFrom
+			if from == nil {
+				from = []string{}
+			}
+			electives = &degreeElectivesJSON{Choose: choose, From: from}
+		}
+
+		out = append(out, degreeAdminJSON{
+			Slug: slug, Title: title, Description: description, RepoURL: repoURL,
+			Required: required, Electives: electives,
+			Satisfiable: view.Satisfiable, MissingCourses: view.MissingCourses, AwardCount: awardCount,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, out) // a bare array, as in Node
+	return nil
 }

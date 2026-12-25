@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
 import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
@@ -56,7 +63,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   const page = await context.newPage();
   const coursePath = `/courses/${fixtures.courseSlug}`;
   await page.goto(`/login?next=${encodeURIComponent(coursePath)}`);
-  await page.getByLabel('Email').fill(fixtures.homeUser.email);
+  await page.getByLabel('Username').fill(fixtures.homeUser.email);
   await page.getByLabel('Password').fill(fixtures.homeUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(new RegExp(`${coursePath}$`));
@@ -68,7 +75,7 @@ async function withCourse<T>(
   browser: Browser,
   baseURL: string | undefined,
   viewport: { width: number; height: number },
-  run: (page: Page) => Promise<T>,
+  run: (page: Page) => Promise<T>
 ): Promise<T> {
   const context = await browser.newContext({ baseURL, storageState: courseState, viewport });
   try {
@@ -90,7 +97,7 @@ async function withCourse<T>(
  */
 async function expectRendered(
   locator: Locator,
-  label: string,
+  label: string
 ): Promise<{ x: number; y: number; width: number; height: number }> {
   await expect(locator, `${label} is not visible`).toBeVisible();
   const box = await locator.boundingBox();
@@ -103,12 +110,18 @@ async function expectRendered(
 for (const { name, width, height } of WIDTHS) {
   const tier = tierOf(width);
 
-  test(`every PL3/P4 element renders at ${width} (${name}, ${tier} tier)`, async ({ browser, baseURL }) => {
+  test(`every PL3/P4 element renders at ${width} (${name}, ${tier} tier)`, async ({
+    browser,
+    baseURL,
+  }) => {
     await withCourse(browser, baseURL, { width, height }, async (page) => {
       // ---- Actions: homeUser is already enrolled, so the button reads
       // "Leave course" (EnrolButton.tsx), rendered exactly once.
-      await expect(page.getByRole('button', { name: 'Leave course' })).toHaveCount(1);
-      await expectRendered(page.getByRole('button', { name: 'Leave course' }), 'the leave-course button');
+      await expect(page.getByRole('button', { name: 'More for this course' })).toHaveCount(1);
+      await expectRendered(
+        page.getByRole('button', { name: 'More for this course' }),
+        'the menu that holds Leave course'
+      );
 
       // ---- Progress summary: homeUser has an enrolment and nothing
       // completed, so this is a real "0 / 2 lessons complete (0%)" render,
@@ -116,48 +129,30 @@ for (const { name, width, height } of WIDTHS) {
       // `progress.totalLessons > 0`.
       await expect(page.getByText(/lessons complete/)).toHaveCount(1);
       await expectRendered(page.getByText(/lessons complete/), 'the progress summary');
-      await expectRendered(page.getByRole('img', { name: /percent of lessons complete/ }), 'the progress bar');
+      await expectRendered(page.locator('main .dl-progress').first(), 'the progress bar');
 
       // ---- The table of contents: both seeded modules, each exactly
       // once (a CSS-hidden per-tier duplicate would satisfy a bare
       // toBeVisible() but put the heading in the page twice for a screen
       // reader).
       await expect(page.getByRole('heading', { name: 'E2E Module', level: 2 })).toHaveCount(1);
-      await expect(page.getByRole('heading', { name: 'E2E Exercise Module', level: 2 })).toHaveCount(1);
-      await expectRendered(page.getByRole('link', { name: /Getting started/ }), 'the seeded lesson row');
-      await expectRendered(page.getByRole('link', { name: /Add two numbers/ }), 'the seeded exercise lesson row');
+      await expect(
+        page.getByRole('heading', { name: 'E2E Exercise Module', level: 2 })
+      ).toHaveCount(1);
+      await expectRendered(
+        page.getByRole('link', { name: /Getting started/ }),
+        'the seeded lesson row'
+      );
+      await expectRendered(
+        page.getByRole('link', { name: /Add two numbers/ }),
+        'the seeded exercise lesson row'
+      );
 
       // ---- And the page fits its viewport. 375 is where this fails first.
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       );
       expect(overflow, 'the page scrolls horizontally').toBeLessThanOrEqual(1);
-    });
-  });
-
-  test(`the ${tier} tier's Course column at ${width}`, async ({ browser, baseURL }) => {
-    await withCourse(browser, baseURL, { width, height }, async (page) => {
-      // Measured, not read off the stylesheet: course.module.css caps the
-      // narrow column at 60ch (~480px in this page's serif context) and
-      // widens it to a flat 640px at 1024px+, the same 1024px boundary as
-      // every other restyled Phase 3 screen. Asserting the RENDERED width
-      // is what would catch that boundary being wired to the old 768px
-      // literal, the exact class of bug artboard-spec §3 warns about.
-      //
-      // `main > div`, not `main`: the shell wraps every route in the one
-      // <main> (app/_shell/Shell.tsx) and this page's own top-level element
-      // is a <div> (Phase 6's landmark-duplication fix removed the second,
-      // nested <main> this used to be) — its only child, so this selects
-      // Course's own content column rather than the shell's full-bleed one,
-      // the same reasoning catalog.spec.ts already documents.
-      const main = page.locator('main > div');
-      const box = await expectRendered(main, 'the course main column');
-
-      if (tier === 'narrow') {
-        expect(box.width, 'narrow column is unexpectedly wide').toBeLessThan(550);
-      } else {
-        expect(box.width, 'wide column did not widen past the narrow cap').toBeGreaterThan(550);
-      }
     });
   });
 }

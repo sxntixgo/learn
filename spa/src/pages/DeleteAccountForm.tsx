@@ -1,4 +1,3 @@
-
 /*
  * The typed-confirmation delete form (plan: "Account deletion and data
  * export"). Progressively-enhanced Server Action form, same posture as
@@ -23,7 +22,7 @@ export interface DeleteAccountFormState {
 
 async function deleteAccountAction(
   _prevState: DeleteAccountFormState,
-  formData: FormData,
+  formData: FormData
 ): Promise<DeleteAccountFormState> {
   const confirmHandle = String(formData.get('confirmHandle') ?? '');
   const result = await deleteMyAccount(confirmHandle);
@@ -34,7 +33,8 @@ async function deleteAccountAction(
   window.location.assign('/login?deleted=1');
   return _prevState; // never rendered — the document goes away first
 }
-import styles from './account.module.css';
+import { ErrorText } from '../daylight/ui';
+import { Field } from '../components/form';
 
 const INITIAL_STATE: DeleteAccountFormState = { error: null };
 
@@ -42,32 +42,21 @@ export default function DeleteAccountForm() {
   const [state, formAction, pending] = useActionState(deleteAccountAction, INITIAL_STATE);
 
   return (
-    <form action={formAction} className={styles.deleteForm}>
-      <label className={styles.confirmLabel} htmlFor="confirm-handle">
-        Type your account handle to confirm
-      </label>
-      <input
-        id="confirm-handle"
+    <form action={formAction} className="formstack">
+      <Field
+        label="Type your account handle to confirm"
         name="confirmHandle"
-        type="text"
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}
         required
-        className={styles.confirmInput}
         disabled={pending}
       />
-      <button type="submit" className={styles.deleteButton} disabled={pending} aria-busy={pending}>
+      <button type="submit" className="dl-btn is-danger" disabled={pending} aria-busy={pending}>
         {pending ? 'Deleting…' : 'Permanently delete my account'}
       </button>
-      {/* A live region: an error that only appears visually is invisible to
-          a screen-reader user (design §14), same as every other form in
-          this app. */}
-      {state.error ? (
-        <p className={styles.error} role="alert">
-          {state.error}
-        </p>
-      ) : null}
+      {/* The server compares the handle: this is the one place that decides. */}
+      {state.error ? <ErrorText>{state.error}</ErrorText> : null}
     </form>
   );
 }

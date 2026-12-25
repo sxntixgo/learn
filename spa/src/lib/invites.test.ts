@@ -59,27 +59,27 @@ describe('issuerLabel', () => {
   });
 
   it('says something honest when the issuer account is gone', () => {
-    expect(issuerLabel(invite({ issuedByHandle: null, issuedByDisplayName: null, issuedById: null }))).toBe(
-      'a deleted account',
-    );
+    expect(
+      issuerLabel(invite({ issuedByHandle: null, issuedByDisplayName: null, issuedById: null }))
+    ).toBe('a deleted account');
   });
 });
 
 describe('inviteScopeLabel', () => {
   it('names the course for a course invitation', () => {
-    expect(inviteScopeLabel(invite({ kind: 'course', courseSlug: 'ts', courseTitle: 'TypeScript' }))).toBe(
-      'Course: TypeScript · creates an account',
-    );
+    expect(
+      inviteScopeLabel(invite({ kind: 'course', courseSlug: 'ts', courseTitle: 'TypeScript' }))
+    ).toBe('Course: TypeScript, creates an account');
   });
 
   it('falls back to the slug when the title is missing', () => {
     expect(inviteScopeLabel(invite({ kind: 'course', courseSlug: 'ts', courseTitle: null }))).toBe(
-      'Course: ts · creates an account',
+      'Course: ts, creates an account'
     );
   });
 
   it('distinguishes an invitation to an address that already has an account', () => {
-    expect(inviteScopeLabel(invite({ createsAccount: false }))).toBe('Platform · existing account');
+    expect(inviteScopeLabel(invite({ createsAccount: false }))).toBe('Platform, existing account');
   });
 });
 
@@ -92,7 +92,9 @@ describe('budgetNote', () => {
     expect(budgetNote(invite())).toBe('1 invite held');
     expect(budgetNote(invite({ status: 'revoked', refunded: true }))).toBe('1 invite refunded');
     expect(budgetNote(invite({ status: 'expired', refunded: true }))).toBe('1 invite refunded');
-    expect(budgetNote(invite({ status: 'accepted', acceptedAt: '2026-08-02T10:00:00.000Z' }))).toBe('1 invite spent');
+    expect(budgetNote(invite({ status: 'accepted', acceptedAt: '2026-08-02T10:00:00.000Z' }))).toBe(
+      '1 invite spent'
+    );
   });
 });
 
@@ -127,12 +129,14 @@ describe('auditDetail', () => {
 
   it('renders meta as key: value pairs, including keys it has never seen', () => {
     expect(auditDetail(entry({ kind: 'course', budgetConsumed: true, somethingNew: 7 }))).toBe(
-      'kind: course · budgetConsumed: true · somethingNew: 7',
+      'kind: course, budgetConsumed: true, somethingNew: 7'
     );
   });
 
   it('drops empty values and survives an empty meta', () => {
-    expect(auditDetail(entry({ kind: 'platform', courseId: null, note: '' }))).toBe('kind: platform');
+    expect(auditDetail(entry({ kind: 'platform', courseId: null, note: '' }))).toBe(
+      'kind: platform'
+    );
     expect(auditDetail(entry({}))).toBe('');
   });
 

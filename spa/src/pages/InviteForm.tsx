@@ -1,4 +1,3 @@
-
 /*
  * Issuing one invitation (design §12: "one action issues one link that both
  * registers the person and enrolls them in the course").
@@ -16,7 +15,7 @@
 
 import { useState } from 'react';
 import { useRevalidator } from 'react-router';
-import type { CourseSummary, InviteKind, IssuedInvite } from '../lib/api';
+import type { CourseManageSummary, InviteKind, IssuedInvite } from '../lib/api';
 import { createInvite } from '../lib/api';
 import type { InviteCreateRequest, IssueInviteResult } from '../lib/api';
 
@@ -24,21 +23,27 @@ async function issueInviteAction(body: InviteCreateRequest): Promise<IssueInvite
   try {
     return await createInvite(body);
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : 'Could not issue that invitation.' };
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Could not issue that invitation.',
+    };
   }
 }
-import styles from './invites.module.css';
+import { Field } from '../components/form';
+import { useToast } from '../components/Toast';
+import { ErrorText, Note } from '../daylight/ui';
 
 export default function InviteForm({
   courses,
   canInviteToCourse,
   remainingBudget,
 }: {
-  courses: CourseSummary[];
+  courses: CourseManageSummary[];
   canInviteToCourse: boolean;
   remainingBudget: number | null;
 }) {
   const { revalidate } = useRevalidator();
+  const toast = useToast();
   const [kind, setKind] = useState<InviteKind>(canInviteToCourse ? 'course' : 'platform');
   const [email, setEmail] = useState('');
   const [courseSlug, setCourseSlug] = useState('');
@@ -74,131 +79,128 @@ export default function InviteForm({
     revalidate();
   }
 
+  // The API answers with a path; what you send to somebody is the whole address.
+  const link = issued ? new URL(issued.acceptPath, window.location.origin).href : '';
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(link);
+      toast('Link copied');
+    } catch {
+      toast('Could not copy it. Select the link and copy it yourself.', { tone: 'error' });
+    }
+  }
+
   return (
-    <div className={styles.formSection}>
-      <form className={styles.form} onSubmit={handleSubmit}>
+    <div className="stack16">
+      <form className="formgrid" onSubmit={handleSubmit}>
         {canInviteToCourse ? (
-          <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>What this invitation grants</legend>
-            <label className={styles.radioLabel}>
+          <fieldset className="options is-full" disabled={submitting}>
+            <legend>What this invitation grants</legend>
+            <label className="dl-option">
               <input
                 type="radio"
+                className="dl-radio"
                 name="kind"
                 value="course"
                 checked={kind === 'course'}
                 onChange={() => setKind('course')}
-                disabled={submitting}
               />
-              <span>
-                A course — registers them if they are new, and enrols them either way
-              </span>
+              A course, with an account if they need one
             </label>
-            <label className={styles.radioLabel}>
+            <label className="dl-option">
               <input
                 type="radio"
+                className="dl-radio"
                 name="kind"
                 value="platform"
                 checked={kind === 'platform'}
                 onChange={() => setKind('platform')}
-                disabled={submitting}
               />
-              <span>The platform — creates an account, with no course attached</span>
+              An account only
             </label>
           </fieldset>
         ) : null}
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="invite-email">
-            Email address
-          </label>
-          <input
-            id="invite-email"
-            className={styles.input}
-            type="email"
-            inputMode="email"
-            autoComplete="off"
-            required
-            value={email}
-            disabled={submitting}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <p className={styles.hint}>The link only works for this address.</p>
-        </div>
+        <Field
+          label="Email address"
+          type="email"
+          inputMode="email"
+          autoComplete="off"
+          required
+          value={email}
+          disabled={submitting}
+          onChange={(e) => setEmail(e.target.value)}
+          hint="The link only works for this address."
+        />
 
         {kind === 'course' ? (
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="invite-course">
-              Course
-            </label>
-            <input
+          <div className="dl-field">
+            <label htmlFor="invite-course">Course</label>
+            <select
               id="invite-course"
-              className={styles.input}
-              list="invite-course-options"
+              className="dl-select"
               required
               value={courseSlug}
-              disabled={submitting}
+              disabled={submitting || courses.length === 0}
               onChange={(e) => setCourseSlug(e.target.value)}
-            />
-            <datalist id="invite-course-options">
+            >
+              <option value="">
+                {courses.length === 0 ? 'You do not own a course yet' : 'Pick a course'}
+              </option>
               {courses.map((course) => (
                 <option key={course.slug} value={course.slug}>
                   {course.title}
                 </option>
               ))}
-            </datalist>
-            <p className={styles.hint}>A course you own. Its slug, e.g. intro-to-typescript.</p>
+            </select>
           </div>
         ) : null}
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="invite-expiry">
-            Expires in <span className={styles.optional}>days</span>
-          </label>
-          <input
-            id="invite-expiry"
-            className={styles.inputNarrow}
-            type="number"
-            min={1}
-            max={90}
-            value={expiresInDays}
-            disabled={submitting}
-            onChange={(e) => setExpiresInDays(e.target.value)}
-          />
+        <Field
+          label="Days until it expires"
+          type="number"
+          min={1}
+          max={90}
+          value={expiresInDays}
+          disabled={submitting}
+          onChange={(e) => setExpiresInDays(e.target.value)}
+        />
+
+        <div className="is-full stack8">
           {remainingBudget !== null ? (
-            <p className={styles.hint}>
-              Inviting someone who has no account yet spends one of your {remainingBudget} remaining platform
-              invitations. It comes back if the link expires or you revoke it.
+            <p className="dl-muted small">
+              You can create {remainingBudget} more {remainingBudget === 1 ? 'account' : 'accounts'}
+              . One comes back when its link expires or you revoke it.
             </p>
           ) : null}
+          <div className="chips">
+            <button className="dl-btn is-primary" type="submit" disabled={submitting}>
+              {submitting ? 'Creating…' : 'Create invitation'}
+            </button>
+          </div>
+          {error !== null ? <ErrorText>{error}</ErrorText> : null}
         </div>
-
-        <button className={styles.submitButton} type="submit" disabled={submitting}>
-          {submitting ? 'Issuing…' : 'Issue invitation'}
-        </button>
       </form>
 
-      {error !== null ? (
-        <p className={styles.requestError} role="alert">
-          {error}
-        </p>
-      ) : null}
-
       {issued !== null ? (
-        <div className={styles.issued} role="status">
-          <p className={styles.issuedTitle}>Invitation for {issued.invite.email}</p>
-          <p className={styles.issuedLink}>
-            <code className={styles.token}>{issued.acceptPath}</code>
+        <Note tone="ok" role="status">
+          <b>Invitation for {issued.invite.email}</b>
+          <p>
+            <code className="invitelink">{link}</code>
           </p>
-          <p className={styles.hint}>
-            Copy this link now and send it to them yourself — this instance has no mail server, only the link&apos;s
-            fingerprint is stored, and it cannot be shown again. If it is lost, revoke the invitation and issue
-            another.
+          <p>
+            Copy this link now and send it yourself. Learn App sends no email and cannot show it
+            again. If it gets lost, revoke the invitation and create another.
           </p>
-          <p className={styles.hint}>You have {issued.remainingBudget} platform invitations left.</p>
-          <button className={styles.dismissButton} type="button" onClick={() => setIssued(null)}>
-            Done
-          </button>
-        </div>
+          <p className="chips">
+            <button className="dl-btn is-primary" type="button" onClick={() => void copyLink()}>
+              Copy link
+            </button>
+            <button className="dl-btn" type="button" onClick={() => setIssued(null)}>
+              Done
+            </button>
+          </p>
+        </Note>
       ) : null}
     </div>
   );

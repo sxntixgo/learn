@@ -16,7 +16,6 @@
 
 import Identicon from './Identicon';
 import { localAvatarUrl } from '../lib/avatar';
-import styles from './identicon.module.css';
 
 export interface AvatarDescriptor {
   kind: 'identicon' | 'upload';
@@ -48,7 +47,7 @@ export default function Avatar({ avatar, size = 96, label }: AvatarProps) {
 
   return (
     <img
-      className={styles.identicon}
+      className="avatar"
       src={src}
       width={size}
       height={size}

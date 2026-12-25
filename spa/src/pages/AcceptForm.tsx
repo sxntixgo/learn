@@ -60,7 +60,8 @@ async function acceptInviteAction(
   window.location.assign(destination);
   return _prev; // never rendered — the document goes away first
 }
-import styles from './accept.module.css';
+import { ErrorText } from '../daylight/ui';
+import { Field } from '../components/form';
 
 const INITIAL_STATE: AcceptFormState = { error: null };
 
@@ -85,69 +86,50 @@ export default function AcceptForm({
   }, []);
 
   return (
-    <form action={formAction} className={styles.form}>
+    <form action={formAction}>
       <input type="hidden" name="email" value={email} />
       <input type="hidden" name="timezone" value={timezone} />
 
       {needsAccount ? (
         <>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="accept-handle">
-              Handle
-            </label>
-            <input
-              id="accept-handle"
-              name="handle"
-              type="text"
-              autoComplete="username"
-              required
-              minLength={2}
-              maxLength={31}
-              pattern="[a-z0-9][a-z0-9_\-]{1,30}"
-              className={styles.input}
-              disabled={pending}
-            />
-            <p className={styles.hint}>
-              Lower-case letters, numbers, hyphens and underscores. This is what other people see at
-              /u/your-handle.
-            </p>
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="accept-display-name">
-              Display name <span className={styles.optional}>optional</span>
-            </label>
-            <input
-              id="accept-display-name"
-              name="displayName"
-              type="text"
-              autoComplete="name"
-              maxLength={120}
-              className={styles.input}
-              disabled={pending}
-            />
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="accept-password">
-              Password
-            </label>
-            <input
-              id="accept-password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={12}
-              className={styles.input}
-              disabled={pending}
-            />
-            <p className={styles.hint}>At least 12 characters.</p>
-          </div>
+          <Field
+            label="Handle"
+            name="handle"
+            autoComplete="username"
+            autoCapitalize="none"
+            required
+            minLength={2}
+            maxLength={31}
+            pattern="[a-z0-9][a-z0-9_\-]{1,30}"
+            disabled={pending}
+            hint="Lower-case letters, numbers, hyphens and underscores. Others see it in your profile address."
+          />
+          <Field
+            label="Display name, optional"
+            name="displayName"
+            autoComplete="name"
+            maxLength={120}
+            disabled={pending}
+          />
+          <Field
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={12}
+            disabled={pending}
+            hint="At least 12 characters."
+          />
         </>
       ) : null}
 
-      <button type="submit" className={styles.submitButton} disabled={pending} aria-busy={pending}>
+      <button
+        type="submit"
+        className="dl-btn is-primary is-large"
+        disabled={pending}
+        aria-busy={pending}
+      >
         {pending
           ? 'Accepting…'
           : needsAccount
@@ -157,11 +139,7 @@ export default function AcceptForm({
             : 'Accept and enrol'}
       </button>
 
-      {state.error ? (
-        <p className={styles.error} role="alert">
-          {state.error}
-        </p>
-      ) : null}
+      {state.error ? <ErrorText>{state.error}</ErrorText> : null}
     </form>
   );
 }

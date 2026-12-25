@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/sxntixgo/gokit/audit"
 
 	"github.com/sxntixgo/learn/api-go/internal/auth"
@@ -44,31 +43,17 @@ const badgeSelect = `
 // caller builds the router and passes it in. GET /admin/degrees — the fifth
 // route of admin-badges.ts — already lives in internal/adminpeople.
 func Register(rt *httpx.Router, pool *db.Pool, auditSink audit.Sink) {
-	rt.GET("/api/v1/admin/badges", listBadges(pool))
-	rt.POST("/api/v1/admin/badges", createBadge(pool))
-	rt.PATCH("/api/v1/admin/badges/:badgeSlug", updateBadge(pool))
-	rt.DELETE("/api/v1/admin/badges/:badgeSlug", deleteBadge(pool, auditSink))
-	rt.GET("/api/v1/admin/badges/:badgeSlug/export", exportBadge(pool))
+	rt.GET("/api/v1/admin/badges", httpx.Handle(pool, listBadges))
+	rt.POST("/api/v1/admin/badges", httpx.Handle(pool, createBadge))
+	rt.PATCH("/api/v1/admin/badges/:badgeSlug", httpx.Handle(pool, updateBadge))
+	rt.DELETE("/api/v1/admin/badges/:badgeSlug", httpx.Handle(deleteDeps{pool, auditSink}, deleteBadge))
+	rt.GET("/api/v1/admin/badges/:badgeSlug/export", httpx.Handle(pool, exportBadge))
 }
 
 // ---------------------------------------------------------------------------
 // shared helpers (package-local by precedent: adminpeople/invites each keep
 // their own copy of this transport vocabulary)
 // ---------------------------------------------------------------------------
-
-func fail(w http.ResponseWriter, err error) {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code != "" {
-		httpx.WriteError(w, &httpx.FrameworkError{
-			StatusCode: http.StatusInternalServerError,
-			Code:       pgErr.Code,
-			Error:      "Internal Server Error",
-			Message:    pgErr.Message,
-		})
-		return
-	}
-	httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
-}
 
 // bodyObject returns the parsed JSON body or an empty object (Node's
 // `request.body ?? {}`).
@@ -194,37 +179,32 @@ func courseIDBySlug(ctx context.Context, pool *db.Pool, slug string) (string, er
 // GET /api/v1/admin/badges — the admin's badge table (§9.3)
 // ---------------------------------------------------------------------------
 
-func listBadges(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "badge:list", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		rows, err := pool.Query(r.Context(), badgeSelect+` order by b.title`)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer rows.Close()
-
-		out := []badgeJSON{} // [], never null
-		for rows.Next() {
-			badge, err := scanBadge(rows)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			out = append(out, badge)
-		}
-		if err := rows.Err(); err != nil {
-			fail(w, err)
-			return
-		}
-
-		httpx.WriteJSON(w, http.StatusOK, out) // a bare array, as in Node
+func listBadges(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "badge:list", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	rows, err := pool.Query(r.Context(), badgeSelect+` order by b.title`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	out := []badgeJSON{} // [], never null
+	for rows.Next() {
+		badge, err := scanBadge(rows)
+		if err != nil {
+			return err
+		}
+		out = append(out, badge)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, out) // a bare array, as in Node
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -245,224 +225,194 @@ func buildBadgeCandidate(body map[string]any) map[string]any {
 	return out
 }
 
-func createBadge(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		// Design §13: a privileged mutation re-reads its own roles first.
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
-		if !policy.Can(actor, "badge:global:define", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+func createBadge(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	// Design §13: a privileged mutation re-reads its own roles first.
+	actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+	if !policy.Can(actor, "badge:global:define", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		// Validated as a WHOLE badge against the importer's own schema — slug
-		// shape, title and the closed criteria vocabulary in one wording.
-		candidate := buildBadgeCandidate(bodyObject(r))
-		result := content.ValidateBadge(candidate)
-		if !result.Valid {
-			httpx.WriteMessage(w, http.StatusBadRequest, validationMessage("Invalid badge", result.Errors))
-			return
-		}
+	// Validated as a WHOLE badge against the importer's own schema — slug
+	// shape, title and the closed criteria vocabulary in one wording.
+	candidate := buildBadgeCandidate(bodyObject(r))
+	result := content.ValidateBadge(candidate)
+	if !result.Valid {
+		return httpx.Refuse(http.StatusBadRequest, validationMessage("Invalid badge", result.Errors))
+	}
 
-		slug, _ := candidate["slug"].(string)
-		title, _ := candidate["title"].(string)
-		var description *string
-		if d, ok := candidate["description"].(string); ok {
-			description = &d
-		}
+	slug, _ := candidate["slug"].(string)
+	title, _ := candidate["title"].(string)
+	var description *string
+	if d, ok := candidate["description"].(string); ok {
+		description = &d
+	}
 
-		// §9.3: slugs are globally unique ACROSS BOTH SOURCES, so colliding
-		// with a git badge 409s here just as an admin slug is refused there.
-		var one int
-		err := pool.QueryRow(r.Context(), `select 1 from badges where slug = $1`, slug).Scan(&one)
-		if err == nil {
-			httpx.WriteMessage(w, http.StatusConflict, `A badge with slug "`+slug+`" already exists.`)
-			return
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			fail(w, err)
-			return
-		}
+	// §9.3: slugs are globally unique ACROSS BOTH SOURCES, so colliding
+	// with a git badge 409s here just as an admin slug is refused there.
+	var one int
+	err := pool.QueryRow(r.Context(), `select 1 from badges where slug = $1`, slug).Scan(&one)
+	if err == nil {
+		return httpx.Refuse(http.StatusConflict, `A badge with slug "`+slug+`" already exists.`)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
 
-		// A course scope naming a course this instance has not imported is a
-		// 400 here (an admin typo), unlike the importer's cross-repo rule.
-		var courseID *string
-		if courseSlug, ok := candidate["course"].(string); ok { // validation made it a string
-			id, err := courseIDBySlug(r.Context(), pool, courseSlug)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			if id == "" {
-				httpx.WriteMessage(w, http.StatusBadRequest, `No course with slug "`+courseSlug+`" on this instance.`)
-				return
-			}
-			courseID = &id
+	// A course scope naming a course this instance has not imported is a
+	// 400 here (an admin typo), unlike the importer's cross-repo rule.
+	var courseID *string
+	if courseSlug, ok := candidate["course"].(string); ok { // validation made it a string
+		id, err := courseIDBySlug(r.Context(), pool, courseSlug)
+		if err != nil {
+			return err
 		}
+		if id == "" {
+			return httpx.Refuse(http.StatusBadRequest, `No course with slug "`+courseSlug+`" on this instance.`)
+		}
+		courseID = &id
+	}
 
-		criteriaJSON, err := json.Marshal(candidate["criteria"])
-		if err != nil { // parsed JSON re-marshals; belt like every other guard
-			fail(w, err)
-			return
-		}
-		var createdSlug string
-		err = pool.QueryRow(r.Context(),
-			`insert into badges (slug, title, description, source, course_id, criteria, created_by)
+	criteriaJSON, err := json.Marshal(candidate["criteria"])
+	if err != nil { // parsed JSON re-marshals; belt like every other guard
+		return err
+	}
+	var createdSlug string
+	err = pool.QueryRow(r.Context(),
+		`insert into badges (slug, title, description, source, course_id, criteria, created_by)
        values ($1, $2, $3, 'admin', $4, $5::jsonb, $6)
        returning slug`,
-			slug, title, description, courseID, string(criteriaJSON), actor.ID).
-			Scan(&createdSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		created, found, err := selectBadgeOne(r.Context(), pool, createdSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !found { // Node's created.rows[0]! 500s on this race; so does this
-			fail(w, errors.New("badge disappeared after insert"))
-			return
-		}
-		httpx.WriteJSON(w, http.StatusCreated, created)
+		slug, title, description, courseID, string(criteriaJSON), actor.ID).
+		Scan(&createdSlug)
+	if err != nil {
+		return err
 	}
+
+	created, found, err := selectBadgeOne(r.Context(), pool, createdSlug)
+	if err != nil {
+		return err
+	}
+	if !found { // Node's created.rows[0]! 500s on this race; so does this
+		return errors.New("badge disappeared after insert")
+	}
+	httpx.WriteJSON(w, http.StatusCreated, created)
+	return nil
 }
 
 // ---------------------------------------------------------------------------
 // PATCH /api/v1/admin/badges/:badgeSlug — edit an admin badge (§9.3)
 // ---------------------------------------------------------------------------
 
-func updateBadge(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
-		if !policy.Can(actor, "badge:update", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+func updateBadge(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+	if !policy.Can(actor, "badge:update", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		badgeSlug := httpx.Param(r, "badgeSlug")
-		body := bodyObject(r)
+	badgeSlug := httpx.Param(r, "badgeSlug")
+	var (
+		id     string
+		source string
+	)
+	err := pool.QueryRow(r.Context(), `select id, source from badges where slug = $1`, badgeSlug).
+		Scan(&id, &source)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpx.Refuse(http.StatusNotFound, "Badge not found: "+badgeSlug)
+	}
+	if err != nil {
+		return err
+	}
+	if source == "git" {
+		return httpx.Refuse(http.StatusConflict,
+			`Badge "`+badgeSlug+`" is git-sourced and read-only here: the next sync of its repo would silently `+
+				`undo any edit. Change it in the curriculum repo, or export this badge to YAML and promote the change there.`)
+	}
 
-		var (
-			id     string
-			source string
-		)
-		err := pool.QueryRow(r.Context(), `select id, source from badges where slug = $1`, badgeSlug).
-			Scan(&id, &source)
-		if errors.Is(err, pgx.ErrNoRows) {
-			httpx.WriteMessage(w, http.StatusNotFound, "Badge not found: "+badgeSlug)
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if source == "git" {
-			httpx.WriteMessage(w, http.StatusConflict,
-				`Badge "`+badgeSlug+`" is git-sourced and read-only here: the next sync of its repo would silently `+
-					`undo any edit. Change it in the curriculum repo, or export this badge to YAML and promote the change there.`)
-			return
-		}
-
-		if raw, ok := body["criteria"]; ok { // only when named — undefined ≠ null here
-			result := content.ValidateBadgeCriteria(plainJSON(raw))
-			if !result.Valid {
-				httpx.WriteMessage(w, http.StatusBadRequest, validationMessage("Invalid criteria", result.Errors))
-				return
-			}
-		}
-		if raw, ok := body["title"]; ok {
-			s, isStr := raw.(string)
-			if !isStr || strings.TrimSpace(s) == "" {
-				httpx.WriteMessage(w, http.StatusBadRequest, "title must be a non-empty string.")
-				return
-			}
-		}
-		if raw, ok := body["description"]; ok && raw != nil {
-			if _, isStr := raw.(string); !isStr {
-				httpx.WriteMessage(w, http.StatusBadRequest, "description must be a string or null.")
-				return
-			}
-		}
-
-		// `course: null` unscopes the badge; omitting `course` leaves the scope
-		// alone. The two are different requests and must not collapse.
-		var courseID *string
-		if raw, ok := body["course"]; ok && raw != nil {
-			slug, isStr := raw.(string)
-			if !isStr {
-				httpx.WriteMessage(w, http.StatusBadRequest, "course must be a course slug or null.")
-				return
-			}
-			id, err := courseIDBySlug(r.Context(), pool, slug)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			if id == "" {
-				httpx.WriteMessage(w, http.StatusBadRequest, `No course with slug "`+slug+`" on this instance.`)
-				return
-			}
-			courseID = &id
-		}
-
-		// COALESCE per column, so a partial body edits only what it names.
-		// Nothing touches user_badges: editing criteria changes who WILL earn
-		// this badge, never who has (§9.3).
-		var (
-			titleVal *string
-			descVal  *string
-			critVal  *string
-		)
-		if raw, ok := body["title"]; ok {
-			s, _ := raw.(string) // type-checked above
-			titleVal = &s
-		}
-		descNamed := hasKey(body, "description")
-		if descNamed {
-			if s, isStr := body["description"].(string); isStr {
-				descVal = &s
-			}
-		}
-		courseNamed := hasKey(body, "course")
-		if raw, ok := body["criteria"]; ok {
-			// Node's JSON.stringify(body.criteria): re-encoding the PARSED value
-			// (not the request text) is what normalises 5.0 to 5 on both servers.
-			text, err := json.Marshal(plainJSON(raw))
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			s := string(text)
-			critVal = &s
-		}
-
-		_, err = pool.Exec(r.Context(),
-			`update badges
+	edit, err := badgeEditOf(r.Context(), pool, bodyObject(r))
+	if err != nil {
+		return err
+	}
+	_, err = pool.Exec(r.Context(),
+		`update badges
               set title = coalesce($2, title),
                   description = case when $3::boolean then $4 else description end,
                   course_id = case when $5::boolean then $6 else course_id end,
                   criteria = coalesce($7::jsonb, criteria),
                   updated_at = now()
             where id = $1`,
-			id, titleVal, descNamed, descVal, courseNamed, courseID, critVal)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		updated, found, err := selectBadgeOne(r.Context(), pool, badgeSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !found { // Node's updated.rows[0]! crashes on this race; so does this
-			fail(w, errors.New("badge disappeared during update"))
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, updated)
+		id, edit.title, edit.descriptionNamed, edit.description, edit.courseNamed, edit.courseID, edit.criteria)
+	if err != nil {
+		return err
 	}
+
+	updated, found, err := selectBadgeOne(r.Context(), pool, badgeSlug)
+	if err != nil {
+		return err
+	}
+	if !found { // Node's updated.rows[0]! crashes on this race; so does this
+		return errors.New("badge disappeared during update")
+	}
+	httpx.WriteJSON(w, http.StatusOK, updated)
+	return nil
+}
+
+// badgeEdit is a PATCH body, checked. A partial body edits only what it names:
+// nil leaves the title and the criteria alone, and since null is a value for
+// the other two, each says whether it was named. Nothing touches user_badges:
+// editing criteria changes who WILL earn this badge, never who has (§9.3).
+type badgeEdit struct {
+	title            *string
+	criteria         *string
+	description      *string
+	descriptionNamed bool
+	courseID         *string
+	courseNamed      bool // `course: null` unscopes the badge
+}
+
+func badgeEditOf(ctx context.Context, pool *db.Pool, body map[string]any) (badgeEdit, error) {
+	edit := badgeEdit{descriptionNamed: hasKey(body, "description"), courseNamed: hasKey(body, "course")}
+	if raw, ok := body["criteria"]; ok { // only when named — undefined ≠ null here
+		plain := plainJSON(raw)
+		if result := content.ValidateBadgeCriteria(plain); !result.Valid {
+			return edit, httpx.Refuse(http.StatusBadRequest, validationMessage("Invalid criteria", result.Errors))
+		}
+		// Node's JSON.stringify(body.criteria): re-encoding the PARSED value
+		// (not the request text) is what normalises 5.0 to 5 on both servers.
+		text, err := json.Marshal(plain)
+		if err != nil {
+			return edit, err
+		}
+		s := string(text)
+		edit.criteria = &s
+	}
+	if raw, ok := body["title"]; ok {
+		s, isStr := raw.(string)
+		if !isStr || strings.TrimSpace(s) == "" {
+			return edit, httpx.Refuse(http.StatusBadRequest, "title must be a non-empty string.")
+		}
+		edit.title = &s
+	}
+	if raw := body["description"]; raw != nil {
+		s, isStr := raw.(string)
+		if !isStr {
+			return edit, httpx.Refuse(http.StatusBadRequest, "description must be a string or null.")
+		}
+		edit.description = &s
+	}
+	if raw := body["course"]; raw != nil {
+		slug, isStr := raw.(string)
+		if !isStr {
+			return edit, httpx.Refuse(http.StatusBadRequest, "course must be a course slug or null.")
+		}
+		id, err := courseIDBySlug(ctx, pool, slug)
+		if err != nil {
+			return edit, err
+		}
+		if id == "" {
+			return edit, httpx.Refuse(http.StatusBadRequest, `No course with slug "`+slug+`" on this instance.`)
+		}
+		edit.courseID = &id
+	}
+	return edit, nil
 }
 
 func hasKey(m map[string]any, k string) bool {
@@ -474,95 +424,88 @@ func hasKey(m map[string]any, k string) bool {
 // DELETE /api/v1/admin/badges/:badgeSlug — refuse what is earned (§9.3)
 // ---------------------------------------------------------------------------
 
-func deleteBadge(pool *db.Pool, sink audit.Sink) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
-		if !policy.Can(actor, "badge:delete", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+type deleteDeps struct {
+	pool *db.Pool
+	sink audit.Sink
+}
 
-		badgeSlug := httpx.Param(r, "badgeSlug")
-		var (
-			id         string
-			source     string
-			awardCount int
-		)
-		err := pool.QueryRow(r.Context(),
-			`select b.id, b.source,
+func deleteBadge(d deleteDeps, w http.ResponseWriter, r *http.Request) error {
+	actor, _ := auth.ActorWithFreshRoles(r.Context(), d.pool, auth.ResolveActor(r, d.pool))
+	if !policy.Can(actor, "badge:delete", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+
+	badgeSlug := httpx.Param(r, "badgeSlug")
+	var (
+		id         string
+		source     string
+		awardCount int
+	)
+	err := d.pool.QueryRow(r.Context(),
+		`select b.id, b.source,
               (select count(*)::int from user_badges ub where ub.badge_id = b.id) as award_count
          from badges b where b.slug = $1`, badgeSlug).
-			Scan(&id, &source, &awardCount)
-		if errors.Is(err, pgx.ErrNoRows) {
-			httpx.WriteMessage(w, http.StatusNotFound, "Badge not found: "+badgeSlug)
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if source == "git" {
-			httpx.WriteMessage(w, http.StatusConflict,
-				`Badge "`+badgeSlug+`" is git-sourced: remove it from the curriculum repo and re-sync instead.`)
-			return
-		}
-		if awardCount > 0 {
-			noun := "people"
-			if awardCount == 1 {
-				noun = "person"
-			}
-			httpx.WriteMessage(w, http.StatusConflict,
-				`Badge "`+badgeSlug+`" has been earned by `+strconv.Itoa(awardCount)+` `+noun+
-					` and cannot be deleted — deleting a definition would revoke every award of it, and badges are never revoked (design §9.3).`)
-			return
-		}
-
-		if _, err := pool.Exec(r.Context(), `delete from badges where id = $1`, id); err != nil {
-			fail(w, err)
-			return
-		}
-		audit.Activity(r.Context(), sink, audit.Event{
-			Type:   audit.ActivityType,
-			Action: "badge.delete",
-			UserID: actor.ID,
-			Target: "badge:" + badgeSlug,
-		})
-		w.WriteHeader(http.StatusNoContent) // reply.code(204).send(): no body
+		Scan(&id, &source, &awardCount)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpx.Refuse(http.StatusNotFound, "Badge not found: "+badgeSlug)
 	}
+	if err != nil {
+		return err
+	}
+	if source == "git" {
+		return httpx.Refuse(http.StatusConflict,
+			`Badge "`+badgeSlug+`" is git-sourced: remove it from the curriculum repo and re-sync instead.`)
+	}
+	if awardCount > 0 {
+		noun := "people"
+		if awardCount == 1 {
+			noun = "person"
+		}
+		return httpx.Refuse(http.StatusConflict,
+			`Badge "`+badgeSlug+`" has been earned by `+strconv.Itoa(awardCount)+` `+noun+
+				` and cannot be deleted — deleting a definition would revoke every award of it, and badges are never revoked (design §9.3).`)
+	}
+
+	if _, err := d.pool.Exec(r.Context(), `delete from badges where id = $1`, id); err != nil {
+		return err
+	}
+	audit.Activity(r.Context(), d.sink, audit.Event{
+		Type:   audit.ActivityType,
+		Action: "badge.delete",
+		UserID: actor.ID,
+		Target: "badge:" + badgeSlug,
+	})
+	w.WriteHeader(http.StatusNoContent) // reply.code(204).send(): no body
+	return nil
 }
 
 // ---------------------------------------------------------------------------
 // GET /api/v1/admin/badges/:badgeSlug/export — the git bridge (§9.3)
 // ---------------------------------------------------------------------------
 
-func exportBadge(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool) // a read: the JWT's roles are enough
-		if !policy.Can(actor, "badge:export", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		badgeSlug := httpx.Param(r, "badgeSlug")
-		row, found, err := selectBadgeOne(r.Context(), pool, badgeSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !found {
-			httpx.WriteMessage(w, http.StatusNotFound, "Badge not found: "+badgeSlug)
-			return
-		}
-
-		exported := badgeToYAML(row)
-		if exported.error != "" {
-			httpx.WriteMessage(w, http.StatusUnprocessableEntity, exported.error)
-			return
-		}
-		w.Header().Set("Content-Type", "application/yaml") // reply.type('application/yaml')
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(exported.yaml))
+func exportBadge(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool) // a read: the JWT's roles are enough
+	if !policy.Can(actor, "badge:export", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	badgeSlug := httpx.Param(r, "badgeSlug")
+	row, found, err := selectBadgeOne(r.Context(), pool, badgeSlug)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return httpx.Refuse(http.StatusNotFound, "Badge not found: "+badgeSlug)
+	}
+
+	exported := badgeToYAML(row)
+	if exported.error != "" {
+		return httpx.Refuse(http.StatusUnprocessableEntity, exported.error)
+	}
+	w.Header().Set("Content-Type", "application/yaml") // reply.type('application/yaml')
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(exported.yaml))
+	return nil
 }
 
 type exportResult struct {
@@ -594,19 +537,9 @@ func badgeToYAML(row badgeJSON) exportResult {
 			strings.Join(joinErrs(result.Errors), "; ")}
 	}
 
-	criteriaYAML, err := parseOrdered(row.Criteria) // key order straight from the jsonb text
+	fragment, err := badgeFragment(row)
 	if err != nil {
 		return exportResult{error: "Badge \"" + row.Slug + "\" cannot be exported: criteria is not valid JSON"}
 	}
-
-	item := yobj{{key: "slug", val: row.Slug}, {key: "title", val: row.Title}}
-	if row.Description != nil {
-		item = append(item, ykvp{key: "description", val: *row.Description})
-	}
-	if row.CourseSlug != nil {
-		item = append(item, ykvp{key: "course", val: *row.CourseSlug})
-	}
-	item = append(item, ykvp{key: "criteria", val: criteriaYAML})
-
-	return exportResult{yaml: indentFragment(emitYAML([]any{item}))}
+	return exportResult{yaml: fragment}
 }

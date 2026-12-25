@@ -4,7 +4,6 @@ import type { ProfileSettings } from '../lib/api';
 import { withAuthRedirect } from '../lib/require-auth';
 import AvatarForm from './AvatarForm';
 import ProfileSettingsForm from './ProfileSettingsForm';
-import styles from './settings.module.css';
 
 /*
  * PROFILE & VISIBILITY — /settings/profile. Ported from
@@ -20,39 +19,26 @@ export function profileSettingsLoader(): Promise<ProfileSettings> {
 export default function ProfileSettingsPage() {
   const settings = useLoaderData() as ProfileSettings;
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>Profile &amp; visibility</h1>
-      <section className={styles.identity} aria-labelledby="identity-heading">
-        <h2 className={styles.groupTitle} id="identity-heading">
-          Your profile
-        </h2>
-        <div className={styles.identityRow}>
+    <>
+      <section className="dl-card" aria-label="Your profile">
+        <div className="dl-setting">
           <div>
-            <p className={styles.name}>{settings.displayName ?? settings.handle}</p>
-            {settings.handle ? (
-              <Link className={styles.profileLink} to={`/u/${settings.handle}`}>
-                View your public page
-              </Link>
-            ) : (
-              <p className={styles.noHandle}>
-                Your account has no handle yet, so it has no profile page. Ask an administrator to set one.
-              </p>
-            )}
+            {settings.displayName ?? settings.handle}
+            <small>
+              {settings.handle
+                ? `@${settings.handle}`
+                : 'This account has no handle, so it has no profile page. Ask an admin to set one.'}
+            </small>
           </div>
+          {settings.handle ? (
+            <Link className="dl-btn" to={`/u/${settings.handle}`}>
+              View your profile
+            </Link>
+          ) : null}
         </div>
-        {/* The file input is a client job end to end; nothing here refetches
-            the settings row to show the new picture — AvatarForm keeps the
-            uploaded avatar in its own state and revalidates for the rail. */}
         <AvatarForm avatar={settings.avatar} />
       </section>
       <ProfileSettingsForm settings={settings} />
-      {/* Account-level actions live on their own page, not beside these
-          per-section switches. */}
-      <p className={styles.accountLinkRow}>
-        <Link className={styles.profileLink} to="/settings/account">
-          Export my data or delete my account
-        </Link>
-      </p>
-    </div>
+    </>
   );
 }

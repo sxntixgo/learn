@@ -11,12 +11,13 @@ import type { E2eFixtures } from '../fixtures.ts';
  * viewer for whom all five are present, and therefore the one who saw the
  * full run of empty boxes.
  */
-const fixtures: E2eFixtures = JSON.parse(readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'));
-
+const fixtures: E2eFixtures = JSON.parse(
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
+);
 
 async function signIn(page: Page, email: string, password: string, next: string) {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Username').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/^(?!.*\/login\?).*$/);
@@ -44,7 +45,7 @@ test('a profile with nothing in it shows no empty sections', async ({ page }) =>
   // still present, not absent — so at this test's default (wide) viewport an
   // unscoped match now resolves to two elements: the hidden drawer one and
   // this page's own. `main` is what this test is actually about anyway.
-  await expect(page.locator('main').getByText(`@${fixtures.avatarUser.handle}`, { exact: true })).toBeVisible();
+  await expect(page.locator('main').getByText(`@${fixtures.avatarUser.handle}`)).toBeVisible();
 
   for (const heading of ['Badges', 'Degrees', 'Recent activity']) {
     await expect(page.getByRole('heading', { name: heading, exact: true }), heading).toHaveCount(0);

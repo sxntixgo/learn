@@ -31,10 +31,10 @@ export const IDENTICON_SIZE = 5;
  * it is structural and "never a fill", and an identicon is nothing but fill.
  */
 export const IDENTICON_COLORS: readonly string[] = Object.freeze([
-  'var(--color-link)',
-  'var(--color-heat-3)',
-  'var(--color-heat-4)',
-  'var(--color-tag-text)',
+  'var(--chart-3)',
+  'var(--chart-1)',
+  'var(--chart-4)',
+  'var(--line-strong)',
 ]);
 
 /**
