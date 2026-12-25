@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
 import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
@@ -47,7 +54,7 @@ function tierOf(width: number): 'narrow' | 'wide' {
  */
 async function expectRendered(
   locator: Locator,
-  label: string,
+  label: string
 ): Promise<{ x: number; y: number; width: number; height: number }> {
   await expect(locator, `${label} is not visible`).toBeVisible();
   const box = await locator.boundingBox();
@@ -63,11 +70,16 @@ let studentState: Awaited<ReturnType<BrowserContext['storageState']>>;
 let teacherState: Awaited<ReturnType<BrowserContext['storageState']>>;
 let adminState: Awaited<ReturnType<BrowserContext['storageState']>>;
 
-async function signIn(browser: Browser, baseURL: string | undefined, email: string, password: string) {
+async function signIn(
+  browser: Browser,
+  baseURL: string | undefined,
+  email: string,
+  password: string
+) {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.goto(`/login?next=${encodeURIComponent('/')}`);
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Username').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/^(?!.*\/login).*$/);
@@ -77,9 +89,24 @@ async function signIn(browser: Browser, baseURL: string | undefined, email: stri
 }
 
 test.beforeAll(async ({ browser, baseURL }) => {
-  studentState = await signIn(browser, baseURL, fixtures.viewportUser.email, fixtures.viewportUser.password);
-  teacherState = await signIn(browser, baseURL, fixtures.teacherUser.email, fixtures.teacherUser.password);
-  adminState = await signIn(browser, baseURL, fixtures.adminUser.email, fixtures.adminUser.password);
+  studentState = await signIn(
+    browser,
+    baseURL,
+    fixtures.viewportUser.email,
+    fixtures.viewportUser.password
+  );
+  teacherState = await signIn(
+    browser,
+    baseURL,
+    fixtures.teacherUser.email,
+    fixtures.teacherUser.password
+  );
+  adminState = await signIn(
+    browser,
+    baseURL,
+    fixtures.adminUser.email,
+    fixtures.adminUser.password
+  );
 });
 
 async function withPage<T>(
@@ -87,7 +114,7 @@ async function withPage<T>(
   baseURL: string | undefined,
   state: Awaited<ReturnType<BrowserContext['storageState']>> | null,
   run: (page: Page) => Promise<T>,
-  viewport?: { width: number; height: number },
+  viewport?: { width: number; height: number }
 ): Promise<T> {
   const context = await browser.newContext({ baseURL, storageState: state ?? undefined, viewport });
   try {
@@ -131,7 +158,10 @@ test.describe('the entry point is hidden from an account that cannot use it', ()
 });
 
 test.describe('reaching /search directly without the grant', () => {
-  test('a teacher-only account gets a plain sentence, not a redirect loop', async ({ browser, baseURL }) => {
+  test('a teacher-only account gets a plain sentence, not a redirect loop', async ({
+    browser,
+    baseURL,
+  }) => {
     await withPage(browser, baseURL, teacherState, async (page) => {
       // If this were still wired through withAuthRedirect (see page.tsx's
       // module comment), a signed-in-but-forbidden account loops between
@@ -140,7 +170,7 @@ test.describe('reaching /search directly without the grant', () => {
       // catch a regression of.
       await page.goto('/search');
       await expect(page).toHaveURL(/\/search$/);
-      await expect(page.getByText(/search isn.t available for this account/i)).toBeVisible();
+      await expect(page.getByText(/search is not available for this account/i)).toBeVisible();
     });
   });
 
@@ -148,11 +178,14 @@ test.describe('reaching /search directly without the grant', () => {
     await withPage(browser, baseURL, adminState, async (page) => {
       await page.goto('/search');
       await expect(page).toHaveURL(/\/search$/);
-      await expect(page.getByText(/search isn.t available for this account/i)).toBeVisible();
+      await expect(page.getByText(/search is not available for this account/i)).toBeVisible();
     });
   });
 
-  test('an anonymous visitor is sent to sign in, exactly like the catalog', async ({ browser, baseURL }) => {
+  test('an anonymous visitor is sent to sign in, exactly like the catalog', async ({
+    browser,
+    baseURL,
+  }) => {
     await withPage(browser, baseURL, null, async (page) => {
       await page.goto('/search');
       await expect(page).toHaveURL(/\/login\?next=%2Fsearch/);
@@ -161,22 +194,28 @@ test.describe('reaching /search directly without the grant', () => {
 });
 
 test.describe('the two empty states are real, distinct sentences', () => {
-  test('nothing typed yet invites a search rather than showing a bare "no results"', async ({ browser, baseURL }) => {
+  test('nothing typed yet invites a search rather than showing a bare "no results"', async ({
+    browser,
+    baseURL,
+  }) => {
     await withPage(browser, baseURL, studentState, async (page) => {
       await page.goto('/search');
-      await expect(page.getByText(/type a word or phrase above/i)).toBeVisible();
+      await expect(page.getByText(/type a word or a phrase/i)).toBeVisible();
       // Not the no-matches sentence — the two states never render together.
-      await expect(page.getByText(/no lessons matched/i)).toHaveCount(0);
+      await expect(page.getByText(/no lessons with/i)).toHaveCount(0);
     });
   });
 
-  test('a query that matches nothing names the query back and suggests what to do', async ({ browser, baseURL }) => {
+  test('a query that matches nothing names the query back and suggests what to do', async ({
+    browser,
+    baseURL,
+  }) => {
     await withPage(browser, baseURL, studentState, async (page) => {
       await page.goto(`/search?q=${encodeURIComponent(NO_MATCH_QUERY)}`);
-      const message = page.getByText(/no lessons matched/i);
+      const message = page.getByText(/no lessons with/i);
       await expect(message).toBeVisible();
       await expect(message).toContainText(NO_MATCH_QUERY);
-      await expect(page.getByText(/type a word or phrase above/i)).toHaveCount(0);
+      await expect(page.getByText(/type a word or a phrase/i)).toHaveCount(0);
     });
   });
 });
@@ -193,7 +232,7 @@ test.describe('real results, grouped by course', () => {
       await expect(resultLink).toBeVisible();
       await expect(resultLink).toHaveAttribute(
         'href',
-        `/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`,
+        `/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`
       );
 
       // Snippet's one permitted tag (api-go/internal/search's
@@ -217,10 +256,14 @@ test.describe('keyboard reachability (plan, Phase 16: "keyboard reachable")', ()
       // Reachable via Tab from the top of the document, through the nav,
       // to the Search link — no click.
       let reached = false;
-      const searchLink = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Search' });
+      const searchLink = page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('link', { name: 'Search' });
       for (let i = 0; i < 40 && !reached; i++) {
         await page.keyboard.press('Tab');
-        reached = await searchLink.evaluate((el) => el === document.activeElement).catch(() => false);
+        reached = await searchLink
+          .evaluate((el) => el === document.activeElement)
+          .catch(() => false);
       }
       expect(reached, 'Tab never reached the Search nav link within 40 presses').toBe(true);
 
@@ -233,7 +276,9 @@ test.describe('keyboard reachability (plan, Phase 16: "keyboard reachable")', ()
       let inputReached = false;
       for (let i = 0; i < 20 && !inputReached; i++) {
         await page.keyboard.press('Tab');
-        inputReached = await input.evaluate((el) => el === document.activeElement).catch(() => false);
+        inputReached = await input
+          .evaluate((el) => el === document.activeElement)
+          .catch(() => false);
       }
       expect(inputReached, 'Tab never reached the search input').toBe(true);
 
@@ -248,7 +293,9 @@ test.describe('keyboard reachability (plan, Phase 16: "keyboard reachable")', ()
       await resultLink.focus();
       await expect(resultLink).toBeFocused();
       await page.keyboard.press('Enter');
-      await page.waitForURL(new RegExp(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}$`));
+      await page.waitForURL(
+        new RegExp(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}$`)
+      );
     });
   });
 });
@@ -268,7 +315,7 @@ test.describe('usable at 375px (plan, Phase 16: "usable at 375px", not merely no
         // The classic "usable", not "does not overflow", check: the whole
         // document never scrolls sideways at the narrowest supported width.
         const overflows = await page.evaluate(
-          () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
         );
         expect(overflows, 'The page scrolls horizontally at 375px').toBe(false);
 
@@ -304,11 +351,14 @@ test.describe('usable at 375px (plan, Phase 16: "usable at 375px", not merely no
         if (!snippetBox) throw new Error('snippet has no bounding box');
         expect(snippetBox.width).toBeGreaterThan(100);
       },
-      PHONE,
+      PHONE
     );
   });
 
-  test('the no-matches sentence is fully visible with no horizontal scroll at 375px', async ({ browser, baseURL }) => {
+  test('the no-matches sentence is fully visible with no horizontal scroll at 375px', async ({
+    browser,
+    baseURL,
+  }) => {
     await withPage(
       browser,
       baseURL,
@@ -316,12 +366,12 @@ test.describe('usable at 375px (plan, Phase 16: "usable at 375px", not merely no
       async (page) => {
         await page.goto(`/search?q=${encodeURIComponent(NO_MATCH_QUERY)}`);
         const overflows = await page.evaluate(
-          () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
         );
         expect(overflows, 'The no-matches page scrolls horizontally at 375px').toBe(false);
-        await expect(page.getByText(/no lessons matched/i)).toBeVisible();
+        await expect(page.getByText(/no lessons with/i)).toBeVisible();
       },
-      PHONE,
+      PHONE
     );
   });
 });
@@ -343,7 +393,10 @@ test.describe('usable at 375px (plan, Phase 16: "usable at 375px", not merely no
 for (const { name, width, height } of WIDTHS) {
   const tier = tierOf(width);
 
-  test(`the result list renders at ${width} (${name}, ${tier} tier)`, async ({ browser, baseURL }) => {
+  test(`the result list renders at ${width} (${name}, ${tier} tier)`, async ({
+    browser,
+    baseURL,
+  }) => {
     await withPage(
       browser,
       baseURL,
@@ -360,57 +413,24 @@ for (const { name, width, height } of WIDTHS) {
         const resultLink = page.getByRole('link', { name: /Getting started/ });
         await expect(resultLink).toHaveCount(1);
         const resultBox = await expectRendered(resultLink, 'the seeded result card');
-        expect(resultBox.x, 'the result card starts left of the viewport').toBeGreaterThanOrEqual(0);
-        expect(resultBox.x + resultBox.width, 'the result card overflows the viewport').toBeLessThanOrEqual(
-          width + 1,
+        expect(resultBox.x, 'the result card starts left of the viewport').toBeGreaterThanOrEqual(
+          0
         );
+        expect(
+          resultBox.x + resultBox.width,
+          'the result card overflows the viewport'
+        ).toBeLessThanOrEqual(width + 1);
 
         // The highlighted match renders as a real element in both tiers,
         // not escaped text (page.tsx's comment on renderSnippet).
         await expectRendered(resultLink.locator('mark').first(), 'the highlighted match');
 
         const overflows = await page.evaluate(
-          () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
         );
         expect(overflows, `the page scrolls horizontally at ${width}`).toBe(false);
       },
-      { width, height },
-    );
-  });
-
-  test(`the ${tier} tier's Search column at ${width}`, async ({ browser, baseURL }) => {
-    await withPage(
-      browser,
-      baseURL,
-      studentState,
-      async (page) => {
-        await page.goto(`/search?q=${encodeURIComponent(MATCHING_QUERY)}`);
-
-        // Measured, not read off the stylesheet: search.module.css caps
-        // the narrow column at 60ch (~480px in this page's serif context,
-        // same as catalog.module.css and course.module.css) and widens it
-        // to a flat 640px at 1024px+, the same 1024px boundary as every
-        // other restyled Phase 3/4 screen. Asserting the RENDERED width is
-        // what would catch that boundary being wired to the old 768px
-        // literal — artboard-spec §3's own warning.
-        //
-        // `main > div`, not `main`: the shell wraps every route in the one
-        // <main> (app/_shell/Shell.tsx) and this page's own top-level
-        // element is a <div> (Phase 6's landmark-duplication fix removed
-        // the second, nested <main> this used to be) — its only child, so
-        // this selects Search's own content column rather than the shell's
-        // full-bleed one, the same reasoning catalog.spec.ts and
-        // course.spec.ts already document.
-        const main = page.locator('main > div');
-        const box = await expectRendered(main, 'the search main column');
-
-        if (tier === 'narrow') {
-          expect(box.width, 'narrow column is unexpectedly wide').toBeLessThan(550);
-        } else {
-          expect(box.width, 'wide column did not widen past the narrow cap').toBeGreaterThan(550);
-        }
-      },
-      { width, height },
+      { width, height }
     );
   });
 }

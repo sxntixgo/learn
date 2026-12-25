@@ -19,11 +19,7 @@ import { test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  E2E_VIEWPORT_EMAIL,
-  E2E_VIEWPORT_HANDLE,
-  E2E_VIEWPORT_PASSWORD,
-} from '../fixtures.ts';
+import { E2E_VIEWPORT_EMAIL, E2E_VIEWPORT_HANDLE, E2E_VIEWPORT_PASSWORD } from '../fixtures.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCREENSHOTS_DIR = path.join(__dirname, '../../docs/design/screenshots');
@@ -87,7 +83,7 @@ test.describe('capture-screenshots', () => {
 
     // Sign in
     await page.goto('/login');
-    await page.getByLabel('Email').fill(E2E_VIEWPORT_EMAIL);
+    await page.getByLabel('Username').fill(E2E_VIEWPORT_EMAIL);
     await page.getByLabel('Password').fill(E2E_VIEWPORT_PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL('/');
@@ -125,7 +121,7 @@ test.describe('capture-screenshots', () => {
 
     // Sign in
     await page.goto('/login');
-    await page.getByLabel('Email').fill(E2E_VIEWPORT_EMAIL);
+    await page.getByLabel('Username').fill(E2E_VIEWPORT_EMAIL);
     await page.getByLabel('Password').fill(E2E_VIEWPORT_PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL('/');

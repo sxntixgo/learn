@@ -3,7 +3,7 @@ import type { InvitePreview, Me } from '../lib/api';
 import { fetchMeOrNull, previewInviteClaim } from '../lib/api';
 import { loginRedirectPath } from '../lib/next-path';
 import AcceptForm from './AcceptForm';
-import styles from './accept.module.css';
+import AuthCard from '../components/AuthCard';
 
 /*
  * ACCEPTING AN INVITATION — /invite (port of web/app/invite/page.tsx). The
@@ -31,50 +31,42 @@ export default function InvitePage() {
   const { invite, me } = useLoaderData() as InviteData;
   if (invite === null) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>This invitation is not valid</h1>
-        <p className={styles.intro}>
-          It may have expired, been revoked, or already been used. Ask whoever invited you for a new
-          link — they can issue one in a moment.
-        </p>
-        <p className={styles.intro}>
-          <Link className={styles.link} to="/login">
-            Sign in
-          </Link>{' '}
-          if you already have an account.
-        </p>
-      </div>
+      <AuthCard
+        title="This invitation is not valid"
+        sub="It may have expired, been revoked, or been used already. Ask whoever invited you for a new link."
+      >
+        <Link className="dl-btn is-large is-wide" to="/login">
+          Sign in
+        </Link>
+      </AuthCard>
     );
   }
-  const signedIn = me !== null;
+
   const acceptPath = '/invite';
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>
-        {invite.courseTitle ? `You are invited to ${invite.courseTitle}` : 'You are invited'}
-      </h1>
-      <p className={styles.intro}>
-        This invitation is for <strong>{invite.email}</strong>
-        {invite.courseTitle ? (
-          <> and enrols you in {invite.courseTitle} as soon as you accept.</>
-        ) : (
-          <>.</>
-        )}
-      </p>
-      {invite.needsAccount ? (
-        <AcceptForm email={invite.email} needsAccount courseTitle={invite.courseTitle} />
-      ) : signedIn ? (
-        <AcceptForm email={invite.email} needsAccount={false} courseTitle={invite.courseTitle} />
+    <AuthCard
+      title={invite.courseTitle ? `You are invited to ${invite.courseTitle}` : 'You are invited'}
+      sub={
+        <>
+          For <b>{invite.email}</b>
+          {invite.courseTitle ? '. Accepting also enrols you in the course.' : null}
+        </>
+      }
+    >
+      {invite.needsAccount || me !== null ? (
+        <AcceptForm
+          email={invite.email}
+          needsAccount={invite.needsAccount}
+          courseTitle={invite.courseTitle}
+        />
       ) : (
-        <p className={styles.intro}>
-          That address already has an account, so this invitation grants course access rather than
-          creating one.{' '}
-          <Link className={styles.link} to={loginRedirectPath(acceptPath)}>
+        <>
+          <p>This address already has an account. Sign in, then open this link again to accept.</p>
+          <Link className="dl-btn is-primary is-large is-wide" to={loginRedirectPath(acceptPath)}>
             Sign in as {invite.email}
-          </Link>{' '}
-          and open this link again to accept it.
-        </p>
+          </Link>
+        </>
       )}
-    </div>
+    </AuthCard>
   );
 }

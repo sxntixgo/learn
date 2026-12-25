@@ -1,126 +1,258 @@
+/**
+ * The app shell at its three shapes: a sidebar that is always open from 1000 px, a sidebar behind
+ * a button between 720 and 1000 px, and a floating bar at the bottom of a phone.
+ */
 import { readFileSync } from 'node:fs';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
 
-/*
- * Layout properties of the shell that only a browser can check, each one
- * added after it was reported broken in a real deployment.
- */
-const fixtures: E2eFixtures = JSON.parse(readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'));
+const fixtures: E2eFixtures = JSON.parse(
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
+);
 
-async function signIn(page: Page) {
-  await page.goto(`/login?next=${encodeURIComponent('/')}`);
-  await page.getByLabel('Email').fill(fixtures.viewportUser.email);
-  await page.getByLabel('Password').fill(fixtures.viewportUser.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL(/^(?!.*\/login).*$/);
+const PHONE = { width: 375, height: 812 };
+const TABLET = { width: 834, height: 1194 };
+const IPAD_LANDSCAPE = { width: 1194, height: 834 };
+const DESKTOP = { width: 1440, height: 900 };
+
+test.describe.configure({ mode: 'serial' });
+
+type State = Awaited<ReturnType<BrowserContext['storageState']>>;
+let student: State;
+let feed: State;
+let admin: State;
+
+test.beforeAll(async ({ browser, baseURL }) => {
+  const signIn = async (user: { email: string; password: string }) => {
+    const context = await browser.newContext({ baseURL });
+    const page = await context.newPage();
+    await page.goto('/login?next=%2F');
+    await page.getByLabel('Username').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.waitForURL(/^(?!.*\/login).*$/);
+    const state = await context.storageState();
+    await context.close();
+    return state;
+  };
+  student = await signIn(fixtures.viewportUser);
+  feed = await signIn(fixtures.feedUser);
+  admin = await signIn(fixtures.adminUser);
+});
+
+async function open(
+  browser: Browser,
+  viewport: { width: number; height: number },
+  path: string,
+  run: (page: Page) => Promise<void>,
+  state: State = student
+) {
+  const context = await browser.newContext({ viewport, storageState: state });
+  try {
+    const page = await context.newPage();
+    await page.goto(path);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    await run(page);
+  } finally {
+    await context.close();
+  }
 }
 
-test.describe('the app shell', () => {
-  /*
-   * ALL FOUR ARTBOARD WIDTHS, AND THE SAME ASSERTION AT EVERY ONE — which is
-   * the change the drawer bought. This used to branch at 768: below it the
-   * fixed bottom tab bar needed 72px of clearance reserved under the page,
-   * above it that reservation had to be cancelled. The narrow tier is a
-   * drawer now (artboard P11): `position: fixed` over the page while open,
-   * out of the box model entirely while closed, so there is nothing to clear
-   * at any width and no cancelling rule to get the specificity of wrong.
-   *
-   * That specificity is why this test exists. `.root[data-nav-visible='true']`
-   * reserved the 72px and the rule meant to cancel it was written `.root` —
-   * (0,1,0) against (0,2,0), so it never won and the dead space sat below the
-   * footer at 1440 exactly as it did at 375. Nobody saw it: page background
-   * under a page is invisible. The branch is gone from this test on purpose —
-   * a reservation coming back anywhere now fails here at every width.
-   */
-  for (const width of [375, 834, 1194, 1440]) {
-    test(`${width}px: the footer reaches the bottom of the document`, async ({ browser }) => {
-      const context = await browser.newContext({ viewport: { width, height: 900 } });
-      try {
-        const page = await context.newPage();
-        await signIn(page);
-        await page.waitForTimeout(300);
+const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 
-        const gap = await page.evaluate(() => {
-          const footer = document.querySelector('footer')!.getBoundingClientRect();
-          return Math.round(document.documentElement.scrollHeight - (footer.bottom + window.scrollY));
-        });
+for (const viewport of [IPAD_LANDSCAPE, DESKTOP]) {
+  test(`${viewport.width}: the sidebar is always open, and stays while the page scrolls`, async ({
+    browser,
+  }) => {
+    await open(browser, viewport, '/me', async (page) => {
+      const nav = primary(page);
+      await expect(nav).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Open sidebar' })).toHaveCount(0);
+      expect((await nav.boundingBox())!.width).toBe(248);
 
-        expect(gap, 'dead space below the footer').toBeLessThanOrEqual(1);
-      } finally {
-        await context.close();
+      const before = (await nav.boundingBox())!;
+      const main = (await page.locator('main').boundingBox())!;
+      expect(main.x, 'the page runs under the sidebar').toBeGreaterThanOrEqual(
+        before.x + before.width
+      );
+      await page.evaluate(() => {
+        const spacer = document.createElement('div');
+        spacer.style.height = '3000px';
+        document.querySelector('main')!.appendChild(spacer);
+        window.scrollTo(0, 1200);
+      });
+      const after = (await nav.boundingBox())!;
+      expect(after.y).toBeGreaterThanOrEqual(0);
+      expect(after.y + after.height).toBeLessThanOrEqual(viewport.height);
+      await expect(nav.getByRole('link', { name: 'Settings' })).toBeInViewport();
+    });
+  });
+}
+
+test('the sidebar lists the enrolled courses with their progress', async ({ browser }) => {
+  await open(
+    browser,
+    DESKTOP,
+    '/me',
+    async (page) => {
+      const courses = primary(page).getByRole('group', { name: 'Your courses' });
+      await expect(courses.getByRole('link').first()).toContainText(/%\s*complete/);
+    },
+    feed
+  );
+});
+
+test('834: the sidebar opens over the page, holds focus, and closes on Escape', async ({
+  browser,
+}) => {
+  await open(browser, TABLET, '/me', async (page) => {
+    await expect(primary(page)).toHaveCount(0);
+    const button = page.getByRole('button', { name: 'Open sidebar' });
+    const width = (await page.locator('main').boundingBox())!.width;
+    await button.click();
+    const sidebar = page.getByRole('dialog', { name: 'Primary' });
+    await expect(sidebar).toBeVisible();
+    expect((await page.locator('main').boundingBox())!.width).toBe(width);
+
+    for (let i = 0; i < 25; i += 1) {
+      await page.keyboard.press('Tab');
+      expect(
+        // The browser's own chrome gets a turn between the last item and the first.
+        await sidebar.evaluate(
+          (el) => document.activeElement === document.body || el.contains(document.activeElement)
+        ),
+        `focus left the sidebar after ${i + 1} tabs`
+      ).toBe(true);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(sidebar).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+});
+
+test('834: following a link closes the sidebar', async ({ browser }) => {
+  await open(browser, TABLET, '/me', async (page) => {
+    await page.getByRole('button', { name: 'Open sidebar' }).click();
+    const sidebar = page.getByRole('dialog', { name: 'Primary' });
+    await sidebar.getByRole('link', { name: 'Search' }).click();
+    await page.waitForURL(/\/search$/);
+    await expect(sidebar).toHaveCount(0);
+  });
+});
+
+test('375: the bar floats at the bottom and never covers the end of the page', async ({
+  browser,
+}) => {
+  await open(browser, PHONE, '/me', async (page) => {
+    const bar = primary(page);
+    await expect(bar.getByRole('link')).toHaveText(['Home', 'Catalog', 'Search', 'Settings']);
+    await expect(page.getByRole('button', { name: 'Open sidebar' })).toHaveCount(0);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const barTop = (await bar.boundingBox())!.y;
+    const last = await page
+      .locator('main > *')
+      .last()
+      .evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(last, 'the last block ends behind the bar').toBeLessThanOrEqual(barTop + 1);
+
+    await bar.getByRole('link', { name: 'Search' }).click();
+    await page.waitForURL(/\/search$/);
+    await expect(bar.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+for (const viewport of [PHONE, DESKTOP]) {
+  test(`${viewport.width}: the app button lists all eight apps`, async ({ browser }) => {
+    await open(browser, viewport, '/me', async (page) => {
+      await page.getByRole('button', { name: /switch app/ }).click();
+      const role = viewport === PHONE ? 'link' : 'menuitem';
+      for (const name of ['Todo', 'Better News', 'My Library', 'Job Tracker', 'LLM Bench']) {
+        await expect(page.getByRole(role, { name, exact: true })).toBeVisible();
       }
     });
+  });
+}
+
+test.describe('settings hold what the account menu used to', () => {
+  test('375: a list, where each section opens its own page', async ({ browser }) => {
+    await open(browser, PHONE, '/settings', async (page) => {
+      await page.getByRole('button', { name: 'Account' }).click();
+      await expect(page).toHaveURL(/\/settings\/account$/);
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    });
+  });
+
+  test('1440: the theme applies right away and survives a reload', async ({ browser }) => {
+    await open(browser, DESKTOP, '/settings/appearance', async (page) => {
+      const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const light = await background();
+      await page.getByRole('group', { name: 'Theme' }).getByText('Dark').click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      expect(await background()).not.toBe(light);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    });
+  });
+
+  test('an admin account has no profile section', async ({ browser }) => {
+    await open(
+      browser,
+      DESKTOP,
+      '/settings',
+      async (page) => {
+        await expect(page).toHaveURL(/\/settings\/account$/);
+        await expect(page.getByText('Profile', { exact: true })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      },
+      admin
+    );
+  });
+
+  test('signing out ends at sign in', async ({ browser }) => {
+    // Its own session: signing out ends it on the server, and the others are shared.
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto('/login?next=%2Fsettings%2Faccount');
+    await page.getByLabel('Username').fill(fixtures.viewportUser.email);
+    await page.getByLabel('Password').fill(fixtures.viewportUser.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await context.close();
+  });
+});
+
+test.describe('the theme follows the choice, then the system', () => {
+  for (const [system, choice] of [
+    ['light', 'dark'],
+    ['dark', 'light'],
+    ['dark', null],
+  ] as const) {
+    test(`system ${system}, chosen ${choice ?? 'nothing'}`, async ({ browser }) => {
+      const context = await browser.newContext({ storageState: student, colorScheme: system });
+      const page = await context.newPage();
+      await page.goto('/me');
+      const read = () =>
+        page.evaluate(() => {
+          const probe = document.createElement('div');
+          probe.style.background = 'var(--ground)';
+          document.body.appendChild(probe);
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        });
+      const set = (theme: string) =>
+        page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const initial = await read();
+      await set(system);
+      expect(await read(), 'no choice must equal the system theme').toBe(initial);
+      if (choice) {
+        await set(choice);
+        expect(await read()).not.toBe(initial);
+      }
+      await context.close();
+    });
   }
-
-  test('the sidebar never paints over the top bar when scrolled', async ({ browser }) => {
-    // The bug: the sidebar kept the mobile rule's z-index 40 against the
-    // banner's 30, and did not actually stick (align-self: stretch left it no
-    // room), so it scrolled up behind the banner and painted over it.
-    //
-    // ASSERTED BY HIT-TESTING, NOT BY GEOMETRY. The first version of this
-    // compared bounding boxes — nav.top >= banner.bottom — which passed
-    // locally and failed in CI, where the seeded catalog is shorter. On a
-    // short page the sidebar's flex container ends within the scroll, so the
-    // sidebar correctly slides up with it and the boxes DO overlap. That is
-    // sticky working, not the bug. What must never happen is the sidebar
-    // being the thing you see there, and elementFromPoint answers exactly
-    // that question.
-    const context = await browser.newContext({ viewport: { width: 1280, height: 700 } });
-    try {
-      const page = await context.newPage();
-      await signIn(page);
-      await page.evaluate(() => window.scrollTo(0, 600));
-      await page.waitForTimeout(300);
-
-      const result = await page.evaluate(() => {
-        const banner = document.querySelector('header')!;
-        const nav = document.querySelector('nav')!;
-        const box = banner.getBoundingClientRect();
-        // Well inside the banner, and horizontally over the sidebar's column.
-        const hit = document.elementFromPoint(40, Math.round(box.top + box.height / 2));
-        return {
-          topmostIsBanner: hit === banner || banner.contains(hit),
-          topmostIsNav: hit === nav || nav.contains(hit),
-          hitTag: hit?.tagName ?? 'none',
-          bannerZ: Number(getComputedStyle(banner).zIndex),
-          navZ: Number(getComputedStyle(nav).zIndex),
-        };
-      });
-
-      expect(result.topmostIsNav, 'the sidebar is painting over the banner').toBe(false);
-      expect(result.topmostIsBanner, `expected the banner on top, got ${result.hitTag}`).toBe(true);
-      // And the stacking order behind it, so a geometry change cannot undo it.
-      expect(result.navZ).toBeLessThan(result.bannerZ);
-    } finally {
-      await context.close();
-    }
-  });
-
-  test('the sidebar stays reachable while scrolling', async ({ browser }) => {
-    // `position: sticky` was in the stylesheet and inert — with
-    // `align-self: stretch` it filled its container and had nothing to stick
-    // within. Asserted as behaviour rather than as a computed style so it
-    // cannot silently stop working again.
-    //
-    // Tolerant of a short page on purpose: if there is nothing to scroll the
-    // sidebar is trivially still there, and CI's catalog is shorter than a
-    // developer's.
-    const context = await browser.newContext({ viewport: { width: 1280, height: 700 } });
-    try {
-      const page = await context.newPage();
-      await signIn(page);
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await page.waitForTimeout(300);
-
-      const visible = await page.evaluate(() => {
-        const rect = document.querySelector('nav')!.getBoundingClientRect();
-        return rect.bottom > 0 && rect.top < window.innerHeight;
-      });
-      expect(visible, 'the sidebar scrolled entirely out of view').toBe(true);
-      await expect(page.getByRole('link', { name: 'Catalog' })).toBeVisible();
-    } finally {
-      await context.close();
-    }
-  });
 });

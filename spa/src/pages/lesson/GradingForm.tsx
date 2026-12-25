@@ -34,7 +34,7 @@ import { findRubricCriteria, parseRubricInputs, seedRubricInputs } from '../../l
 import type { RubricScoreInputs } from '../../lib/rubric';
 import AnnotatableCode from './AnnotatableCode';
 import { ProseHtml } from './prose-html';
-import styles from './grading-view.module.css';
+import { ErrorText } from '../../daylight/ui';
 
 type Block = components['schemas']['Block'];
 type CodeBlock = Extract<Block, { type: 'code' }>;
@@ -78,7 +78,7 @@ export default function GradingForm({
 
   const criteria = findRubricCriteria(blocks);
   const [rubricInputs, setRubricInputs] = useState<RubricScoreInputs>(() =>
-    seedRubricInputs(criteria, initialSubmission.rubricScores),
+    seedRubricInputs(criteria, initialSubmission.rubricScores)
   );
   const [rubricProblems, setRubricProblems] = useState<Record<string, string>>({});
 
@@ -113,13 +113,13 @@ export default function GradingForm({
     if (!parsed.ok) {
       setRubricProblems(parsed.problems);
       setReturnStatus('error');
-      setErrorMessage('Score every criterion before returning — nothing you typed was lost.');
+      setErrorMessage('Score every criterion before you return this. Nothing you typed was lost.');
       return;
     }
     setRubricProblems({});
 
     const annotations = Object.entries(pendingRef.current).flatMap(([blockIndex, list]) =>
-      toGradeAnnotationInputs(list, Number(blockIndex)),
+      toGradeAnnotationInputs(list, Number(blockIndex))
     );
 
     const body: GradeRequest = { rubricScores: parsed.scores, annotations };
@@ -151,17 +151,17 @@ export default function GradingForm({
     // DOM order as before this split existed) below 1024px. See
     // grading-view.module.css's header comment: this screen has no
     // artboard, so the split itself is this task's own judgement call.
-    <div className={styles.layout}>
-      <div className={styles.main}>
-        <div className={styles.body}>
+    <div className="gradegrid">
+      <div className="dl-card">
+        <div className="lessonbody">
           {blocks.map((block, index) => {
             if (block.type === 'prose') {
-              return <ProseHtml key={index} className={styles.prose} html={block.html} />;
+              return <ProseHtml key={index} className="prose" html={block.html} />;
             }
             if (block.type === 'code') {
               const codeBlock = block as AnnotatedCodeBlock;
               return (
-                <div key={index} className={styles.code}>
+                <div key={index} className="codeblock">
                   <AnnotatableCode
                     // Remounts after a successful return so a fresh
                     // initialAnnotations (server ids, nothing pending) replaces
@@ -171,7 +171,11 @@ export default function GradingForm({
                     lang={codeBlock.lang ?? undefined}
                     mode="grade"
                     authorAnnotations={codeBlock.annotations}
-                    initialAnnotations={fromGradedAnnotations(submission.annotations, index, userId)}
+                    initialAnnotations={fromGradedAnnotations(
+                      submission.annotations,
+                      index,
+                      userId
+                    )}
                     onChange={(next) => handleBlockChange(index, next)}
                     originLabel={originLabel}
                   />
@@ -186,28 +190,25 @@ export default function GradingForm({
         </div>
       </div>
 
-      <div className={styles.sidebar}>
+      <div className="dl-card">
         {criteria.length > 0 ? (
-          <section className={styles.rubric} aria-labelledby="grading-rubric-heading">
-            <h2 className={styles.rubricTitle} id="grading-rubric-heading">
-              Rubric
-            </h2>
-            <ul className={styles.rubricList}>
+          <section aria-labelledby="grading-rubric-heading">
+            <h2 id="grading-rubric-heading">Rubric</h2>
+            <ul className="plain">
               {criteria.map((criterion) => {
                 const fieldId = `rubric-${criterion.name.replace(/\s+/g, '-')}`;
                 const problem = rubricProblems[criterion.name];
                 return (
-                  <li key={criterion.name} className={styles.rubricRow}>
-                    <label className={styles.rubricLabel} htmlFor={fieldId}>
-                      <span className={styles.rubricName}>
-                        {criterion.name}
-                        {criterion.track ? <span className={styles.rubricTrack}>{criterion.track}</span> : null}
-                      </span>
-                      <span className={styles.rubricMax}>max {criterion.max}</span>
+                  <li key={criterion.name} className="dl-setting">
+                    <label htmlFor={fieldId}>
+                      {criterion.name}
+                      <small>
+                        Up to {criterion.max} points{criterion.track ? `, ${criterion.track}` : ''}
+                      </small>
                     </label>
                     <input
                       id={fieldId}
-                      className={styles.rubricInput}
+                      className="dl-input numfield"
                       type="number"
                       inputMode="decimal"
                       min={0}
@@ -218,11 +219,7 @@ export default function GradingForm({
                       aria-invalid={problem ? true : undefined}
                       aria-describedby={problem ? `${fieldId}-problem` : undefined}
                     />
-                    {problem ? (
-                      <p className={styles.rubricProblem} id={`${fieldId}-problem`} role="alert">
-                        {problem}
-                      </p>
-                    ) : null}
+                    {problem ? <ErrorText id={`${fieldId}-problem`}>{problem}</ErrorText> : null}
                   </li>
                 );
               })}
@@ -230,22 +227,18 @@ export default function GradingForm({
           </section>
         ) : null}
 
-        <div className={styles.returnControl}>
-          <p className={styles.returnStatus} role="status">
+        <div className="lessonend">
+          <p className="dl-muted small" role="status">
             {returnStatus === 'saving'
               ? 'Returning…'
               : submission.status === 'returned'
                 ? 'Returned to the student.'
-                : 'Not yet returned — the student cannot see any of this until you return it.'}
+                : 'Not returned yet. The student sees none of this until you return it.'}
           </p>
-          {returnStatus === 'error' && errorMessage ? (
-            <p className={styles.returnError} role="alert">
-              {errorMessage}
-            </p>
-          ) : null}
+          {returnStatus === 'error' && errorMessage ? <ErrorText>{errorMessage}</ErrorText> : null}
           <button
             type="button"
-            className={styles.returnButton}
+            className="dl-btn is-primary is-wide"
             onClick={() => void handleReturn()}
             disabled={returnStatus === 'saving'}
             aria-busy={returnStatus === 'saving'}

@@ -1,40 +1,23 @@
-import type { CSSProperties } from 'react';
 import type { LoaderFunctionArgs } from 'react-router';
-import { Link, useLoaderData } from 'react-router';
+import { Link, useLoaderData, useNavigate } from 'react-router';
 import type { CourseDetail, CourseProgressSummary } from '../lib/api';
 import { fetchCourse, fetchCourseProgress } from '../lib/api';
+import { lessonHref, lessonMeta } from '../lib/home';
 import { withAuthRedirect } from '../lib/require-auth';
+import Progress from '../components/Progress';
+import { PageHead } from '../daylight/Shell';
+import { Empty, Icon } from '../daylight/ui';
 import EnrolButton from './EnrolButton';
 import PublishControl from './PublishControl';
 import NotFoundPage from './not-found';
-import styles from './course.module.css';
-
-/*
- * COURSE & SYLLABUS (PL3 wide, P4 narrow). Ported from
- * web/app/courses/[courseSlug]/page.tsx; the markup and this file's
- * reasoning travel unchanged. The two framework swaps: `params` arrives via
- * the loader args instead of a server-component prop, and notFound() — which
- * only exists because Next renders a 404 document server-side — becomes a
- * render of spa/src/pages/not-found.tsx, the file that already stands in for
- * that document inside the shell.
- */
-
-// Track hues are structural only (design §14.1) — a chip border here, a
-// left-edge rule in the table of contents below. Never a text colour,
-// never a fill. The hue name is exactly the `--color-track-*` suffix
-// (tokens.css), so this is a lookup, not a mapping table to maintain.
-function trackAccentStyle(hue: string): CSSProperties {
-  return { '--track-accent': `var(--color-track-${hue})` } as CSSProperties;
-}
 
 export type CourseData =
-  | { course: CourseDetail; progress: CourseProgressSummary | null }
-  | { notFound: true };
+  { course: CourseDetail; progress: CourseProgressSummary | null } | { notFound: true };
 
 export async function courseLoader({ params }: LoaderFunctionArgs): Promise<CourseData> {
   const courseSlug = params.courseSlug ?? '';
   const [course, progress] = await withAuthRedirect(`/courses/${courseSlug}`, () =>
-    Promise.all([fetchCourse(courseSlug), fetchCourseProgress(courseSlug)]),
+    Promise.all([fetchCourse(courseSlug), fetchCourseProgress(courseSlug)])
   );
 
   if (!course) {
@@ -45,117 +28,129 @@ export async function courseLoader({ params }: LoaderFunctionArgs): Promise<Cour
 
 export default function CoursePage() {
   const data = useLoaderData() as CourseData;
-  // `in`, not `.notFound`: the other arm of CourseData has no such property,
-  // and strict mode is right to complain about reaching for it.
+  const navigate = useNavigate();
+
   if ('notFound' in data) {
     return <NotFoundPage />;
   }
   const { course, progress } = data;
 
-  // Keyed by slug, not by module: CourseProgressSummary.lessons is a flat
-  // list across the whole course, same as the join it's read from.
-  const lessonStates = new Map((progress?.lessons ?? []).map((l) => [l.slug, l.state]));
-
-  // Keyed by track key so table-of-contents rows can resolve their track's
-  // hue — a lesson only carries the key, not the hue itself.
-  const trackHues = new Map(course.tracks.map((t) => [t.key, t.hue]));
-
-  // Task E: visibility is shown to whoever can already see this page at
-  // all — a non-owner only ever reaches here for open/restricted (design
-  // §12), so the badge is informational for them too, not owner-exclusive.
-  // 'open' is the unremarkable default state and stays unbadged.
-  const visibilityLabel: Record<string, string> = { restricted: 'Restricted', hidden: 'Hidden — draft' };
+  // Absent progress (anonymous or not enrolled) means no lesson is marked, never "not started".
+  const states = new Map((progress?.lessons ?? []).map((l) => [l.slug, l.state]));
+  const tracks = new Map(course.tracks.map((t) => [t.key, t.name]));
+  const lessons = course.modules.flatMap((mod) => mod.lessons);
+  const next = lessons.find((l) => states.get(l.slug) !== 'complete') ?? null;
+  const enrol = (
+    <EnrolButton
+      key={String(course.enrolled)}
+      courseSlug={course.slug}
+      courseTitle={course.title}
+      enrolled={course.enrolled}
+    />
+  );
+  const started = (progress?.completedLessons ?? 0) > 0;
 
   return (
-    <div className={styles.page}>
-      <div className={styles.titleRow}>
-        <h1 className={styles.title}>{course.title}</h1>
-        {course.visibility !== 'open' ? (
-          <span className={styles.visibilityBadge} data-visibility={course.visibility}>
-            {visibilityLabel[course.visibility]}
-          </span>
+    <>
+      <PageHead
+        title={course.title}
+        sub={course.subtitle ?? undefined}
+        back={{ label: 'Back to catalog', onClick: () => void navigate('/') }}
+        aside={course.enrolled ? enrol : null}
+      >
+        {course.enrolled && next ? (
+          <Link className="dl-btn is-primary" to={lessonHref(course.slug, next.slug)}>
+            {started ? 'Resume' : 'Start course'}
+          </Link>
         ) : null}
-      </div>
-      {course.subtitle ? <p className={styles.subtitle}>{course.subtitle}</p> : null}
-      {course.description ? <p className={styles.description}>{course.description}</p> : null}
+        {course.enrolled ? null : enrol}
+      </PageHead>
 
-      <div className={styles.actions}>
-        <EnrolButton courseSlug={course.slug} enrolled={course.enrolled} />
-        {course.canPublish ? <PublishControl courseSlug={course.slug} visibility={course.visibility} /> : null}
-      </div>
-
-      {progress && progress.totalLessons > 0 ? (
-        <div className={styles.progressSummary}>
-          <div className={styles.progressText}>
-            <span className={styles.progressLabel}>Progress</span>
-            <span className={styles.progressValue}>
-              {progress.completedLessons} / {progress.totalLessons} lessons complete ({progress.percent}%)
-            </span>
-          </div>
-          <div
-            className={styles.progressBar}
-            role="img"
-            aria-label={`${progress.percent} percent of lessons complete`}
-          >
-            <div className={styles.progressBarFill} style={{ width: `${progress.percent}%` }} />
-          </div>
-        </div>
+      {course.description || course.tracks.length > 0 || (progress && progress.totalLessons > 0) ? (
+        <section className="dl-card about" aria-label="About this course">
+          {progress && progress.totalLessons > 0 ? (
+            <div>
+              <Progress percent={progress.percent} />
+              <p className="dl-muted small">
+                {progress.completedLessons} of {progress.totalLessons} lessons complete,{' '}
+                {progress.percent}%
+              </p>
+            </div>
+          ) : null}
+          {course.description ? <p>{course.description}</p> : null}
+          {course.tracks.length > 0 ? (
+            <ul className="chips" aria-label="Tracks">
+              {course.tracks.map((track) => (
+                <li key={track.key} className="dl-tag" title={track.blurb ?? undefined}>
+                  {track.name}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
       ) : null}
 
-      {course.tracks.length > 0 ? (
-        <ul className={styles.tracks}>
-          {course.tracks.map((track) => (
-            <li
-              key={track.key}
-              className={styles.track}
-              style={trackAccentStyle(track.hue)}
-              title={track.blurb ?? undefined}
-            >
-              {track.name}
-            </li>
-          ))}
-        </ul>
+      {course.canPublish ? (
+        <section className="dl-card" aria-label="Who can see this course">
+          <PublishControl courseSlug={course.slug} visibility={course.visibility} />
+        </section>
       ) : null}
 
       {course.modules.length === 0 ? (
-        <p className={styles.empty}>No modules yet.</p>
+        <Empty icon="book" title="No modules yet" />
       ) : (
-        <ol className={styles.moduleList}>
-          {course.modules.map((mod) => (
+        <ol className="plain dl-stack">
+          {course.modules.map((mod, index) => (
             <li key={mod.key}>
-              <h2 className={styles.moduleTitle}>{mod.title}</h2>
-              {mod.lessons.length === 0 ? (
-                <p className={styles.empty}>No lessons yet.</p>
-              ) : (
-                <ul className={styles.lessonList}>
-                  {mod.lessons.map((lesson) => {
-                    const complete = lessonStates.get(lesson.slug) === 'complete';
-                    const hue = lesson.track ? trackHues.get(lesson.track) : undefined;
-                    return (
-                      <li key={lesson.slug}>
-                        <Link
-                          to={`/courses/${encodeURIComponent(course.slug)}/lessons/${encodeURIComponent(lesson.slug)}`}
-                          className={styles.lessonRow}
-                          data-complete={complete ? 'true' : undefined}
-                          data-track={hue ? 'true' : undefined}
-                          style={hue ? trackAccentStyle(hue) : undefined}
-                        >
-                          <span className={styles.lessonTitle}>{lesson.title}</span>
-                          <span className={styles.lessonMeta}>
-                            {lesson.kind !== 'lesson' ? <span>{lesson.kind}</span> : null}
-                            {lesson.estimateMinutes !== null ? <span>{lesson.estimateMinutes} min</span> : null}
-                            {complete ? <span className={styles.lessonDone}>Done</span> : null}
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              <section className="dl-card" aria-label={mod.title}>
+                <h2>{mod.title}</h2>
+                <p className="dl-muted small">
+                  Module {index + 1} of {course.modules.length}
+                </p>
+                {mod.lessons.length === 0 ? (
+                  <p className="dl-muted">No lessons yet.</p>
+                ) : (
+                  <ul className="plain">
+                    {mod.lessons.map((lesson) => {
+                      const complete = states.get(lesson.slug) === 'complete';
+                      const track = lesson.track ? tracks.get(lesson.track) : undefined;
+                      return (
+                        <li key={lesson.slug} className="rowitem">
+                          <Link
+                            to={lessonHref(course.slug, lesson.slug)}
+                            className="dl-row"
+                            data-complete={complete ? 'true' : undefined}
+                          >
+                            <span className="numtile" aria-hidden="true">
+                              {complete ? (
+                                <Icon name="check" size={20} />
+                              ) : (
+                                lessons.indexOf(lesson) + 1
+                              )}
+                            </span>
+                            <span className="grow">
+                              <b>{lesson.title}</b>
+                              <small>
+                                {lessonMeta(lesson)}
+                                {track ? `, ${track}` : ''}
+                              </small>
+                            </span>
+                            {complete ? <span className="dl-muted">Done</span> : null}
+                            {course.enrolled && lesson === next ? (
+                              <span className="dl-tag is-accent">Next</span>
+                            ) : null}
+                            <Icon name="right" size={20} />
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
             </li>
           ))}
         </ol>
       )}
-    </div>
+    </>
   );
 }

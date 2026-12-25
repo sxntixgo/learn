@@ -1,10 +1,9 @@
 import { useLoaderData } from 'react-router';
-import type { CourseManageSummary } from '../lib/api';
-import { fetchIsAdmin, fetchManageableCourses } from '../lib/api';
+import type { AdminUser, CourseManageSummary } from '../lib/api';
+import { fetchAdminUsers, fetchIsAdmin, fetchManageableCourses } from '../lib/api';
 import { withAuthRedirect } from '../lib/require-auth';
-import AdminNav from './AdminNav';
 import CourseManageCard from './CourseManageCard';
-import styles from './courses.module.css';
+import { Empty } from '../daylight/ui';
 
 /*
  * The admin/teacher course-management screen (design §5's "Publish / set
@@ -35,40 +34,40 @@ import styles from './courses.module.css';
  * owns a course they see here should not be shown a control the API will
  * only ever 403.
  */
-export type AdminCoursesData = { courses: CourseManageSummary[]; isAdmin: boolean };
+export type AdminCoursesData = {
+  courses: CourseManageSummary[];
+  isAdmin: boolean;
+  people: AdminUser[];
+};
 
 export async function adminCoursesLoader(): Promise<AdminCoursesData> {
   const [courses, isAdmin] = await withAuthRedirect('/admin/courses', () =>
-    Promise.all([fetchManageableCourses(), fetchIsAdmin()]),
+    Promise.all([fetchManageableCourses(), fetchIsAdmin()])
   );
-  return { courses, isAdmin };
+  // The names for the Owner menu. Only an admin may hand a course over, and only an admin may list people.
+  const people = isAdmin
+    ? await withAuthRedirect('/admin/courses', () => fetchAdminUsers(200))
+    : [];
+  return { courses, isAdmin, people };
 }
 
 export default function AdminCoursesPage() {
-  const { courses, isAdmin } = useLoaderData() as AdminCoursesData;
+  const { courses, isAdmin, people } = useLoaderData() as AdminCoursesData;
 
-  return (
-    <div className={styles.page}>
-      <AdminNav current="/admin/courses" />
-      <div className={styles.heading}>
-        <h1 className={styles.title}>Courses</h1>
-        <span className={styles.adminBadge}>Admin</span>
-      </div>
-      <p className={styles.intro}>
+  return courses.length === 0 ? (
+    <Empty icon="cards" title={isAdmin ? 'No courses yet' : 'You do not own any courses yet'}>
+      {isAdmin ? 'Import one to get started.' : null}
+    </Empty>
+  ) : (
+    <>
+      <p className="dl-muted">
         {isAdmin
-          ? 'Every course on this instance. A freshly-imported course lands hidden with no owner — publish it, or hand it to a teacher, below.'
-          : 'Every course you own. Publish one to make it visible in the catalog, or restrict it to invited students.'}
+          ? 'A new course starts as a draft without an owner. Give it to a teacher, or open it to everyone.'
+          : 'The courses you own.'}
       </p>
-
-      {courses.length === 0 ? (
-        <p className={styles.empty}>{isAdmin ? 'No courses yet.' : 'You do not own any courses yet.'}</p>
-      ) : (
-        <ul className={styles.list}>
-          {courses.map((course) => (
-            <CourseManageCard key={course.slug} course={course} isAdmin={isAdmin} />
-          ))}
-        </ul>
-      )}
-    </div>
+      {courses.map((course) => (
+        <CourseManageCard key={course.slug} course={course} isAdmin={isAdmin} people={people} />
+      ))}
+    </>
   );
 }

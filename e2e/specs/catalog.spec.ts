@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
 import { E2E_COURSE_TAG } from '../fixtures.ts';
 import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
@@ -86,7 +93,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.goto(`/login?next=${encodeURIComponent('/')}`);
-  await page.getByLabel('Email').fill(fixtures.viewportUser.email);
+  await page.getByLabel('Username').fill(fixtures.viewportUser.email);
   await page.getByLabel('Password').fill(fixtures.viewportUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/$/);
@@ -99,7 +106,7 @@ async function withCatalog<T>(
   baseURL: string | undefined,
   viewport: { width: number; height: number },
   run: (page: Page) => Promise<T>,
-  path = '/',
+  path = '/'
 ): Promise<T> {
   const context = await browser.newContext({ baseURL, storageState: catalogState, viewport });
   try {
@@ -119,7 +126,10 @@ async function withCatalog<T>(
  * zero width — precisely what a mis-specified grid column does. So both:
  * visible AND a real box.
  */
-async function expectRendered(locator: Locator, label: string): Promise<{ x: number; y: number; width: number; height: number }> {
+async function expectRendered(
+  locator: Locator,
+  label: string
+): Promise<{ x: number; y: number; width: number; height: number }> {
   await expect(locator, `${label} is not visible`).toBeVisible();
   const box = await locator.boundingBox();
   expect(box, `${label} has no bounding box`).not.toBeNull();
@@ -131,7 +141,10 @@ async function expectRendered(locator: Locator, label: string): Promise<{ x: num
 for (const { name, width, height } of WIDTHS) {
   const tier = tierOf(width);
 
-  test(`every M2 element renders at ${width} (${name}, ${tier} tier)`, async ({ browser, baseURL }) => {
+  test(`every M2 element renders at ${width} (${name}, ${tier} tier)`, async ({
+    browser,
+    baseURL,
+  }) => {
     await withCatalog(browser, baseURL, { width, height }, async (page) => {
       // ---- THE DELIVERABLE: no progress banner, at this width, in this
       // theme's default. "Where you left off" is Home's region name
@@ -148,72 +161,65 @@ for (const { name, width, height } of WIDTHS) {
       // chip per tag actually present on the returned courses.
       const filters = page.getByRole('navigation', { name: 'Filter by tag' });
       await expectRendered(filters, 'the filter row');
-      await expectRendered(filters.getByRole('link', { name: 'All courses' }), 'the "All courses" filter');
-      await expectRendered(filters.getByRole('link', { name: E2E_COURSE_TAG, exact: true }), 'the seeded tag filter');
+      await expectRendered(
+        filters.getByRole('link', { name: 'All courses' }),
+        'the "All courses" filter'
+      );
+      await expectRendered(
+        filters.getByRole('link', { name: E2E_COURSE_TAG, exact: true }),
+        'the seeded tag filter'
+      );
 
       // ---- The course list itself: at least the seeded course, rendered
       // exactly once (a CSS-hidden per-tier duplicate would satisfy a bare
       // toBeVisible() but put the title in the page twice for a screen
       // reader).
       await expect(page.getByRole('heading', { name: 'E2E Course', level: 2 })).toHaveCount(1);
-      await expectRendered(page.getByRole('link', { name: /E2E Course/ }).first(), 'the seeded course card');
+      await expectRendered(
+        page.getByRole('link', { name: /E2E Course/ }).first(),
+        'the seeded course card'
+      );
 
       // ---- And the page fits its viewport. 375 is where this fails first.
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       );
       expect(overflow, 'the page scrolls horizontally').toBeLessThanOrEqual(1);
-    });
-  });
-
-  test(`the ${tier} tier's Catalog column at ${width}`, async ({ browser, baseURL }) => {
-    await withCatalog(browser, baseURL, { width, height }, async (page) => {
-      // Measured, not read off the stylesheet: page.module.css caps the
-      // narrow column at 60ch and widens it to 1160px at 1024px+. Asserting
-      // the RENDERED width (rather than trusting the source CSS) is what
-      // would have caught the 1024px boundary being wired to the old 768px
-      // literal, the exact class of bug artboard-spec §3 warns about.
-      //
-      // `main > div`, not `main`: the shell wraps every route in the one
-      // <main> (app/_shell/Shell.tsx) and this page's own top-level element
-      // is a <div> (Phase 6's landmark-duplication fix removed the second,
-      // nested <main> this used to be) — its only child, so this selects
-      // Catalog's own content column rather than the shell's full-bleed one.
-      const main = page.locator('main > div');
-      const box = await expectRendered(main, 'the catalog main column');
-
-      if (tier === 'narrow') {
-        expect(box.width, 'narrow column is unexpectedly wide').toBeLessThan(700);
-      } else {
-        expect(box.width, 'wide column did not widen past the narrow cap').toBeGreaterThan(750);
-      }
     });
   });
 }
 
 test('selecting a tag keeps the courses that carry it', async ({ browser, baseURL }) => {
-  await withCatalog(browser, baseURL, { width: 1440, height: 900 }, async (page) => {
-    const filters = page.getByRole('navigation', { name: 'Filter by tag' });
-    const chip = filters.getByRole('link', { name: E2E_COURSE_TAG, exact: true });
-    await expect(chip).toHaveAttribute('data-active', 'false');
+  await withCatalog(
+    browser,
+    baseURL,
+    { width: 1440, height: 900 },
+    async (page) => {
+      const filters = page.getByRole('navigation', { name: 'Filter by tag' });
+      const chip = filters.getByRole('link', { name: E2E_COURSE_TAG, exact: true });
+      await expect(chip).toHaveAttribute('data-active', 'false');
 
-    await chip.click();
-    await expect(page).toHaveURL(new RegExp(`\\?tag=${E2E_COURSE_TAG}$`));
-    await expect(page.getByRole('heading', { name: 'Catalog', level: 1 })).toBeVisible();
+      await chip.click();
+      await expect(page).toHaveURL(new RegExp(`\\?tag=${E2E_COURSE_TAG}$`));
+      await expect(page.getByRole('heading', { name: 'Catalog', level: 1 })).toBeVisible();
 
-    // Still there — it carries the tag we just selected.
-    await expect(page.getByRole('heading', { name: 'E2E Course', level: 2 })).toBeVisible();
-    // And the chip now marks itself the active one (border + weight, design
-    // §14.2's "gold is structural only, never a fill" — data-active carries
-    // the state, not a colour alone).
-    await expect(filters.getByRole('link', { name: E2E_COURSE_TAG, exact: true })).toHaveAttribute(
-      'data-active',
-      'true',
-    );
-  }, '/');
+      // Still there — it carries the tag we just selected.
+      await expect(page.getByRole('heading', { name: 'E2E Course', level: 2 })).toBeVisible();
+      // And the chip now marks itself the active one (border + weight, design
+      // §14.2's "gold is structural only, never a fill" — data-active carries
+      // the state, not a colour alone).
+      await expect(
+        filters.getByRole('link', { name: E2E_COURSE_TAG, exact: true })
+      ).toHaveAttribute('data-active', 'true');
+    },
+    '/'
+  );
 });
 
-test('a tag no course carries narrows the list to a dedicated empty state', async ({ browser, baseURL }) => {
+test('a tag no course carries narrows the list to a dedicated empty state', async ({
+  browser,
+  baseURL,
+}) => {
   await withCatalog(
     browser,
     baseURL,
@@ -223,9 +229,9 @@ test('a tag no course carries narrows the list to a dedicated empty state', asyn
       // Distinct from "No courses yet." (courses.length === 0) — this is
       // "courses exist, none carry THIS tag", and the two must not read the
       // same to someone who cannot see which one is true.
-      await expect(page.getByText('No courses match this filter.')).toBeVisible();
-      await expect(page.getByText('No courses yet.')).toHaveCount(0);
+      await expect(page.getByText('No courses with this tag')).toBeVisible();
+      await expect(page.getByText('No courses yet')).toHaveCount(0);
     },
-    '/?tag=not-a-real-tag-e2e',
+    '/?tag=not-a-real-tag-e2e'
   );
 });

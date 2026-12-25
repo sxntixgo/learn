@@ -1,4 +1,3 @@
-
 /*
  * The contribution heatmap (design §10).
  *
@@ -25,7 +24,6 @@ import { useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { HeatmapDay } from '../lib/api';
 import { LABELLED_WEEKDAY_ROWS, WEEKDAY_ROWS, buildHeatmapWeeks } from '../lib/heatmap';
-import styles from './heatmap.module.css';
 
 // FIVE levels, 0..4 — not 0..5. tokens.css's --color-heat-5 was a deprecated
 // alias of --color-heat-4 kept only because this file still had a
@@ -55,7 +53,7 @@ export default function Heatmap({ days, maxCount }: HeatmapProps) {
   );
 
   if (weeks.length === 0) {
-    return <p className={styles.empty}>No activity recorded yet.</p>;
+    return <p className="dl-muted">No activity recorded yet.</p>;
   }
 
   /** Roving tabindex + arrow keys: one tab stop for a 371-cell grid. */
@@ -79,40 +77,37 @@ export default function Heatmap({ days, maxCount }: HeatmapProps) {
 
   const scaleLabel =
     maxCount > 0
-      ? `Colour scale: no activity, then five steps of increasing activity up to ${maxCount} on the busiest day.`
-      : 'Colour scale: no activity, then five steps of increasing activity.';
+      ? `Colour scale: no activity, then four steps of increasing activity up to ${maxCount} on the busiest day.`
+      : 'Colour scale: no activity, then four steps of increasing activity.';
 
   return (
-    <figure className={styles.figure}>
-      <figcaption className={styles.caption}>
-        Activity, last {weeks.length} weeks
-        <span className={styles.captionHint}> — scroll back, or use the arrow keys</span>
+    <figure className="heatmap">
+      <figcaption className="dl-muted small">
+        Last {weeks.length} weeks. Pick a day to see how much you did.
       </figcaption>
 
-      <div className={styles.scroller}>
-        <div className={styles.rail}>
-          <div className={styles.monthStrip} aria-hidden="true">
-            <span className={styles.monthSpacer} />
+      <div className="hm-scroll">
+        <div className="hm-rail">
+          <div className="hm-months" aria-hidden="true">
+            <span />
             {weeks.map((week) => (
-              <span key={week.startDate} className={styles.monthCell}>
-                {week.monthLabel}
-              </span>
+              <span key={week.startDate}>{week.monthLabel}</span>
             ))}
           </div>
 
-          <table className={styles.grid} role="grid" aria-label={`Activity heatmap, ${weeks.length} weeks ending today`}>
+          <table role="grid" aria-label={`Activity heatmap, ${weeks.length} weeks ending today`}>
             <tbody onKeyDown={onKeyDown}>
               {WEEKDAY_ROWS.map((weekday, row) => (
                 <tr key={weekday}>
-                  <th scope="row" className={styles.weekdayHead}>
-                    <span className={LABELLED_WEEKDAY_ROWS.has(weekday) ? styles.weekdayText : styles.srOnly}>
+                  <th scope="row" className="hm-day">
+                    <span className={LABELLED_WEEKDAY_ROWS.has(weekday) ? undefined : 'dl-sr'}>
                       {LABELLED_WEEKDAY_ROWS.has(weekday) ? weekday.slice(0, 3) : weekday}
                     </span>
                   </th>
                   {weeks.map((week) => {
                     const cell = week.cells[row];
                     if (!cell) {
-                      return <td key={week.startDate} className={styles.pad} aria-hidden="true" />;
+                      return <td key={week.startDate} aria-hidden="true" />;
                     }
                     return (
                       <td
@@ -121,7 +116,6 @@ export default function Heatmap({ days, maxCount }: HeatmapProps) {
                           if (node) cellRefs.current.set(cell.date, node);
                           else cellRefs.current.delete(cell.date);
                         }}
-                        className={styles.cell}
                         data-level={cell.level}
                         data-today={cell.date === todayKey ? 'true' : undefined}
                         tabIndex={cell.date === selected ? 0 : -1}
@@ -134,7 +128,7 @@ export default function Heatmap({ days, maxCount }: HeatmapProps) {
                         }}
                         onFocus={() => setSelected(cell.date)}
                       >
-                        <span className={styles.swatch} />
+                        <span />
                       </td>
                     );
                   })}
@@ -145,20 +139,16 @@ export default function Heatmap({ days, maxCount }: HeatmapProps) {
         </div>
       </div>
 
-      <p className={styles.readout} role="status">
+      <p className="hm-readout" role="status">
         {selectedCell?.label ?? ''}
       </p>
 
-      <div className={styles.legend} role="img" aria-label={scaleLabel}>
-        <span className={styles.legendText} aria-hidden="true">
-          None
-        </span>
+      <div className="hm-legend" role="img" aria-label={scaleLabel}>
+        <span aria-hidden="true">None</span>
         {LEVELS.map((level) => (
-          <span key={level} className={styles.legendSwatch} data-level={level} aria-hidden="true" />
+          <i key={level} data-level={level} aria-hidden="true" />
         ))}
-        <span className={styles.legendText} aria-hidden="true">
-          More
-        </span>
+        <span aria-hidden="true">More</span>
       </div>
     </figure>
   );

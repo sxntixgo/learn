@@ -1,4 +1,3 @@
-
 /*
  * Choosing a picture (design §11.1).
  *
@@ -24,17 +23,23 @@ import { AVATAR_ACCEPT } from '../lib/avatar';
 import { removeAvatar, uploadAvatar } from '../lib/api';
 
 async function uploadAvatarAction(
-  formData: FormData,
+  formData: FormData
 ): Promise<{ ok: true; avatar: ProfileAvatar } | { ok: false; message: string }> {
   const file = formData.get('avatar');
   if (!(file instanceof File) || file.size === 0) {
     return { ok: false, message: 'Choose an image first.' };
   }
   try {
-    const avatar = await uploadAvatar(await file.arrayBuffer(), file.type || 'application/octet-stream');
+    const avatar = await uploadAvatar(
+      await file.arrayBuffer(),
+      file.type || 'application/octet-stream'
+    );
     return { ok: true, avatar };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : 'Could not upload that image.' };
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Could not upload that image.',
+    };
   }
 }
 
@@ -43,10 +48,14 @@ async function removeAvatarAction(): Promise<{ ok: true } | { ok: false; message
     await removeAvatar();
     return { ok: true };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : 'Could not remove your avatar.' };
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Could not remove your avatar.',
+    };
   }
 }
-import styles from './settings.module.css';
+import { ErrorText } from '../daylight/ui';
+import { useToast } from '../components/Toast';
 
 export interface AvatarFormProps {
   avatar: ProfileAvatar;
@@ -58,7 +67,7 @@ export default function AvatarForm({ avatar: initial }: AvatarFormProps) {
   const [avatar, setAvatar] = useState<ProfileAvatar>(initial);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
 
   // One effect for the last preview still outstanding when this unmounts;
@@ -87,7 +96,6 @@ export default function AvatarForm({ avatar: initial }: AvatarFormProps) {
   /** Choosing a file from the picker: a new preview, and a clean slate. */
   function choose(file: File | undefined) {
     setError(null);
-    setMessage(null);
     setPreviewFile(file);
   }
 
@@ -96,7 +104,6 @@ export default function AvatarForm({ avatar: initial }: AvatarFormProps) {
     if (isPending) return;
     const form = new FormData(event.currentTarget);
     setError(null);
-    setMessage(null);
 
     startTransition(async () => {
       const result = await uploadAvatarAction(form);
@@ -112,7 +119,7 @@ export default function AvatarForm({ avatar: initial }: AvatarFormProps) {
       }
       setAvatar(result.avatar);
       setPreviewFile(undefined);
-      setMessage('Your picture has been updated.');
+      toast('Picture saved');
       // The shell and the public page both draw this face.
       revalidate();
     });
@@ -121,7 +128,6 @@ export default function AvatarForm({ avatar: initial }: AvatarFormProps) {
   function remove() {
     if (isPending) return;
     setError(null);
-    setMessage(null);
     startTransition(async () => {
       const result = await removeAvatarAction();
       if (!result.ok) {
@@ -130,28 +136,23 @@ export default function AvatarForm({ avatar: initial }: AvatarFormProps) {
       }
       setAvatar({ kind: 'identicon', seed: avatar.seed });
       setPreviewFile(undefined);
-      setMessage('Your picture has been removed.');
+      toast('Picture removed');
       revalidate();
     });
   }
 
   return (
-    <form className={styles.avatarForm} onSubmit={submit}>
-      <div className={styles.avatarRow}>
-        {preview ? (
-          // A local object URL for the file just chosen — nothing to
-          // optimise and nothing to fetch.
-          <img className={styles.avatarPreview} src={preview} width={64} height={64} alt="" />
-        ) : (
-          <Avatar avatar={avatar} size={64} label={null} />
-        )}
-
-        <div className={styles.avatarControls}>
-          <label className={styles.avatarLabel} htmlFor="avatar">
-            Profile picture
-          </label>
+    <form className="avatarform" onSubmit={submit}>
+      {preview ? (
+        <img className="avatar" src={preview} width={72} height={72} alt="" />
+      ) : (
+        <Avatar avatar={avatar} size={72} label={null} />
+      )}
+      <div className="grow stack8">
+        <div className="dl-field">
+          <label htmlFor="avatar">Profile picture</label>
           <input
-            className={styles.avatarInput}
+            className="dl-input fileinput"
             ref={inputRef}
             id="avatar"
             name="avatar"
@@ -159,28 +160,28 @@ export default function AvatarForm({ avatar: initial }: AvatarFormProps) {
             accept={AVATAR_ACCEPT}
             onChange={(event) => choose(event.currentTarget.files?.[0])}
             disabled={isPending}
+            aria-describedby="avatar-hint"
           />
-          <p className={styles.avatarHint}>
-            JPEG, PNG or WebP, up to 2 MB. It will be resized to a 256-pixel square, and any camera or location
-            information the file carries is removed.
-          </p>
-
-          <div className={styles.avatarButtons}>
-            <button className={styles.save} type="submit" disabled={isPending || preview === null}>
-              {isPending ? 'Saving…' : 'Save picture'}
-            </button>
-            {avatar.kind === 'upload' ? (
-              <button className={styles.secondary} type="button" onClick={remove} disabled={isPending}>
-                Use my identicon instead
-              </button>
-            ) : null}
-          </div>
+          <span className="dl-hint" id="avatar-hint">
+            JPEG, PNG or WebP, up to 2 MB. Camera and location details in the file are removed.
+          </span>
         </div>
+        <div className="chips">
+          <button
+            className="dl-btn is-primary"
+            type="submit"
+            disabled={isPending || preview === null}
+          >
+            {isPending ? 'Saving…' : 'Save picture'}
+          </button>
+          {avatar.kind === 'upload' ? (
+            <button className="dl-btn" type="button" onClick={remove} disabled={isPending}>
+              Use my identicon instead
+            </button>
+          ) : null}
+        </div>
+        {error ? <ErrorText>{error}</ErrorText> : null}
       </div>
-
-      <p aria-live="polite" className={error ? styles.error : styles.saved}>
-        {error ?? message ?? ''}
-      </p>
     </form>
   );
 }

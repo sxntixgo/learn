@@ -14,11 +14,13 @@ import type { E2eFixtures } from '../fixtures.ts';
  * and publishes `fixtures.unownedCourseSlug` — hidden and ownerless, exactly
  * as a fresh import leaves it — the one path this whole task exists to open.
  */
-const fixtures: E2eFixtures = JSON.parse(readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'));
+const fixtures: E2eFixtures = JSON.parse(
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
+);
 
 async function signIn(page: Page, email: string, password: string, next: string) {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Username').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/^(?!.*\/login\?).*$/);
@@ -26,39 +28,26 @@ async function signIn(page: Page, email: string, password: string, next: string)
 
 test.describe.configure({ mode: 'serial' });
 
-test('an admin reaches, and publishes, a hidden unowned course from /admin/courses', async ({ page }) => {
+test('an admin reaches, and publishes, a hidden unowned course from /admin/courses', async ({
+  page,
+}) => {
   await signIn(page, fixtures.adminUser.email, fixtures.adminUser.password, '/admin/courses');
   await expect(page).toHaveURL(/\/admin\/courses$/);
-  await expect(page.getByRole('heading', { name: 'Courses', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible();
 
-  const row = page.getByRole('listitem').filter({ hasText: 'E2E Unowned Course' });
-  await expect(row).toBeVisible();
+  const card = page.getByRole('region', { name: 'E2E Unowned Course' });
+  const visibility = card.getByLabel('Visibility');
+  await expect(visibility).toHaveValue('hidden');
+  await expect(card.getByLabel('Owner')).toHaveValue('');
 
-  // The state that caused this whole task, legible at a glance.
-  await expect(row.getByText('Hidden', { exact: true })).toBeVisible();
-  await expect(row.getByText('No owner', { exact: true })).toBeVisible();
+  // Applies right away; the message says so once the server has it.
+  await visibility.selectOption('open');
+  await expect(page.locator('.dl-toast')).toBeVisible();
 
-  // Admin-only ownership control renders alongside the publish control —
-  // course:ownership:transfer, unlike course:visibility:set, has no teacher
-  // cell (design §5).
-  await expect(row.getByLabel('Owner (user id)')).toBeVisible();
-
-  // Publish it — the same PATCH/idiom the owning-teacher's course page uses
-  // (PublishControl.tsx), reused here rather than reinvented.
-  await row.getByLabel('Visibility').selectOption('open');
-  await row.getByRole('button', { name: 'Save' }).click();
-
-  // The badge is server-rendered from fresh data after router.refresh(), so
-  // waiting for "Hidden" to disappear from this row is what proves the
-  // write actually landed, not just that the request resolved.
-  await expect(row.getByText('Hidden', { exact: true })).toHaveCount(0);
-  await expect(row.getByText('Open', { exact: true })).toBeVisible();
-
-  // And it survives a real reload — not just optimistic client state.
+  // It survives a full reload.
   await page.reload();
-  const reloadedRow = page.getByRole('listitem').filter({ hasText: 'E2E Unowned Course' });
-  await expect(reloadedRow.getByText('Open', { exact: true })).toBeVisible();
-  await expect(reloadedRow.getByText('No owner', { exact: true })).toBeVisible();
+  await expect(card.getByLabel('Visibility')).toHaveValue('open');
+  await expect(card.getByLabel('Owner')).toHaveValue('');
 });
 
 test('a teacher reaches the same screen but never sees ownership transfer', async ({ page }) => {
@@ -68,15 +57,17 @@ test('a teacher reaches the same screen but never sees ownership transfer', asyn
   // The teacher's own course (E2E_COURSE_SLUG, ensureTeacherUser) is theirs
   // to manage; the just-published unowned course is not — course:manage:list
   // scopes a teacher to their own rows only (api-go/internal/courses).
-  await expect(page.getByRole('listitem').filter({ hasText: 'E2E Course' })).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: 'E2E Unowned Course' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'E2E Course' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'E2E Unowned Course' })).toHaveCount(0);
 
   // course:ownership:transfer is admin-only (design §5) — a teacher gets the
   // publish control and nothing else.
-  await expect(page.getByLabel('Owner (user id)')).toHaveCount(0);
+  await expect(page.getByLabel('Owner')).toHaveCount(0);
 });
 
-test('a student gets no admin navigation entry point and no page (404-shaped denial)', async ({ page }) => {
+test('a student gets no admin navigation entry point and no page (404-shaped denial)', async ({
+  page,
+}) => {
   await signIn(page, fixtures.viewportUser.email, fixtures.viewportUser.password, '/');
   await page.goto('/admin/courses');
   // course:manage:list denies a plain student, reported by the API as 404 —

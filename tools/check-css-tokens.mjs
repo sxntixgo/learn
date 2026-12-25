@@ -9,7 +9,7 @@
  * - CSS color functions (rgb(), hsl(), oklch())
  * - Raw font-family declarations
  *
- * Exempts: tokens.css and kitchen-sink pages where raw values are intentional.
+ * Exempts: spa/src/daylight, the shared design system files, which define the tokens.
  */
 
 import fs from 'fs';
@@ -26,15 +26,15 @@ const patterns = {
 };
 
 const messageMap = {
-  hex: 'Hard-coded hex color found. Use a --color-* token instead.',
-  rgb: 'Hard-coded rgb() color found. Use a --color-* token instead.',
-  hsl: 'Hard-coded hsl() color found. Use a --color-* token instead.',
-  oklch: 'Hard-coded oklch() color found. Use a --color-* token instead.',
+  hex: 'Hard-coded hex color found. Use a token from theme.css instead.',
+  rgb: 'Hard-coded rgb() color found. Use a token from theme.css instead.',
+  hsl: 'Hard-coded hsl() color found. Use a token from theme.css instead.',
+  oklch: 'Hard-coded oklch() color found. Use a token from theme.css instead.',
   borderRadius: 'Hard-coded border-radius found. Use a --radius-* token instead.',
 };
 
 function isExempt(filePath) {
-  return filePath.includes('tokens.css') || filePath.includes('kitchen-sink');
+  return filePath.includes('spa/src/daylight/');
 }
 
 function checkCSSFile(filePath) {
@@ -128,8 +128,8 @@ function checkCSSFile(filePath) {
 }
 
 function main() {
-  const cssFiles = globSync('web/**/*.css', {
-    ignore: 'node_modules/**',
+  const cssFiles = globSync('spa/src/**/*.css', {
+    ignore: '**/node_modules/**',
   });
 
   let totalErrors = 0;
@@ -158,9 +158,7 @@ function main() {
     Object.entries(byFile).forEach(([file, errors]) => {
       console.error(`${file}`);
       errors.forEach((err) => {
-        console.error(
-          `  ${err.line}:${err.column}  ✖  ${err.message}`
-        );
+        console.error(`  ${err.line}:${err.column}  ✖  ${err.message}`);
         console.error(`     Value: ${err.value}`);
       });
     });

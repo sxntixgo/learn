@@ -31,20 +31,24 @@ import type { E2eFixtures } from '../fixtures.ts';
  * the flake merely usually got, so the condition is deterministic: it fails
  * every run without the fix and passes every run with it.
  */
-const fixtures: E2eFixtures = JSON.parse(readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'));
+const fixtures: E2eFixtures = JSON.parse(
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
+);
 const LESSON = `/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`;
 
 test.describe.configure({ mode: 'serial' });
 
 async function signIn(page: Page, next: string) {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel('Email').fill(fixtures.feedUser.email);
+  await page.getByLabel('Username').fill(fixtures.feedUser.email);
   await page.getByLabel('Password').fill(fixtures.feedUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/^(?!.*\/login).*$/);
 }
 
-test('the dashboard shows the completion immediately, even when it was already prefetched', async ({ page }) => {
+test('the dashboard shows the completion immediately, even when it was already prefetched', async ({
+  page,
+}) => {
   await signIn(page, LESSON);
   await expect(page.getByRole('heading', { name: 'Getting started', level: 1 })).toBeVisible();
 
@@ -66,10 +70,12 @@ test('the dashboard shows the completion immediately, even when it was already p
   // against the bug, which is exactly how a stale-cache defect survives a
   // test suite.
   await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
-  await expect(page.getByText('Completed “Getting started” in E2E Course')).toBeVisible();
+  await expect(page.getByText('Getting started, E2E Course')).toBeVisible();
 });
 
-test('Home is the merged dashboard, and what moved to the profile stayed there', async ({ page }) => {
+test('Home is the merged dashboard, and what moved to the profile stayed there', async ({
+  page,
+}) => {
   /*
    * WHAT THIS ASSERTION IS FOR, AND HOW IT CHANGED.
    *
@@ -96,8 +102,8 @@ test('Home is the merged dashboard, and what moved to the profile stayed there',
   await expect(page).toHaveURL(/\/me$/);
 
   // Every block the M1 artboard draws, top to bottom.
-  await expect(page.getByRole('heading', { name: 'Where you left off' })).toBeAttached();
-  await expect(page.getByText(/Times (shown|are shown) in/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Where you left off' })).toBeVisible();
+  await expect(page.getByText(/^(Exact times|Times)/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Up next' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your courses' })).toBeVisible();
@@ -121,5 +127,5 @@ test('Home is the merged dashboard, and what moved to the profile stayed there',
 
   // And the way back to them, so they are not reachable only by remembering
   // to open a menu.
-  await expect(page.getByRole('link', { name: /on your profile/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Your profile/ })).toBeVisible();
 });

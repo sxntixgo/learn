@@ -30,7 +30,9 @@ describe('summarizeImportCounts', () => {
       courses: { created: 1, updated: 0, skipped: 0, archived: 0 },
       lessons: { created: 3, updated: 2, skipped: 0, archived: 1 },
     });
-    expect(summarizeImportCounts(c)).toBe('1 created course · 3 created, 2 updated, 1 archived lessons');
+    expect(summarizeImportCounts(c)).toBe(
+      '1 created course, 3 created, 2 updated, 1 archived lessons'
+    );
   });
 
   it('names the progression kinds a repo declares (design §9.2, §9.3)', () => {
@@ -38,7 +40,7 @@ describe('summarizeImportCounts', () => {
       degrees: { created: 1, updated: 0, skipped: 0, archived: 0 },
       badges: { created: 0, updated: 2, skipped: 1, archived: 0 },
     });
-    expect(summarizeImportCounts(c)).toBe('1 created degree · 2 updated badges');
+    expect(summarizeImportCounts(c)).toBe('1 created degree, 2 updated badges');
   });
 });
 

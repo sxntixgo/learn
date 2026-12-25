@@ -2,10 +2,11 @@ import { redirect, useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { fetchMeOrNull, fetchOidcConfig } from '../lib/api';
 import type { OidcConfig } from '../lib/api';
-import { ssoErrorMessage, ssoLoginHref } from '../lib/sso';
+import { ssoButtonLabel, ssoErrorMessage, ssoLoginHref } from '../lib/sso';
 import { sanitizeNextPath } from '../lib/next-path';
 import LoginForm from './LoginForm';
-import styles from './login.module.css';
+import AuthCard from '../components/AuthCard';
+import { Note } from '../daylight/ui';
 
 /*
  * The login page (Task C), ported from web/app/login/page.tsx. Must stay
@@ -46,35 +47,35 @@ export async function loginLoader({ request }: LoaderFunctionArgs): Promise<Logi
   if (me) throw redirect(next);
   const sso = await fetchOidcConfig();
 
-  return { next, justDeleted: params.get('deleted') === '1', ssoError: ssoErrorMessage(params.get('sso_error')), sso };
+  return {
+    next,
+    justDeleted: params.get('deleted') === '1',
+    ssoError: ssoErrorMessage(params.get('sso_error')),
+    sso,
+  };
 }
 
 export default function LoginPage() {
   const { next, justDeleted, ssoError, sso } = useLoaderData() as LoginData;
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>Sign in</h1>
+    <AuthCard title="Sign in to Learn App">
       {justDeleted ? (
-        <p className={styles.notice} role="status">
+        <Note tone="ok" role="status">
           Your account has been permanently deleted.
-        </p>
+        </Note>
       ) : null}
-      <p className={styles.intro}>Sign in to browse courses and pick up where you left off.</p>
-      {ssoError ? (
-        <p className={styles.ssoError} role="alert">
-          {ssoError}
-        </p>
-      ) : null}
+      {ssoError ? <Note tone="err">{ssoError}</Note> : null}
       {sso.enabled ? (
         <>
-          <a className={styles.ssoButton} href={ssoLoginHref(next)}>
-            Sign in with {sso.name}
+          <a className="dl-btn is-primary is-large is-wide" href={ssoLoginHref(next)}>
+            {ssoButtonLabel(sso.name)}
           </a>
-          <p className={styles.divider}>or with your password</p>
+          <p className="dl-or">or use a password</p>
         </>
       ) : null}
-      <LoginForm next={next} />
-    </div>
+      <LoginForm next={next} quiet={sso.enabled} />
+      <p className="last">New here? Ask an admin for an invitation.</p>
+    </AuthCard>
   );
 }

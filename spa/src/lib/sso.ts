@@ -18,7 +18,8 @@ const MESSAGES: Record<string, string> = {
   sso_state: 'That sign-in could not be verified. Please try again.',
   sso_failed: 'The sign-in provider did not confirm who you are. Please try again.',
   sso_unverified: 'Your e-mail address is not verified at the sign-in provider.',
-  sso_no_group: 'Your sign-in account is not in a group that may use this site. Ask an administrator to add you.',
+  sso_no_group:
+    'Your sign-in account is not in a group that may use this site. Ask an administrator to add you.',
 };
 
 /** The message for an sso_error code, or null for no code or an unknown one. */
@@ -30,4 +31,10 @@ export function ssoErrorMessage(code: string | null | undefined): string | null 
 /** Where the "Sign in with …" link starts the flow, carrying where to land afterwards. */
 export function ssoLoginHref(next: string): string {
   return next === '/' ? '/auth/sso/login' : `/auth/sso/login?next=${encodeURIComponent(next)}`;
+}
+
+/** The admin names the button. A bare provider name ("authentik") becomes a sentence. */
+export function ssoButtonLabel(name: string | null): string {
+  if (!name) return 'Sign in with single sign-on';
+  return /^(sign|log|continue)\b/i.test(name) ? name : `Sign in with ${name}`;
 }

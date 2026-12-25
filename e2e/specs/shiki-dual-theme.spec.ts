@@ -25,7 +25,7 @@ import type { E2eFixtures } from '../fixtures.ts';
  */
 
 const fixtures: E2eFixtures = JSON.parse(
-  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
 );
 
 const LESSON = `/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`;
@@ -37,7 +37,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.goto(`/login?next=${encodeURIComponent(LESSON)}`);
-  await page.getByLabel('Email').fill(fixtures.viewportUser.email);
+  await page.getByLabel('Username').fill(fixtures.viewportUser.email);
   await page.getByLabel('Password').fill(fixtures.viewportUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(new RegExp(`${LESSON}$`));
@@ -53,7 +53,7 @@ async function getShikiBackgroundColor(
   browser: Browser,
   baseURL: string | undefined,
   osPreference: 'light' | 'dark',
-  explicitTheme: 'light' | 'dark',
+  explicitTheme: 'light' | 'dark'
 ): Promise<string> {
   const context = await browser.newContext({
     baseURL,
@@ -107,7 +107,10 @@ async function getShikiBackgroundColor(
  * Extract the --shiki-* variables from a .shiki element to know what colors
  * we expect at each theme. Also compute their RGB values for comparison.
  */
-async function getShikiTokens(browser: Browser, baseURL: string | undefined): Promise<{
+async function getShikiTokens(
+  browser: Browser,
+  baseURL: string | undefined
+): Promise<{
   lightBgHex: string;
   darkBgHex: string;
   lightBgRgb: string;
@@ -153,7 +156,7 @@ async function getShikiTokens(browser: Browser, baseURL: string | undefined): Pr
 
       if (!lightBgMatch || !darkBgMatch) {
         throw new Error(
-          `shiki tokens not found in style="${style}". Expected --shiki-light-bg and --shiki-dark-bg.`,
+          `shiki tokens not found in style="${style}". Expected --shiki-light-bg and --shiki-dark-bg.`
         );
       }
 
@@ -165,7 +168,10 @@ async function getShikiTokens(browser: Browser, baseURL: string | undefined): Pr
         // Handle both #fff and #ffffff formats
         let normalized = hex.replace('#', '');
         if (normalized.length === 3) {
-          normalized = normalized.split('').map((c) => c + c).join('');
+          normalized = normalized
+            .split('')
+            .map((c) => c + c)
+            .join('');
         }
         const result = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(normalized);
         const [, r, g, b] = result ?? [];

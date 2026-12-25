@@ -18,15 +18,24 @@
 import { useState, useTransition } from 'react';
 import { useRevalidator } from 'react-router';
 import { enrolInCourse, unenrolFromCourse } from '../lib/api';
-import styles from './course.module.css';
+import { ErrorText, Icon, Menu, MenuItem } from '../daylight/ui';
+import { useToast } from '../components/Toast';
+import { useConfirm } from '../components/useConfirm';
 
 export interface EnrolButtonProps {
   courseSlug: string;
+  courseTitle: string;
   enrolled: boolean;
 }
 
-export default function EnrolButton({ courseSlug, enrolled: initialEnrolled }: EnrolButtonProps) {
+export default function EnrolButton({
+  courseSlug,
+  courseTitle,
+  enrolled: initialEnrolled,
+}: EnrolButtonProps) {
   const revalidator = useRevalidator();
+  const toast = useToast();
+  const [ask, dialog] = useConfirm();
   const [isPending, startTransition] = useTransition();
   const [enrolled, setEnrolled] = useState(initialEnrolled);
   const [error, setError] = useState<string | null>(null);
@@ -38,31 +47,63 @@ export default function EnrolButton({ courseSlug, enrolled: initialEnrolled }: E
     const leaving = enrolled;
     startTransition(async () => {
       try {
-        const enrolment = leaving ? await unenrolFromCourse(courseSlug) : await enrolInCourse(courseSlug);
+        const enrolment = leaving
+          ? await unenrolFromCourse(courseSlug)
+          : await enrolInCourse(courseSlug);
         setEnrolled(enrolment.enrolled);
+        toast(leaving ? 'You left the course' : 'You are enrolled');
         revalidator.revalidate();
       } catch (err) {
-        setError(err instanceof Error ? err.message : leaving ? 'Could not leave this course.' : 'Could not enrol in this course.');
+        setError(
+          err instanceof Error
+            ? err.message
+            : leaving
+              ? 'Could not leave this course.'
+              : 'Could not enrol in this course.'
+        );
       }
     });
   }
 
   return (
-    <div className={styles.enrolControl}>
-      <button
-        type="button"
-        className={enrolled ? styles.leaveButton : styles.enrolButton}
-        onClick={handleClick}
-        disabled={isPending}
-        aria-busy={isPending}
-      >
-        {isPending ? '…' : enrolled ? 'Leave course' : 'Enrol'}
-      </button>
-      {error ? (
-        <p className={styles.enrolError} role="alert">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <>
+      {enrolled ? (
+        <Menu
+          label="More for this course"
+          className="dl-iconbtn on-ground"
+          disabled={isPending}
+          items={
+            <MenuItem
+              icon="exit"
+              danger
+              onSelect={() =>
+                ask({
+                  title: 'Leave this course?',
+                  body: `${courseTitle} goes away from Home. You can enrol again later.`,
+                  confirm: 'Leave course',
+                  onYes: handleClick,
+                })
+              }
+            >
+              Leave course
+            </MenuItem>
+          }
+        >
+          <Icon name="more" />
+        </Menu>
+      ) : (
+        <button
+          type="button"
+          className="dl-btn is-primary"
+          onClick={handleClick}
+          disabled={isPending}
+          aria-busy={isPending}
+        >
+          {isPending ? 'Enrolling…' : 'Enrol'}
+        </button>
+      )}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {dialog}
+    </>
   );
 }

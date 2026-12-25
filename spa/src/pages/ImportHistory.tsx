@@ -9,7 +9,13 @@
 import type { ImportRunSummary } from '../lib/api';
 import { formatOccurredAt } from '../lib/activity';
 import { shortSha, statusLabel, summarizeImportCounts } from '../lib/imports';
-import styles from './imports.module.css';
+import { Icon, type IconName } from '../daylight/ui';
+
+const STATUS: Record<ImportRunSummary['status'], { icon: IconName; tone: string }> = {
+  success: { icon: 'check', tone: 'is-ok' },
+  failed: { icon: 'warn', tone: 'is-err' },
+  running: { icon: 'refresh', tone: 'is-idle' },
+};
 
 export interface ImportHistoryProps {
   runs: ImportRunSummary[];
@@ -19,59 +25,46 @@ export interface ImportHistoryProps {
 
 export default function ImportHistory({ runs, timezone }: ImportHistoryProps) {
   if (runs.length === 0) {
-    return <p className={styles.empty}>No imports yet. Run one above and it will show up here.</p>;
+    return <p className="dl-muted">No imports yet.</p>;
   }
-
   return (
-    <ol className={styles.historyList}>
+    <ol className="plain">
       {runs.map((run) => {
         const started = formatOccurredAt(run.startedAt, timezone);
-        const finished = run.finishedAt ? formatOccurredAt(run.finishedAt, timezone) : null;
-
+        const status = STATUS[run.status] ?? STATUS.running;
         return (
-          <li key={run.id} className={styles.historyItem}>
-            <div className={styles.historyHead}>
-              <span className={styles.statusPill} data-status={run.status}>
-                {statusLabel(run.status)}
-              </span>
-              <span className={styles.historySlug}>{run.courseSlug ?? '(manifest not read)'}</span>
-              <time className={styles.historyTime} dateTime={started.iso} title={started.absolute}>
-                {started.absolute}
-              </time>
+          <li key={run.id} className="dl-setting">
+            <div>
+              {run.courseSlug ?? 'Course not read'}
+              {run.repoUrl || run.commitSha ? (
+                <small>
+                  {run.repoUrl}
+                  {run.commitSha ? (
+                    <>
+                      {run.repoUrl ? ' at ' : ''}
+                      <code>{shortSha(run.commitSha)}</code>
+                    </>
+                  ) : null}
+                </small>
+              ) : null}
+              {run.status === 'success' && run.counts ? (
+                <small>{summarizeImportCounts(run.counts)}</small>
+              ) : null}
+              {run.status === 'failed' && run.problems.length > 0 ? (
+                <ul className="bullets small">
+                  {run.problems.map((problem, index) => (
+                    <li key={`${run.id}-problem-${index}`}>{problem}</li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
-
-            <dl className={styles.historyMeta}>
-              {run.repoUrl ? (
-                <div className={styles.historyMetaRow}>
-                  <dt>Repo</dt>
-                  <dd className={styles.historyMetaValue}>{run.repoUrl}</dd>
-                </div>
-              ) : null}
-              {run.commitSha ? (
-                <div className={styles.historyMetaRow}>
-                  <dt>Commit</dt>
-                  <dd className={styles.historyMetaValue}>
-                    <code>{shortSha(run.commitSha)}</code>
-                  </dd>
-                </div>
-              ) : null}
-              <div className={styles.historyMetaRow}>
-                <dt>Finished</dt>
-                <dd className={styles.historyMetaValue}>{finished ? finished.absolute : 'still running'}</dd>
-              </div>
-            </dl>
-
-            {run.status === 'success' && run.counts ? (
-              <p className={styles.historyCounts}>{summarizeImportCounts(run.counts)}</p>
-            ) : null}
-
-            {run.status === 'failed' && run.problems.length > 0 ? (
-              <ul className={styles.historyProblems}>
-                {run.problems.map((problem, index) => (
-                  <li key={`${run.id}-problem-${index}`}>{problem}</li>
-                ))}
-              </ul>
-            ) : null}
+            <time className="dl-muted small" dateTime={started.iso} title={started.absolute}>
+              {started.relative}
+            </time>
+            <span className={`dl-status ${status.tone}`}>
+              <Icon name={status.icon} />
+              {statusLabel(run.status)}
+            </span>
           </li>
         );
       })}

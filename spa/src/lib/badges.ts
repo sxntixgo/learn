@@ -47,9 +47,11 @@ export function describeDegreeProgress(degree: DegreeProgress): string {
   const requiredDone = degree.required.filter((r) => r.completed).length;
   const parts = [`${requiredDone} of ${degree.required.length} required courses`];
   if (degree.electives !== null && degree.electives !== undefined) {
-    parts.push(`${Math.min(degree.electives.completed, degree.electives.choose)} of ${degree.electives.choose} electives`);
+    parts.push(
+      `${Math.min(degree.electives.completed, degree.electives.choose)} of ${degree.electives.choose} electives`
+    );
   }
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 /**

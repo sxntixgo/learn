@@ -15,7 +15,8 @@ import { useState, useTransition } from 'react';
 import { useRevalidator } from 'react-router';
 import type { CourseVisibility } from '../lib/api';
 import { setCourseVisibility } from '../lib/api';
-import styles from './course.module.css';
+import { ErrorText } from '../daylight/ui';
+import { useToast } from '../components/Toast';
 
 export interface PublishControlProps {
   courseSlug: string;
@@ -23,27 +24,33 @@ export interface PublishControlProps {
 }
 
 const OPTIONS: { value: CourseVisibility; label: string }[] = [
-  { value: 'hidden', label: 'Hidden — draft, only you can see it' },
-  { value: 'restricted', label: 'Restricted — listed, invite to enrol' },
-  { value: 'open', label: 'Open — anyone may self-enrol' },
+  { value: 'hidden', label: 'Draft, hidden' },
+  { value: 'restricted', label: 'By invitation' },
+  { value: 'open', label: 'Open to everyone' },
 ];
+
+const HINTS: Record<CourseVisibility, string> = {
+  hidden: 'Only you and admins see it',
+  restricted: 'Everyone sees it, enrolling needs an invitation',
+  open: 'Everyone sees it and can enrol',
+};
 
 export default function PublishControl({ courseSlug, visibility: initial }: PublishControlProps) {
   const revalidator = useRevalidator();
+  const toast = useToast();
   const [isPending, startTransition] = useTransition();
   const [visibility, setVisibility] = useState(initial);
-  const [pendingValue, setPendingValue] = useState<CourseVisibility>(initial);
   const [error, setError] = useState<string | null>(null);
 
-  function handleSave() {
+  function change(next: CourseVisibility) {
     setError(null);
-    if (isPending || pendingValue === visibility) return;
+    if (isPending || next === visibility) return;
     // Captured before the transition: this is the value being saved.
-    const next = pendingValue;
     startTransition(async () => {
       try {
         const updated = await setCourseVisibility(courseSlug, next);
         setVisibility(updated.visibility);
+        toast('Visibility changed');
         revalidator.revalidate();
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not update visibility.');
@@ -60,39 +67,25 @@ export default function PublishControl({ courseSlug, visibility: initial }: Publ
   const selectId = `course-visibility-${courseSlug}`;
 
   return (
-    <div className={styles.publishControl}>
-      <label className={styles.publishLabel} htmlFor={selectId}>
+    <div className="dl-setting">
+      <label htmlFor={selectId}>
         Visibility
+        <small>{HINTS[visibility]}</small>
       </label>
-      <div className={styles.publishRow}>
-        <select
-          id={selectId}
-          className={styles.publishSelect}
-          value={pendingValue}
-          onChange={(e) => setPendingValue(e.target.value as CourseVisibility)}
-          disabled={isPending}
-        >
-          {OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={styles.publishButton}
-          onClick={handleSave}
-          disabled={isPending || pendingValue === visibility}
-          aria-busy={isPending}
-        >
-          {isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-      {error ? (
-        <p className={styles.publishError} role="alert">
-          {error}
-        </p>
-      ) : null}
+      <select
+        id={selectId}
+        className="dl-select"
+        value={visibility}
+        onChange={(e) => change(e.target.value as CourseVisibility)}
+        disabled={isPending}
+      >
+        {OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+      {error ? <ErrorText>{error}</ErrorText> : null}
     </div>
   );
 }

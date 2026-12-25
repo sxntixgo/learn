@@ -11,13 +11,20 @@ import {
 } from '../lib/api';
 import type { ActivityEvent, DegreeProgress, EnrolledCourse } from '../lib/api';
 import { withAuthRedirect } from '../lib/require-auth';
-import { activityThisWeek, pickCurrentCourse, pickDegree, planCourse, type CoursePlan } from '../lib/home';
+import {
+  activityThisWeek,
+  pickCurrentCourse,
+  pickDegree,
+  planCourse,
+  type CoursePlan,
+} from '../lib/home';
 import ActivityFeed from './ActivityFeed';
 import CourseList from './CourseList';
 import DegreePanel from './DegreePanel';
 import ResumeBanner, { type HomeStat } from './ResumeBanner';
 import UpNext from './UpNext';
-import styles from './me.module.css';
+import { PageHead } from '../daylight/Shell';
+import { Icon } from '../daylight/ui';
 
 /**
  * How many events the feed shows.
@@ -99,7 +106,8 @@ export default function HomePage() {
   // resume it is everything you are enrolled in, which is 0 for a new
   // account and 100 for someone who has finished — both true, and neither
   // is the 0 that "no current course" would otherwise print.
-  const percent = current?.percent ?? (lessonsTotal > 0 ? Math.round((lessonsComplete / lessonsTotal) * 100) : 0);
+  const percent =
+    current?.percent ?? (lessonsTotal > 0 ? Math.round((lessonsComplete / lessonsTotal) * 100) : 0);
 
   /*
    * The banner's statistics. M1 draws two (streak, this week) and P2 draws
@@ -115,60 +123,54 @@ export default function HomePage() {
    * badge count at all.
    */
   const stats: HomeStat[] = [
-    { label: 'Streak', value: String(streak), description: `${streak} day${streak === 1 ? '' : 's'} in a row` },
-    { label: 'This week', value: String(weekEvents), description: 'things done in the last seven days' },
-    { label: 'Lessons', value: String(lessonsComplete), description: 'lessons finished across your courses' },
+    {
+      label: 'Day streak',
+      value: String(streak),
+      description: `${streak} day${streak === 1 ? '' : 's'} in a row`,
+    },
+    {
+      label: 'This week',
+      value: String(weekEvents),
+      description: 'things done in the last seven days',
+    },
+    {
+      label: 'Lessons',
+      value: String(lessonsComplete),
+      description: 'lessons finished across your courses',
+    },
   ];
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>Home</h1>
-
+    <>
+      <PageHead title="Home" />
       <ResumeBanner current={current} percent={percent} stats={stats} />
-
-      {/* Unobtrusive by design: a note, not a call to action, and never a picker. */}
-      {timezoneIsDefault ? (
-        <p className={styles.timezoneNote}>
-          Times are shown in UTC because this account has no timezone set, so a late-night session can look like the
-          next day. Setting a timezone on your account moves them to where you actually are.
-        </p>
-      ) : (
-        <p className={styles.timezoneNote}>Times shown in {timezone}.</p>
-      )}
-
-      <div className={styles.band}>
-        <section className={styles.feed} aria-labelledby="feed-heading">
-          <h2 className={styles.sectionTitle} id="feed-heading">
-            Recent activity
-          </h2>
+      <div className="homegrid">
+        <section className="dl-card" aria-labelledby="feed-heading">
+          <h2 id="feed-heading">Recent activity</h2>
           <ActivityFeed events={activity} timezone={timezone} />
+          {activity.length > 0 && timezoneIsDefault ? (
+            <p className="dl-muted small">
+              Exact times are in UTC, because this account has no time zone.
+            </p>
+          ) : null}
         </section>
-
-        {/*
-          * Three grid children, not two: at narrow tier P2 puts Up next
-          * ABOVE the feed and the degree card BELOW it, so wrapping the
-          * latter two in an aside would make that order unreachable. The
-          * areas are named in me.module.css.
-          */}
-        <UpNext lessons={current?.upcoming ?? []} />
-        {degree ? <DegreePanel degree={degree} /> : null}
+        <div className="dl-stack">
+          <UpNext lessons={current?.upcoming ?? []} />
+          {degree ? <DegreePanel degree={degree} /> : null}
+          {me?.hasProfile && me.handle ? (
+            <Link className="dl-card linkcard" to={`/u/${me.handle}`}>
+              <Icon name="person" />
+              <span className="grow">
+                <b>Your profile</b>
+                <small>Badges, degrees and your activity over the year</small>
+              </span>
+              <Icon name="right" size={20} />
+            </Link>
+          ) : null}
+        </div>
       </div>
-
       <CourseList courses={plans} />
-
-      {/*
-       * Where the rest of it went. Badges, degrees and the heatmap are on
-       * the profile, and without this line the only route to them is a menu
-       * the reader has to think to open.
-       */}
-      {me?.hasProfile && me.handle ? (
-        <p className={styles.profileLinkRow}>
-          <Link className={styles.profileLink} to={`/u/${me.handle}`}>
-            Your badges, degrees and activity grid are on your profile
-          </Link>
-        </p>
-      ) : null}
-    </div>
+    </>
   );
 }
 
@@ -216,7 +218,7 @@ async function planEnrolled(enrolled: EnrolledCourse[]): Promise<CoursePlan[]> {
         orNull(() => fetchCourseProgress(course.slug)),
       ]);
       return planCourse(course, detail, progress, UP_NEXT_COUNT);
-    }),
+    })
   );
 }
 

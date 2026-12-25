@@ -23,7 +23,8 @@ import { useState } from 'react';
 import { useRevalidator } from 'react-router';
 import type { AdminUser } from '../lib/api';
 import { setInviteBudget, setUserRole } from '../lib/api';
-import styles from './people.module.css';
+import { useToast } from '../components/Toast';
+import { ErrorText } from '../daylight/ui';
 
 const ROLES = ['student', 'teacher', 'admin'] as const;
 
@@ -34,13 +35,13 @@ export default function PersonCard({ person }: { person: AdminUser }) {
   const [savedBudget, setSavedBudget] = useState(person.inviteBudget);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const toast = useToast();
+  const name = person.displayName ?? (person.handle ? `@${person.handle}` : 'Unnamed account');
 
   async function toggleRole(role: (typeof ROLES)[number], granted: boolean) {
     if (busy) return;
     setBusy(true);
     setError(null);
-    setNote(null);
     let result;
     try {
       result = await setUserRole(person.id, { role, granted });
@@ -58,7 +59,11 @@ export default function PersonCard({ person }: { person: AdminUser }) {
       return;
     }
     setRoles(result.user.roles);
-    setNote(`${granted ? 'Granted' : 'Removed'} ${role}.`);
+    toast(
+      granted
+        ? `${name} is now ${role === 'admin' ? 'an' : 'a'} ${role}`
+        : `${name} is no longer ${role === 'admin' ? 'an' : 'a'} ${role}`
+    );
     revalidator.revalidate();
   }
 
@@ -68,7 +73,6 @@ export default function PersonCard({ person }: { person: AdminUser }) {
     const value = Number(budget);
     setBusy(true);
     setError(null);
-    setNote(null);
     let result;
     try {
       result = await setInviteBudget(person.id, Number.isFinite(value) ? value : -1);
@@ -84,45 +88,54 @@ export default function PersonCard({ person }: { person: AdminUser }) {
     }
     setSavedBudget(result.user.inviteBudget);
     setBudget(String(result.user.inviteBudget));
-    setNote(`Invite budget set to ${result.user.inviteBudget}.`);
+    toast(`${name} can invite ${result.user.inviteBudget} people`);
     revalidator.revalidate();
   }
 
-  const name = person.displayName ?? (person.handle ? `@${person.handle}` : 'Unnamed account');
   const isAdmin = roles.includes('admin');
 
   return (
-    <li className={styles.item}>
-      <div className={styles.itemHead}>
-        <span className={styles.name}>{name}</span>
-        {person.handle ? <span className={styles.handle}>@{person.handle}</span> : null}
-        <span className={styles.email}>{person.email ?? 'no email'}</span>
-      </div>
+    <section className="dl-card" aria-label={name}>
+      <h2>{name}</h2>
+      <p className="dl-muted small">
+        {[
+          person.handle && person.displayName ? `@${person.handle}` : null,
+          person.email ?? 'no email',
+        ]
+          .filter(Boolean)
+          .join(', ')}
+      </p>
 
-      <fieldset className={styles.fieldset} disabled={busy}>
-        <legend className={styles.legend}>Roles</legend>
-        <div className={styles.roleRow}>
+      <div className="dl-setting">
+        <div>Roles</div>
+        <fieldset className="inlineoptions" disabled={busy} aria-label="Roles">
           {ROLES.map((role) => (
-            <label key={role} className={styles.checkLabel}>
+            <label key={role} className="dl-option">
               <input
                 type="checkbox"
+                className="dl-check"
                 checked={roles.includes(role)}
                 onChange={(e) => toggleRole(role, e.target.checked)}
               />
-              <span>{role}</span>
+              {role.charAt(0).toUpperCase() + role.slice(1)}
             </label>
           ))}
-        </div>
-      </fieldset>
+        </fieldset>
+      </div>
 
-      <form className={styles.budgetForm} onSubmit={saveBudget}>
-        <label className={styles.label} htmlFor={`budget-${person.id}`}>
-          Platform-invite budget
+      <form className="dl-setting" onSubmit={saveBudget}>
+        <label htmlFor={`budget-${person.id}`}>
+          Accounts this person may create
+          <small>
+            {isAdmin
+              ? 'An admin has no limit'
+              : 'One comes back when its invitation expires or is revoked'}
+          </small>
         </label>
-        <div className={styles.budgetRow}>
+        <div className="inlineoptions">
           <input
             id={`budget-${person.id}`}
-            className={styles.budgetInput}
+            className="dl-input numfield"
             type="number"
             min={0}
             max={1000}
@@ -130,27 +143,16 @@ export default function PersonCard({ person }: { person: AdminUser }) {
             disabled={busy || isAdmin}
             onChange={(e) => setBudget(e.target.value)}
           />
-          <button className={styles.saveButton} type="submit" disabled={busy || isAdmin || budget === String(savedBudget)}>
+          <button
+            className="dl-btn"
+            type="submit"
+            disabled={busy || isAdmin || budget === String(savedBudget)}
+          >
             Save
           </button>
         </div>
-        <p className={styles.hint}>
-          {isAdmin
-            ? 'An admin’s platform invitations are unlimited (§12), so a budget would mean nothing here.'
-            : 'How many accounts this person may create. Spent on issue, returned if the invitation expires or is revoked.'}
-        </p>
       </form>
-
-      {error !== null ? (
-        <p className={styles.requestError} role="alert">
-          {error}
-        </p>
-      ) : null}
-      {note !== null ? (
-        <p className={styles.note} role="status">
-          {note}
-        </p>
-      ) : null}
-    </li>
+      {error !== null ? <ErrorText>{error}</ErrorText> : null}
+    </section>
   );
 }

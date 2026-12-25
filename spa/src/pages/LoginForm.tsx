@@ -11,7 +11,8 @@
 import { useActionState } from 'react';
 import { login } from '../lib/api';
 import { sanitizeNextPath } from '../lib/next-path';
-import styles from './login.module.css';
+import { Field } from '../components/form';
+import { ErrorText } from '../daylight/ui';
 
 export interface LoginFormState {
   error: string | null;
@@ -19,7 +20,10 @@ export interface LoginFormState {
 
 const INITIAL_STATE: LoginFormState = { error: null };
 
-async function submitLogin(_prevState: LoginFormState, formData: FormData): Promise<LoginFormState> {
+async function submitLogin(
+  _prevState: LoginFormState,
+  formData: FormData
+): Promise<LoginFormState> {
   const email = String(formData.get('email') ?? '');
   const password = String(formData.get('password') ?? '');
   const next = sanitizeNextPath(String(formData.get('next') ?? ''));
@@ -37,52 +41,39 @@ async function submitLogin(_prevState: LoginFormState, formData: FormData): Prom
   }
 }
 
-export default function LoginForm({ next }: { next: string }) {
+export default function LoginForm({ next, quiet }: { next: string; quiet: boolean }) {
   const [state, formAction, pending] = useActionState(submitLogin, INITIAL_STATE);
 
   return (
-    <form action={formAction} className={styles.form}>
+    <form action={formAction}>
       <input type="hidden" name="next" value={next} />
-
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="login-email">
-          Email
-        </label>
-        <input
-          id="login-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          className={styles.input}
-          disabled={pending}
-        />
-      </div>
-
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="login-password">
-          Password
-        </label>
-        <input
-          id="login-password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className={styles.input}
-          disabled={pending}
-        />
-      </div>
-
-      <button type="submit" className={styles.submitButton} disabled={pending} aria-busy={pending}>
+      {/* The server signs in by email address; the label is the one every app of the family uses. */}
+      <Field
+        label="Username"
+        name="email"
+        autoComplete="username"
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        disabled={pending}
+      />
+      <Field
+        label="Password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        required
+        disabled={pending}
+      />
+      {state.error ? <ErrorText>{state.error}</ErrorText> : null}
+      <button
+        type="submit"
+        className={quiet ? 'dl-btn is-large' : 'dl-btn is-primary is-large'}
+        disabled={pending}
+        aria-busy={pending}
+      >
         {pending ? 'Signing in…' : 'Sign in'}
       </button>
-
-      {state.error ? (
-        <p className={styles.error} role="alert">
-          {state.error}
-        </p>
-      ) : null}
     </form>
   );
 }

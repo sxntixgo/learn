@@ -21,7 +21,9 @@ import type { E2eFixtures } from '../fixtures.ts';
 const fixturesPath = new URL('../.fixtures.json', import.meta.url);
 const fixtures: E2eFixtures = JSON.parse(readFileSync(fixturesPath, 'utf8'));
 
-test('register via invite, browse, enrol, read a lesson, complete it, and see it in the feed', async ({ page }) => {
+test('register via invite, browse, enrol, read a lesson, complete it, and see it in the feed', async ({
+  page,
+}) => {
   await test.step('register via invite', async () => {
     await page.goto(fixtures.invite.acceptPath);
 
@@ -46,7 +48,10 @@ test('register via invite, browse, enrol, read a lesson, complete it, and see it
     // accessible-name matching is a substring match — so the unscoped
     // locator resolved to three links and this step is about the
     // DESTINATION, not about whichever route to the catalog is nearest.
-    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Catalog' }).click();
+    await page
+      .getByRole('navigation', { name: 'Primary' })
+      .getByRole('link', { name: 'Catalog' })
+      .click();
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: 'E2E Course' })).toBeVisible();
@@ -60,13 +65,15 @@ test('register via invite, browse, enrol, read a lesson, complete it, and see it
     await expect(page.getByRole('button', { name: 'Enrol' })).toBeVisible();
     await page.getByRole('button', { name: 'Enrol' }).click();
 
-    await expect(page.getByRole('button', { name: 'Leave course' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'More for this course' })).toBeVisible();
   });
 
   await test.step('read the lesson', async () => {
     await page.getByRole('link', { name: /Getting started/ }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}$`));
+    await expect(page).toHaveURL(
+      new RegExp(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}$`)
+    );
     await expect(page.getByRole('heading', { name: 'Getting started', level: 1 })).toBeVisible();
     await expect(page.getByText('hello, e2e')).toBeVisible();
     await expect(page.getByText(/closing paragraph/)).toBeVisible();
@@ -80,10 +87,13 @@ test('register via invite, browse, enrol, read a lesson, complete it, and see it
   });
 
   await test.step('see the event in the feed', async () => {
-    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Home' }).click();
+    await page
+      .getByRole('navigation', { name: 'Primary' })
+      .getByRole('link', { name: 'Home' })
+      .click();
 
     await expect(page).toHaveURL(/\/me$/);
     await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
-    await expect(page.getByText('Completed “Getting started” in E2E Course')).toBeVisible();
+    await expect(page.getByText('Getting started, E2E Course')).toBeVisible();
   });
 });

@@ -43,18 +43,20 @@ function degree(overrides: Partial<DegreeProgress> = {}): DegreeProgress {
 
 describe('describeProgress', () => {
   it('counts in the criterion’s own unit', () => {
-    expect(describeProgress({ current: 3, target: 5, percent: 60, unit: 'lessons' })).toBe('3 of 5 lessons');
+    expect(describeProgress({ current: 3, target: 5, percent: 60, unit: 'lessons' })).toBe(
+      '3 of 5 lessons'
+    );
   });
 
   it('phrases a percentage as a percentage, not as a count of "percents"', () => {
     expect(describeProgress({ current: 62, target: 90, percent: 68, unit: 'percent' })).toBe(
-      '62% of the 90% needed',
+      '62% of the 90% needed'
     );
   });
 
   it('rounds for display — a track score is a real quotient', () => {
     expect(describeProgress({ current: 66.6666, target: 90, percent: 74, unit: 'percent' })).toBe(
-      '67% of the 90% needed',
+      '67% of the 90% needed'
     );
   });
 });
@@ -93,7 +95,7 @@ describe('describeDegreeProgress', () => {
         completed: 1,
       },
     });
-    expect(describeDegreeProgress(withElectives)).toBe('1 of 2 required courses · 1 of 2 electives');
+    expect(describeDegreeProgress(withElectives)).toBe('1 of 2 required courses, 1 of 2 electives');
   });
 
   it('clamps electives completed to the number the degree asks for', () => {
@@ -111,7 +113,10 @@ describe('announceAwards', () => {
 
   it('names every badge and degree earned by this write', () => {
     expect(
-      announceAwards({ badges: [{ title: 'The Complexity Eye' }], degrees: [{ title: 'Reviewer' }] }),
+      announceAwards({
+        badges: [{ title: 'The Complexity Eye' }],
+        degrees: [{ title: 'Reviewer' }],
+      })
     ).toBe('Badge earned: The Complexity Eye. Degree earned: Reviewer.');
   });
 });

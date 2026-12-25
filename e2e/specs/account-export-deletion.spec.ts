@@ -21,11 +21,16 @@ let studentState: Awaited<ReturnType<BrowserContext['storageState']>>;
 let teacherState: Awaited<ReturnType<BrowserContext['storageState']>>;
 let adminState: Awaited<ReturnType<BrowserContext['storageState']>>;
 
-async function signIn(browser: Browser, baseURL: string | undefined, email: string, password: string) {
+async function signIn(
+  browser: Browser,
+  baseURL: string | undefined,
+  email: string,
+  password: string
+) {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.goto(`/login?next=${encodeURIComponent('/')}`);
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Username').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/^(?!.*\/login).*$/);
@@ -35,16 +40,31 @@ async function signIn(browser: Browser, baseURL: string | undefined, email: stri
 }
 
 test.beforeAll(async ({ browser, baseURL }) => {
-  studentState = await signIn(browser, baseURL, fixtures.viewportUser.email, fixtures.viewportUser.password);
-  teacherState = await signIn(browser, baseURL, fixtures.teacherUser.email, fixtures.teacherUser.password);
-  adminState = await signIn(browser, baseURL, fixtures.adminUser.email, fixtures.adminUser.password);
+  studentState = await signIn(
+    browser,
+    baseURL,
+    fixtures.viewportUser.email,
+    fixtures.viewportUser.password
+  );
+  teacherState = await signIn(
+    browser,
+    baseURL,
+    fixtures.teacherUser.email,
+    fixtures.teacherUser.password
+  );
+  adminState = await signIn(
+    browser,
+    baseURL,
+    fixtures.adminUser.email,
+    fixtures.adminUser.password
+  );
 });
 
 async function withPage<T>(
   browser: Browser,
   baseURL: string | undefined,
   state: Awaited<ReturnType<BrowserContext['storageState']>> | null,
-  run: (page: Page) => Promise<T>,
+  run: (page: Page) => Promise<T>
 ): Promise<T> {
   const context = await browser.newContext({ baseURL, storageState: state ?? undefined });
   try {
@@ -56,49 +76,50 @@ async function withPage<T>(
 }
 
 test.describe('the entry point is reachable from each eligible role, from its own settings home', () => {
-  test('a student reaches it from /settings/profile', async ({ browser, baseURL }) => {
-    await withPage(browser, baseURL, studentState, async (page) => {
-      await page.goto('/settings/profile');
-      const link = page.getByRole('link', { name: 'Export my data or delete my account' });
-      await expect(link).toBeVisible();
-      await link.click();
-      await expect(page).toHaveURL(/\/settings\/account$/);
-      await expect(page.getByRole('link', { name: 'Download my data' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Permanently delete my account' })).toBeVisible();
+  for (const [who, path] of [
+    ['a student', '/me'],
+    ['a teacher-only account', '/grading'],
+  ] as const) {
+    test(`${who} reaches it from the sidebar`, async ({ browser, baseURL }) => {
+      await withPage(
+        browser,
+        baseURL,
+        who === 'a student' ? studentState : teacherState,
+        async (page) => {
+          await page.goto(path);
+          await page
+            .getByRole('navigation', { name: 'Primary' })
+            .getByRole('link', { name: 'Settings' })
+            .click();
+          // A student lands on the profile section, a teacher has none.
+          const account = page.getByText('Account', { exact: true });
+          await account.click();
+          await expect(page).toHaveURL(/\/settings\/account$/);
+          await expect(page.getByRole('link', { name: 'Download my data' })).toBeVisible();
+          await expect(
+            page.getByRole('button', { name: 'Permanently delete my account' })
+          ).toBeVisible();
+        }
+      );
     });
-  });
-
-  test('a teacher-only account reaches it from /grading — /me and /settings/profile 403 for it', async ({
-    browser,
-    baseURL,
-  }) => {
-    await withPage(browser, baseURL, teacherState, async (page) => {
-      await page.goto('/grading');
-      const link = page.getByRole('link', { name: 'Export my data or delete my account' });
-      await expect(link).toBeVisible();
-      await link.click();
-      await expect(page).toHaveURL(/\/settings\/account$/);
-      await expect(page.getByRole('link', { name: 'Download my data' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Permanently delete my account' })).toBeVisible();
-    });
-  });
+  }
 });
 
 test.describe('the destructive control is not reachable by an account that cannot use it', () => {
-  test('an admin account gets a plain sentence, not the export/delete controls', async ({ browser, baseURL }) => {
+  test('an admin account gets a plain sentence, not the export/delete controls', async ({
+    browser,
+    baseURL,
+  }) => {
     await withPage(browser, baseURL, adminState, async (page) => {
       await page.goto('/settings/account');
       await expect(page).toHaveURL(/\/settings\/account$/);
-      await expect(page.getByText(/aren.t available for an admin account/i)).toBeVisible();
+      await expect(
+        page.getByText(/an admin account has no learning data to download/i)
+      ).toBeVisible();
       await expect(page.getByRole('link', { name: 'Download my data' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Permanently delete my account' })).toHaveCount(0);
-    });
-  });
-
-  test('an admin account does not see the entry point on its own pages', async ({ browser, baseURL }) => {
-    await withPage(browser, baseURL, adminState, async (page) => {
-      await page.goto('/admin/imports');
-      await expect(page.getByRole('link', { name: 'Export my data or delete my account' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Permanently delete my account' })).toHaveCount(
+        0
+      );
     });
   });
 
@@ -141,7 +162,7 @@ test.describe('the confirmation actually gates the destructive action', () => {
       // Sign in as the disposable fixture account — never viewportUser/
       // teacherUser, which other specs depend on staying alive.
       await page.goto(`/login?next=${encodeURIComponent('/settings/account')}`);
-      await page.getByLabel('Email').fill(fixtures.deletableUser.email);
+      await page.getByLabel('Username').fill(fixtures.deletableUser.email);
       await page.getByLabel('Password').fill(fixtures.deletableUser.password);
       await page.getByRole('button', { name: 'Sign in' }).click();
       await page.waitForURL(/\/settings\/account$/);
@@ -162,7 +183,9 @@ test.describe('the confirmation actually gates the destructive action', () => {
       await expect(page).toHaveURL(/\/settings\/account$/);
 
       // The right handle: gate opens, account is gone, session cleared.
-      await page.getByLabel('Type your account handle to confirm').fill(fixtures.deletableUser.handle);
+      await page
+        .getByLabel('Type your account handle to confirm')
+        .fill(fixtures.deletableUser.handle);
       await page.getByRole('button', { name: 'Permanently delete my account' }).click();
       await page.waitForURL(/\/login\?deleted=1$/);
       await expect(page.getByText(/your account has been permanently deleted/i)).toBeVisible();
@@ -170,7 +193,7 @@ test.describe('the confirmation actually gates the destructive action', () => {
       // Proof it is really gone, not just signed out: the same credentials
       // no longer sign in.
       await page.goto('/login');
-      await page.getByLabel('Email').fill(fixtures.deletableUser.email);
+      await page.getByLabel('Username').fill(fixtures.deletableUser.email);
       await page.getByLabel('Password').fill(fixtures.deletableUser.password);
       await page.getByRole('button', { name: 'Sign in' }).click();
       await expect(page.getByText(/invalid email or password/i)).toBeVisible();

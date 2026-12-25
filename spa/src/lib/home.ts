@@ -23,7 +23,6 @@
 
 import type {
   ActivityEvent,
-  ActivityEventType,
   CourseDetail,
   CourseProgressSummary,
   DegreeProgress,
@@ -107,7 +106,7 @@ export function planCourse(
   enrolled: EnrolledCourse,
   course: CourseDetail | null,
   progress: CourseProgressSummary | null,
-  upcomingCount: number,
+  upcomingCount: number
 ): CoursePlan {
   const base: CoursePlan = {
     slug: enrolled.slug,
@@ -149,7 +148,10 @@ export function planCourse(
  *
  * `activity` is assumed newest-first, which is what `/me/activity` promises.
  */
-export function pickCurrentCourse(plans: readonly CoursePlan[], activity: readonly ActivityEvent[]): CoursePlan | null {
+export function pickCurrentCourse(
+  plans: readonly CoursePlan[],
+  activity: readonly ActivityEvent[]
+): CoursePlan | null {
   const resumable = plans.filter((p) => p.next !== null);
   if (resumable.length === 0) return null;
 
@@ -192,34 +194,6 @@ export function pickDegree(degrees: readonly DegreeProgress[]): DegreeProgress |
 }
 
 /**
- * The dot beside a feed row (M1 draws three tones, not eight).
- *
- * `award` for the things worth noticing, `enrolment` for the quiet
- * bookkeeping ones, `progress` for ordinary reading. Every member of
- * ActivityEventType is named so a new one has to be classified rather than
- * silently landing in a default.
- */
-export type ActivityDot = 'award' | 'progress' | 'enrolment';
-
-export function activityDot(type: ActivityEventType | string): ActivityDot {
-  switch (type) {
-    case 'quiz_passed':
-    case 'badge_awarded':
-    case 'degree_earned':
-    case 'course_completed':
-      return 'award';
-    case 'course_enrolled':
-      return 'enrolment';
-    case 'lesson_completed':
-    case 'exercise_submitted':
-    case 'exercise_returned':
-      return 'progress';
-    default:
-      return 'progress';
-  }
-}
-
-/**
  * The banner's second statistic — and A DELIBERATE DEVIATION FROM THE
  * ARTBOARD, recorded here because it is the kind of thing that otherwise
  * gets re-discovered as a bug.
@@ -247,12 +221,8 @@ export function activityThisWeek(days: readonly HeatmapDay[]): number {
 
 /** "7 min · reading" / "2 min · checkpoint" / "exercise" — whatever the lesson actually declares. */
 export function lessonMeta(lesson: LessonSummary): string {
-  const kind = lesson.kind === 'quiz' ? 'checkpoint' : lesson.kind === 'exercise' ? 'exercise' : 'reading';
+  const kind =
+    lesson.kind === 'quiz' ? 'Quiz' : lesson.kind === 'exercise' ? 'Exercise' : 'Reading';
   const minutes = lesson.estimateMinutes;
-  return minutes && minutes > 0 ? `${minutes} min · ${kind}` : kind;
-}
-
-/** The artboards number rows `01`, `07`. Two digits below ten, plain above 99. */
-export function twoDigit(n: number): string {
-  return n < 10 ? `0${n}` : String(n);
+  return minutes && minutes > 0 ? `${kind}, ${minutes} min` : kind;
 }

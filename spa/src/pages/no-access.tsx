@@ -1,9 +1,9 @@
+import { PageHead } from '../daylight/Shell';
 import { Link, useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { fetchCanSearch, fetchIsAdmin, fetchIsTeacher, fetchMeOrNull } from '../lib/api';
 import type { Me } from '../lib/api';
 import { sanitizeNextPath } from '../lib/next-path';
-import styles from './no-access.module.css';
 
 /*
  * Where a 403 lands. Ported from web/app/no-access/page.tsx.
@@ -57,46 +57,43 @@ export default function NoAccessPage() {
   const isOperator = isAdmin || isTeacher;
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>Not available to this account</h1>
-
-      <p className={styles.lede}>
-        You are signed in{me?.displayName ? ` as ${me.displayName}` : ''}, but this account cannot open{' '}
-        <code className={styles.path}>{from}</code>. Signing in again will not change that.
-      </p>
-
-      {isOperator && !canSearch ? (
-        <p className={styles.explain}>
-          Operator accounts — admin and teacher — have no learner surface: no catalog, no enrolments, no progress.
-          That is deliberate. The linked student account created alongside this one is the one to read courses with.
-        </p>
+    <>
+      {me ? (
+        <PageHead title="Not available to this account" />
       ) : (
-        <p className={styles.explain}>
-          This page needs a permission this account does not have. If that seems wrong, an administrator can check its
-          roles.
-        </p>
+        <h1>Not available to this account</h1>
       )}
-
-      <ul className={styles.links}>
-        {canSearch ? (
-          <li>
-            <Link to="/">Catalog</Link>
-          </li>
-        ) : null}
-        {isTeacher ? (
-          <li>
-            <Link to="/grading">Grading queue</Link>
-          </li>
-        ) : null}
-        {isAdmin ? (
-          <li>
-            <Link to="/admin/people">Administration</Link>
-          </li>
-        ) : null}
-        <li>
-          <Link to="/settings/account">Account settings</Link>
-        </li>
-      </ul>
-    </div>
+      <div className="dl-card message">
+        <p>
+          You are signed in{me?.displayName ? ` as ${me.displayName}` : ''}, but this account cannot
+          open <code>{from}</code>. Signing in again will not change that.
+        </p>
+        <p className="dl-muted">
+          {isOperator && !canSearch
+            ? 'Admin and teacher accounts have no courses of their own. Use the student account that came with this one to learn.'
+            : 'If that seems wrong, an admin can check what this account may do.'}
+        </p>
+        <div className="chips">
+          {canSearch ? (
+            <Link className="dl-btn" to="/">
+              Catalog
+            </Link>
+          ) : null}
+          {isTeacher ? (
+            <Link className="dl-btn" to="/grading">
+              Grading queue
+            </Link>
+          ) : null}
+          {isAdmin ? (
+            <Link className="dl-btn" to="/admin/people">
+              Admin
+            </Link>
+          ) : null}
+          <Link className="dl-btn" to="/settings/account">
+            Account settings
+          </Link>
+        </div>
+      </div>
+    </>
   );
 }

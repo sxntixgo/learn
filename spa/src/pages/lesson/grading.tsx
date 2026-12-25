@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from 'react-router';
-import { Link, useLoaderData, useParams, useSearchParams } from 'react-router';
+import { useLoaderData, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Submission } from '../../lib/api';
 import { fetchMe, fetchSubmissionForGrading } from '../../lib/api';
 import { withAuthRedirect } from '../../lib/require-auth';
@@ -7,7 +7,7 @@ import { formatOccurredAt } from '../../lib/activity';
 import NotFoundPage from '../not-found';
 import GradingForm from './GradingForm';
 import { NO_BLOCKS, useHighlightedCodeBlocks } from './use-highlighted';
-import styles from './grading-view.module.css';
+import { PageHead } from '../../daylight/Shell';
 
 /*
  * The grading view (design §9.4). Everything a teacher needs to grade one
@@ -42,7 +42,7 @@ export async function gradingViewLoader({ params }: LoaderFunctionArgs): Promise
   const path = `/courses/${courseSlug}/lessons/${lessonSlug}/submissions/${userId}`;
 
   const [me, submission] = await withAuthRedirect(path, () =>
-    Promise.all([fetchMe(), fetchSubmissionForGrading(courseSlug, lessonSlug, userId)]),
+    Promise.all([fetchMe(), fetchSubmissionForGrading(courseSlug, lessonSlug, userId)])
   );
 
   if (!submission) {
@@ -56,6 +56,7 @@ export async function gradingViewLoader({ params }: LoaderFunctionArgs): Promise
 
 export default function GradingViewPage() {
   const data = useLoaderData() as GradingViewData;
+  const navigate = useNavigate();
   const { courseSlug = '', lessonSlug = '', userId = '' } = useParams<Record<string, string>>();
   const [searchParams] = useSearchParams();
 
@@ -73,25 +74,23 @@ export default function GradingViewPage() {
   const courseTitle = searchParams.get('courseTitle');
   const lessonTitle = searchParams.get('lessonTitle');
   const studentLabel = student && student.trim() !== '' ? student : `Student ${userId.slice(0, 8)}`;
-  const submitted = submission.submittedAt ? formatOccurredAt(submission.submittedAt, timezone) : null;
+  const submitted = submission.submittedAt
+    ? formatOccurredAt(submission.submittedAt, timezone)
+    : null;
   const returned = submission.returnedAt ? formatOccurredAt(submission.returnedAt, timezone) : null;
 
   return (
-    <div className={styles.page}>
-      <Link to="/grading" className={styles.back}>
-        ← Grading queue
-      </Link>
-
-      <h1 className={styles.title}>{studentLabel}</h1>
-      <p className={styles.subtitle}>
-        {courseTitle ?? courseSlug} · {lessonTitle ?? lessonSlug}
+    <>
+      <PageHead
+        title={studentLabel}
+        sub={`${lessonTitle ?? lessonSlug}, ${courseTitle ?? courseSlug}`}
+        back={{ label: 'Back to grading queue', onClick: () => void navigate('/grading') }}
+      />
+      <p className="dl-muted small">
+        {submission.status === 'returned' ? 'Returned' : 'Waiting for review'}
+        {submitted ? `, submitted ${submitted.absolute}` : ''}
+        {returned ? `, last returned ${returned.absolute}` : ''}
       </p>
-      <p className={styles.status}>
-        {submission.status === 'returned' ? 'Returned' : 'Awaiting review'}
-        {submitted ? ` · Submitted ${submitted.absolute}` : ''}
-        {returned ? ` · Last returned ${returned.absolute}` : ''}
-      </p>
-
       <GradingForm
         courseSlug={courseSlug}
         lessonSlug={lessonSlug}
@@ -101,6 +100,6 @@ export default function GradingViewPage() {
         highlighted={highlighted}
         initialSubmission={submission}
       />
-    </div>
+    </>
   );
 }

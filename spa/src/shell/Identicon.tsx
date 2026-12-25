@@ -9,7 +9,6 @@
  */
 
 import { IDENTICON_SIZE, identiconCells, identiconColor } from '../lib/identicon';
-import styles from './identicon.module.css';
 
 export interface IdenticonProps {
   /** The API's one-way hash of the user id (never the id itself). */
@@ -30,7 +29,7 @@ export default function Identicon({ seed, size = 96, label }: IdenticonProps) {
 
   return (
     <svg
-      className={styles.identicon}
+      className="avatar"
       width={size}
       height={size}
       viewBox={`0 0 ${IDENTICON_SIZE} ${IDENTICON_SIZE}`}
@@ -49,7 +48,7 @@ export default function Identicon({ seed, size = 96, label }: IdenticonProps) {
             height="1"
             fill={color}
           />
-        ) : null,
+        ) : null
       )}
     </svg>
   );

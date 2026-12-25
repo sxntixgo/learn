@@ -28,7 +28,6 @@
  */
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import styles from './lesson.module.css';
 
 /**
  * Mermaid's theme, taken from OUR tokens.
@@ -94,24 +93,24 @@ function paletteThemeVariables(): Record<string, string> {
     return `#${[r, g, b].map((c) => (c ?? 0).toString(16).padStart(2, '0')).join('')}`;
   };
 
-  const line = token('--color-text-secondary', '#555');
-  const surface = token('--color-surface-raised', '#f5f5f5');
-  const text = token('--color-text', '#111');
+  const line = token('--text-muted', '#555');
+  const surface = token('--raised', '#f5f5f5');
+  const text = token('--text', '#111');
 
   return {
-    background: token('--color-page', '#fff'),
+    background: token('--surface', '#fff'),
     primaryColor: surface,
     primaryTextColor: text,
-    primaryBorderColor: token('--color-track-blue', line),
+    primaryBorderColor: token('--accent', line),
     secondaryColor: surface,
     tertiaryColor: surface,
     lineColor: line,
     textColor: text,
     mainBkg: surface,
-    nodeBorder: token('--color-track-blue', line),
-    clusterBkg: token('--color-page', '#fff'),
-    clusterBorder: token('--color-border-hairline', line),
-    edgeLabelBackground: token('--color-page', '#fff'),
+    nodeBorder: token('--accent', line),
+    clusterBkg: token('--surface', '#fff'),
+    clusterBorder: token('--line-strong', line),
+    edgeLabelBackground: token('--surface', '#fff'),
     // Not a colour, so it is read directly rather than through `token`.
     fontFamily: style.getPropertyValue('--font-sans').trim() || 'sans-serif',
     fontSize: '15px',
@@ -166,7 +165,10 @@ export default function Diagram({ source, caption }: DiagramProps) {
     // a change are watched: the explicit toggle, which sets `data-theme` on
     // the root, and the system preference, which sets nothing at all.
     const observer = new MutationObserver(() => void draw());
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
 
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const onSchemeChange = () => void draw();
@@ -185,7 +187,7 @@ export default function Diagram({ source, caption }: DiagramProps) {
     // `aria-describedby` points at the source, which stays in the document
     // even once the picture replaces it. See the note above `aria-hidden`
     // below for why.
-    <figure className={styles.diagram} aria-describedby={sourceId}>
+    <figure className="figure" aria-describedby={sourceId}>
       {state.status === 'drawn' ? (
         // Mermaid's own output, produced from source this instance imported
         // and sanitized by mermaid at securityLevel 'strict'. Same trust
@@ -199,7 +201,11 @@ export default function Diagram({ source, caption }: DiagramProps) {
         // silently dropped. That is worse than nothing, because it reads as
         // a complete answer while omitting the whole meaning of the diagram.
         // A screen reader user would hear four nouns and no relationships.
-        <div className={styles.diagramSvg} aria-hidden="true" dangerouslySetInnerHTML={{ __html: state.svg }} />
+        <div
+          className="drawing"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: state.svg }}
+        />
       ) : null}
 
       {/*
@@ -217,11 +223,11 @@ export default function Diagram({ source, caption }: DiagramProps) {
        * is a list of nouns that has quietly lost the arrows. Awkward and
        * complete beats fluent and wrong.
        */}
-      <pre id={sourceId} className={state.status === 'drawn' ? styles.srOnly : styles.diagramSource}>
+      <pre id={sourceId} className={state.status === 'drawn' ? 'dl-sr' : 'source'}>
         <code>{source}</code>
       </pre>
 
-      {caption ? <figcaption className={styles.figureCaption}>{caption}</figcaption> : null}
+      {caption ? <figcaption className="dl-muted">{caption}</figcaption> : null}
     </figure>
   );
 }

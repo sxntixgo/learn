@@ -1,99 +1,60 @@
-/*
- * Home's resume banner — the top of M1 and the top of P2.
- *
- * ONE COMPONENT, TWO TIERS. The artboards draw it twice: wide (M1) it is a
- * single teal row — big percent, lesson identity, two statistics, a Resume
- * pill; narrow (P2) it is a teal hero with the percent and a sentence, and
- * the statistics fall out of it into a row of tiles below. That is the same
- * elements in a different flow, so it is one tree and a grid change in
- * me.module.css rather than two components and a `display: none`, which
- * would put every number in the DOM twice.
- *
- * `current` is null only when nothing is resumable — no enrolment, or every
- * lesson of every course finished. The banner still renders: the streak and
- * the week are true regardless, and an empty space where the top of the
- * page should be reads as a broken screen rather than as an empty one.
- *
- * Purely presentational, so it stays a server component.
- */
-
 import { Link } from 'react-router';
 import type { CoursePlan } from '../lib/home';
-import styles from './me.module.css';
+import Progress from '../components/Progress';
 
 export interface HomeStat {
   label: string;
   value: string;
-  /** Longer form for a screen reader — the label alone is a two-word abbreviation. */
   description: string;
 }
 
-export interface ResumeBannerProps {
-  /** The course to resume, with a next lesson, or null when there is nothing to resume. */
+/** Where you left off, how far you are, and the button that takes you back. */
+export default function ResumeBanner({
+  current,
+  percent,
+  stats,
+}: {
   current: CoursePlan | null;
-  /** Percent complete — the resumable course's, or everything's when there is none. */
   percent: number;
   stats: readonly HomeStat[];
-}
-
-export default function ResumeBanner({ current, percent, stats }: ResumeBannerProps) {
-  // pickCurrentCourse only ever returns a plan that HAS a next lesson, so
-  // these two are set together or not at all.
+}) {
   const next = current?.next ?? null;
-
   return (
-    <section className={styles.resume} aria-labelledby="resume-heading">
-      <h2 className={styles.srOnly} id="resume-heading">
-        Where you left off
-      </h2>
-
-      <p className={styles.resumePercent}>
-        {percent}
-        <span className={styles.resumePercentSign}>%</span>
-      </p>
-
-      <div className={styles.resumeIdentity}>
+    <section className="dl-card resume" aria-label="Where you left off">
+      <div className="what">
         {current && next ? (
           <>
-            {/* Plain numbers here: M1 writes "MODULE 2 · LESSON 6 · 7 MIN". The
-                zero-padded form is for the numbered ROWS (Up next, Your courses). */}
-            <p className={styles.resumeEyebrow}>
-              Module {next.moduleNumber} · Lesson {next.number}
-              {next.lesson.estimateMinutes ? ` · ${next.lesson.estimateMinutes} min` : ''}
+            <p className="dl-muted">
+              {current.title}, module {next.moduleNumber}, lesson {next.number}
             </p>
-            <p className={styles.resumeLesson}>{next.lesson.title}</p>
-            <p className={styles.resumeCourse}>{current.title}</p>
+            <h2>{next.lesson.title}</h2>
+            <Progress percent={percent} />
+            <p className="dl-muted small">
+              {percent}% of the course
+              {next.lesson.estimateMinutes
+                ? `, next lesson ${next.lesson.estimateMinutes} min`
+                : ''}
+            </p>
           </>
         ) : (
           <>
-            <p className={styles.resumeEyebrow}>Nothing in progress</p>
-            <p className={styles.resumeLesson}>Pick something to learn</p>
-            <p className={styles.resumeCourse}>Every course says what it covers before you join</p>
+            <p className="dl-muted">Nothing in progress</p>
+            <h2>Pick something to learn</h2>
+            <p className="dl-muted small">Every course says what it covers before you join.</p>
           </>
         )}
       </div>
-
-      <ul className={styles.resumeStats}>
+      <ul className="stats">
         {stats.map((stat) => (
-          <li className={styles.stat} key={stat.label}>
-            <span className={styles.statValue}>{stat.value}</span>
-            <span className={styles.statLabel}>
-              {stat.label}
-              <span className={styles.srOnly}> — {stat.description}</span>
-            </span>
+          <li key={stat.label} title={stat.description}>
+            <b>{stat.value}</b>
+            {stat.label}
           </li>
         ))}
       </ul>
-
-      {current && next ? (
-        <Link className={styles.resumeAction} to={next.href}>
-          Resume <span aria-hidden="true">→</span>
-        </Link>
-      ) : (
-        <Link className={styles.resumeAction} to="/">
-          Find a course <span aria-hidden="true">→</span>
-        </Link>
-      )}
+      <Link className="dl-btn is-primary is-large" to={next ? next.href : '/'}>
+        {next ? 'Resume' : 'Find a course'}
+      </Link>
     </section>
   );
 }

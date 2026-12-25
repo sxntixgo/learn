@@ -14,7 +14,6 @@
 
 import type { RubricCriterion, RubricScore } from '../../lib/rubric';
 import { rubricTotals } from '../../lib/rubric';
-import styles from './lesson.module.css';
 
 export interface RubricDisplayProps {
   criteria: RubricCriterion[];
@@ -30,23 +29,25 @@ export default function RubricDisplay({ criteria, scores }: RubricDisplayProps) 
   const totals = graded ? rubricTotals(criteria, scores!) : null;
 
   return (
-    <section className={styles.rubric} aria-labelledby="rubric-heading">
-      <h2 className={styles.rubricTitle} id="rubric-heading">
-        Rubric{totals ? ` — ${totals.earned} / ${totals.possible}` : ''}
+    <section className="rubric" aria-labelledby="rubric-heading">
+      <h2 id="rubric-heading">
+        Rubric{totals ? `, ${totals.earned} of ${totals.possible} points` : ''}
       </h2>
       {!graded ? (
-        <p className={styles.rubricHint}>Scored by the teacher once you submit and it is returned.</p>
+        <p className="dl-muted small">Your teacher scores this after you submit.</p>
       ) : null}
-      <ul className={styles.rubricList}>
+      <ul className="plain">
         {criteria.map((criterion) => {
           const score = scoreByCriterion.get(criterion.name);
           return (
-            <li key={criterion.name} className={styles.rubricRow}>
-              <span className={styles.rubricName}>
+            <li key={criterion.name} className="dl-setting">
+              <div>
                 {criterion.name}
-                {criterion.track ? <span className={styles.rubricTrack}>{criterion.track}</span> : null}
+                {criterion.track ? <small>{criterion.track}</small> : null}
+              </div>
+              <span className="dl-num">
+                {score ? `${score.points} of ${criterion.max}` : `Up to ${criterion.max} points`}
               </span>
-              <span className={styles.rubricScore}>{score ? `${score.points} / ${criterion.max}` : `— / ${criterion.max}`}</span>
             </li>
           );
         })}
