@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/sxntixgo/learn/api-go/internal/auth"
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
@@ -54,253 +53,243 @@ var reservedHandles = map[string]bool{
 }
 
 func Register(rt *httpx.Router, pool *db.Pool) {
-	rt.GET("/api/v1/invites", listInvites(pool))
-	rt.POST("/api/v1/invites", createInvite(pool))
-	rt.POST("/api/v1/invites/:inviteId/revoke", revokeRoute(pool))
-	rt.GET("/api/v1/invites/lookup", lookupInvite(pool))
-	rt.POST("/api/v1/invites/accept", acceptRoute(pool))
+	rt.GET("/api/v1/invites", httpx.Handle(pool, listInvites))
+	rt.POST("/api/v1/invites", httpx.Handle(pool, createInvite))
+	rt.POST("/api/v1/invites/:inviteId/revoke", httpx.Handle(pool, revokeRoute))
+	rt.GET("/api/v1/invites/lookup", httpx.Handle(pool, lookupInvite))
+	rt.POST("/api/v1/invites/accept", httpx.Handle(pool, acceptRoute))
 }
 
 // ---------------------------------------------------------------------------
 // GET /api/v1/invites — the admin's whole-instance list, or a teacher's own
 // ---------------------------------------------------------------------------
 
-func listInvites(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "invite:list", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		// §12's admin screen shows STATUS, and an expired invite's unit of
-		// budget comes back lazily. Sweeping first is what keeps "expired" in
-		// the list and "budget restored" from being two different moments.
-		scope := (*string)(nil)
-		if !isAdmin(actor) {
-			scope = &actor.ID
-		}
-		if _, err := RefundExpiredInvites(r.Context(), pool, scope); err != nil {
-			fail(w, err)
-			return
-		}
-
-		rows, err := queryInvites(r.Context(), pool,
-			`where ($2::uuid is null or i.issued_by = $2::uuid)
-			   order by i.created_at desc
-			   limit $1`,
-			clampLimit(r.URL.Query().Get("limit"), r.URL.Query().Has("limit")), scope)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		now := time.Now()
-		out := make([]inviteJSON, 0, len(rows))
-		for _, row := range rows {
-			out = append(out, serializeInvite(row, now))
-		}
-		httpx.WriteJSON(w, http.StatusOK, out)
+func listInvites(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "invite:list", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	// §12's admin screen shows STATUS, and an expired invite's unit of
+	// budget comes back lazily. Sweeping first is what keeps "expired" in
+	// the list and "budget restored" from being two different moments.
+	scope := (*string)(nil)
+	if !isAdmin(actor) {
+		scope = &actor.ID
+	}
+	if _, err := RefundExpiredInvites(r.Context(), pool, scope); err != nil {
+		return err
+	}
+
+	rows, err := queryInvites(r.Context(), pool,
+		`where ($2::uuid is null or i.issued_by = $2::uuid)
+		   order by i.created_at desc
+		   limit $1`,
+		clampLimit(r.URL.Query().Get("limit"), r.URL.Query().Has("limit")), scope)
+	if err != nil {
+		return err
+	}
+
+	now := time.Now()
+	out := make([]inviteJSON, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, serializeInvite(row, now))
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
 
 // ---------------------------------------------------------------------------
 // POST /api/v1/invites — issue one
 // ---------------------------------------------------------------------------
 
-func createInvite(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		body := bodyObject(r)
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+func createInvite(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	actor, _ := auth.ActorWithFreshRoles(ctx, pool, auth.ResolveActor(r, pool))
 
-		// §5: the CALLER is authorized before anything else runs. A caller who
-		// can never create an invite under any body (a student, an anonymous
-		// visitor) gets the plain policy refusal immediately, so no validation
-		// answer — not the 409 confirming an address has an account, not the
-		// 404 naming a course slug — ever reaches them. The contexts here are
-		// permissive upper bounds (budget of one, own course): they pass every
-		// caller who could succeed with SOME body on to validation, and each
-		// site below still makes the real decision with the real budget and
-		// ownership.
-		budgetUpperBound := 1.0
-		ownCourseOwnerID := actor.ID
-		if !policy.Can(actor, "invite:platform:create", policy.Resource{BudgetRemaining: &budgetUpperBound}) &&
-			!policy.Can(actor, "invite:course:create", policy.Resource{Course: &policy.Course{OwnerID: &ownCourseOwnerID}}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		if kind := body["kind"]; kind != "platform" && kind != "course" {
-			httpx.WriteMessage(w, http.StatusBadRequest, "kind must be one of: platform, course.")
-			return
-		}
-		rawEmail, isString := body["email"].(string)
-		if !isString {
-			httpx.WriteMessage(w, http.StatusBadRequest, "email is required.")
-			return
-		}
-		email := strings.ToLower(strings.TrimSpace(rawEmail))
-		if httpx.UTF16Len(email) > maxEmailLength || !emailPattern.MatchString(email) {
-			httpx.WriteMessage(w, http.StatusBadRequest, "email is not a valid email address.")
-			return
-		}
-
-		ttlDays := DefaultInviteTTLDays
-		if raw, present := body["expiresInDays"]; present && raw != nil {
-			n := toNumber(raw)
-			if math.IsNaN(n) || n != math.Trunc(n) || n < MinInviteTTLDays || n > MaxInviteTTLDays {
-				httpx.WriteMessage(w, http.StatusBadRequest,
-					"expiresInDays must be a whole number of days between 1 and 90.")
-				return
-			}
-			ttlDays = int(n)
-		}
-
-		var courseID *string
-		if body["kind"] == "course" {
-			slug, isString := body["courseSlug"].(string)
-			if !isString || strings.TrimSpace(slug) == "" {
-				httpx.WriteMessage(w, http.StatusBadRequest, "courseSlug is required for a course invitation.")
-				return
-			}
-			var (
-				id      string
-				ownerID *string
-			)
-			err := pool.QueryRow(r.Context(), `select id, owner_id from courses where slug = $1`, slug).
-				Scan(&id, &ownerID)
-			if errors.Is(err, pgx.ErrNoRows) {
-				httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+slug)
-				return
-			}
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			// §5: "Invite to a course | own courses" — refused by the policy,
-			// with the course's real ownership, never by a role check here.
-			if !policy.Can(actor, "invite:course:create", policy.Resource{Course: &policy.Course{OwnerID: ownerID}}) {
-				httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-				return
-			}
-			courseID = &id
-		} else if raw, present := body["courseSlug"]; present && raw != nil {
-			httpx.WriteMessage(w, http.StatusBadRequest, "A platform invitation may not name a course.")
-			return
-		}
-
-		var one int
-		err := pool.QueryRow(r.Context(), `select 1 from users where email = $1`, email).Scan(&one)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			fail(w, err)
-			return
-		}
-		createsAccount := errors.Is(err, pgx.ErrNoRows)
-
-		if body["kind"] == "platform" && !createsAccount {
-			httpx.WriteMessage(w, http.StatusConflict, "An account already exists for that address.")
-			return
-		}
-
-		consumesBudget := false
-		if createsAccount {
-			budget, err := RemainingBudget(r.Context(), pool, actor.ID)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			remaining := float64(budget)
-			if !policy.Can(actor, "invite:platform:create", policy.Resource{BudgetRemaining: &remaining}) {
-				message := "Forbidden"
-				if !isAdmin(actor) {
-					message = "Inviting someone who has no account yet spends a platform-invite budget, and yours is 0. Ask an admin for one."
-				}
-				httpx.WriteMessage(w, http.StatusForbidden, message)
-				return
-			}
-			consumesBudget = !isAdmin(actor)
-		}
-
-		issued, err := IssueInvite(r.Context(), pool, IssueRequest{
-			IssuerID:       actor.ID,
-			Kind:           body["kind"].(string),
-			Email:          email,
-			CourseID:       courseID,
-			ExpiresAt:      time.Now().UTC().Add(time.Duration(ttlDays) * 24 * time.Hour),
-			CreatesAccount: createsAccount,
-			ConsumesBudget: consumesBudget,
-		})
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if issued == nil {
-			// The budget went to zero between the policy check and the
-			// decrement. The decrement is the real gate; this is what it looks
-			// like from here.
-			httpx.WriteMessage(w, http.StatusForbidden, "Your platform-invite budget is exhausted.")
-			return
-		}
-
-		rows, err := queryInvites(r.Context(), pool, `where i.id = $1`, issued.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		invite := serializeInvite(rows[0], time.Now())
-
-		budget, err := RemainingBudget(r.Context(), pool, actor.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		// The plaintext token is returned exactly once — it is never stored,
-		// and never appears in the list or the audit log.
-		httpx.WriteJSON(w, http.StatusCreated, struct {
-			Invite          inviteJSON `json:"invite"`
-			Token           string     `json:"token"`
-			AcceptPath      string     `json:"acceptPath"`
-			RemainingBudget int        `json:"remainingBudget"`
-		}{invite, issued.Token, "/invite/" + issued.Token, budget})
+	// §5: the CALLER is authorized before anything else runs. A caller who
+	// can never create an invite under any body (a student, an anonymous
+	// visitor) gets the plain policy refusal immediately, so no validation
+	// answer — not the 409 confirming an address has an account, not the
+	// 404 naming a course slug — ever reaches them. The contexts here are
+	// permissive upper bounds (budget of one, own course): they pass every
+	// caller who could succeed with SOME body on to validation, and each
+	// step below still makes the real decision with the real budget and
+	// ownership.
+	budgetUpperBound := 1.0
+	if !policy.Can(actor, "invite:platform:create", policy.Resource{BudgetRemaining: &budgetUpperBound}) &&
+		!policy.Can(actor, "invite:course:create", policy.Resource{Course: &policy.Course{OwnerID: &actor.ID}}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	req, err := inviteRequestOf(ctx, pool, actor, bodyObject(r))
+	if err != nil {
+		return err
+	}
+	issued, err := IssueInvite(ctx, pool, req)
+	if err != nil {
+		return err
+	}
+	if issued == nil {
+		// The budget went to zero between the policy check and the
+		// decrement. The decrement is the real gate; this is what it looks
+		// like from here.
+		return httpx.Refuse(http.StatusForbidden, "Your platform-invite budget is exhausted.")
+	}
+
+	rows, err := queryInvites(ctx, pool, `where i.id = $1`, issued.ID)
+	if err != nil {
+		return err
+	}
+	budget, err := RemainingBudget(ctx, pool, actor.ID)
+	if err != nil {
+		return err
+	}
+
+	// The plaintext token is returned exactly once — it is never stored,
+	// and never appears in the list or the audit log.
+	httpx.WriteJSON(w, http.StatusCreated, struct {
+		Invite          inviteJSON `json:"invite"`
+		Token           string     `json:"token"`
+		AcceptPath      string     `json:"acceptPath"`
+		RemainingBudget int        `json:"remainingBudget"`
+	}{serializeInvite(rows[0], time.Now()), issued.Token, "/invite/" + issued.Token, budget})
+	return nil
+}
+
+// inviteRequestOf checks a create body field by field, then what it asks for.
+func inviteRequestOf(ctx context.Context, pool *db.Pool, actor policy.Actor, body map[string]any) (IssueRequest, error) {
+	req := IssueRequest{IssuerID: actor.ID}
+	kind, _ := body["kind"].(string)
+	if kind != "platform" && kind != "course" {
+		return req, httpx.Refuse(http.StatusBadRequest, "kind must be one of: platform, course.")
+	}
+	req.Kind = kind
+
+	rawEmail, isString := body["email"].(string)
+	if !isString {
+		return req, httpx.Refuse(http.StatusBadRequest, "email is required.")
+	}
+	req.Email = strings.ToLower(strings.TrimSpace(rawEmail))
+	if httpx.UTF16Len(req.Email) > maxEmailLength || !emailPattern.MatchString(req.Email) {
+		return req, httpx.Refuse(http.StatusBadRequest, "email is not a valid email address.")
+	}
+
+	ttlDays, err := ttlDaysOf(body["expiresInDays"])
+	if err != nil {
+		return req, err
+	}
+	req.ExpiresAt = time.Now().UTC().Add(time.Duration(ttlDays) * 24 * time.Hour)
+
+	if kind == "course" {
+		req.CourseID, err = invitedCourse(ctx, pool, actor, body["courseSlug"])
+		if err != nil {
+			return req, err
+		}
+	} else if body["courseSlug"] != nil {
+		return req, httpx.Refuse(http.StatusBadRequest, "A platform invitation may not name a course.")
+	}
+
+	var one int
+	err = pool.QueryRow(ctx, `select 1 from users where email = $1`, req.Email).Scan(&one)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return req, err
+	}
+	req.CreatesAccount = err != nil
+	if req.CreatesAccount {
+		req.ConsumesBudget = !isAdmin(actor)
+		return req, mayInviteNewAccount(ctx, pool, actor)
+	}
+	if kind == "platform" {
+		return req, httpx.Refuse(http.StatusConflict, "An account already exists for that address.")
+	}
+	return req, nil
+}
+
+func ttlDaysOf(raw any) (int, error) {
+	if raw == nil {
+		return DefaultInviteTTLDays, nil
+	}
+	n := toNumber(raw)
+	if math.IsNaN(n) || n != math.Trunc(n) || n < MinInviteTTLDays || n > MaxInviteTTLDays {
+		return 0, httpx.Refuse(http.StatusBadRequest, "expiresInDays must be a whole number of days between 1 and 90.")
+	}
+	return int(n), nil
+}
+
+// invitedCourse is the id of the course named in the body, if this caller may
+// invite people to it.
+func invitedCourse(ctx context.Context, pool *db.Pool, actor policy.Actor, raw any) (*string, error) {
+	slug, _ := raw.(string)
+	if strings.TrimSpace(slug) == "" {
+		return nil, httpx.Refuse(http.StatusBadRequest, "courseSlug is required for a course invitation.")
+	}
+	var (
+		id      string
+		ownerID *string
+	)
+	err := pool.QueryRow(ctx, `select id, owner_id from courses where slug = $1`, slug).Scan(&id, &ownerID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, httpx.Refuse(http.StatusNotFound, "Course not found: "+slug)
+	}
+	if err != nil {
+		return nil, err
+	}
+	// §5: "Invite to a course | own courses" — refused by the policy,
+	// with the course's real ownership, never by a role check here.
+	if !policy.Can(actor, "invite:course:create", policy.Resource{Course: &policy.Course{OwnerID: ownerID}}) {
+		return nil, httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	return &id, nil
+}
+
+// mayInviteNewAccount refuses a caller whose platform-invite budget is spent.
+func mayInviteNewAccount(ctx context.Context, pool *db.Pool, actor policy.Actor) error {
+	budget, err := RemainingBudget(ctx, pool, actor.ID)
+	if err != nil {
+		return err
+	}
+	remaining := float64(budget)
+	if policy.Can(actor, "invite:platform:create", policy.Resource{BudgetRemaining: &remaining}) {
+		return nil
+	}
+	if isAdmin(actor) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	return httpx.Refuse(http.StatusForbidden,
+		"Inviting someone who has no account yet spends a platform-invite budget, and yours is 0. Ask an admin for one.")
 }
 
 // ---------------------------------------------------------------------------
 // POST /api/v1/invites/:inviteId/revoke
 // ---------------------------------------------------------------------------
 
-func revokeRoute(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
-		if !policy.Can(actor, "invite:revoke", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		// A teacher may revoke only what they issued. The scoping is in the
-		// UPDATE's WHERE (issue.go), not a read-then-check here.
-		result, err := RevokeInvite(r.Context(), pool, httpx.Param(r, "inviteId"), actor.ID, !isAdmin(actor))
-		if err != nil {
-			fail(w, err) // a non-uuid invite id fails in Postgres and leaks like Fastify leaks it
-			return
-		}
-		if !result.OK {
-			httpx.WriteMessage(w, http.StatusConflict,
-				"That invitation cannot be revoked: it has already been accepted, revoked, or is not yours.")
-			return
-		}
-
-		rows, err := queryInvites(r.Context(), pool, `where i.id = $1`, httpx.Param(r, "inviteId"))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, struct {
-			Invite   inviteJSON `json:"invite"`
-			Refunded bool       `json:"refunded"`
-		}{serializeInvite(rows[0], time.Now()), result.Refunded})
+func revokeRoute(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+	if !policy.Can(actor, "invite:revoke", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	// A teacher may revoke only what they issued. The scoping is in the
+	// UPDATE's WHERE (issue.go), not a read-then-check here.
+	result, err := RevokeInvite(r.Context(), pool, httpx.Param(r, "inviteId"), actor.ID, !isAdmin(actor))
+	if err != nil {
+		return err // a non-uuid invite id fails in Postgres and leaks like Fastify leaks it
+	}
+	if !result.OK {
+		return httpx.Refuse(http.StatusConflict,
+			"That invitation cannot be revoked: it has already been accepted, revoked, or is not yours.")
+	}
+
+	rows, err := queryInvites(r.Context(), pool, `where i.id = $1`, httpx.Param(r, "inviteId"))
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, struct {
+		Invite   inviteJSON `json:"invite"`
+		Refunded bool       `json:"refunded"`
+	}{serializeInvite(rows[0], time.Now()), result.Refunded})
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -309,237 +298,219 @@ func revokeRoute(pool *db.Pool) http.HandlerFunc {
 // THE TOKEN ARRIVES IN A HEADER, not a query parameter: req.url lands in the
 // container log and Caddy's access log; headers do not.
 
-func lookupInvite(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "invite:preview", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		headerToken := headerValue(r, "X-Invite-Token")
-		headerClaim := headerValue(r, "X-Invite-Claim")
-		if headerToken == "" && headerClaim == "" {
-			httpx.WriteMessage(w, http.StatusBadRequest, "The X-Invite-Token or X-Invite-Claim header is required.")
-			return
-		}
-
-		// THE LINK IS SPENT BY BEING OPENED: presenting the URL token consumes
-		// it — atomically, in one UPDATE — and mints a claim token in its
-		// place. The claim goes back in the response BODY (web stores it in an
-		// httpOnly cookie), never in a URL. Presenting the claim instead is a
-		// plain read: the page must survive a reload.
-		issuedClaim := (*string)(nil)
-		if headerClaim == "" {
-			claim := GenerateClaimToken()
-			issuedClaim = &claim
-		}
-
-		type previewRow struct {
-			kind           string
-			email          string
-			expiresAt      time.Time
-			createsAccount bool
-			courseID       *string
-		}
-		var row previewRow
-		var err error
-		if issuedClaim != nil {
-			err = pool.QueryRow(r.Context(),
-				`update invites i
-				    set token_consumed_at = now(),
-				        claim_token_hash = $2,
-				        -- Never outliving the invite itself: a short
-				        -- continuation window cannot extend a link past its own
-				        -- expiry.
-				        claim_expires_at = least(now() + ($3 || ' minutes')::interval, i.expires_at)
-				  where i.token_hash = $1
-				    and i.token_consumed_at is null
-				    and i.accepted_at is null
-				    and i.revoked_at is null
-				    and i.expires_at > now()
-				  returning i.kind, i.email, i.expires_at, i.creates_account, i.course_id`,
-				HashInviteToken(headerToken), HashClaimToken(*issuedClaim), strconv.Itoa(ClaimTokenTTLMinutes)).
-				Scan(&row.kind, &row.email, &row.expiresAt, &row.createsAccount, &row.courseID)
-		} else {
-			err = pool.QueryRow(r.Context(),
-				`select i.kind, i.email, i.expires_at, i.creates_account, i.course_id
-				   from invites i
-				  where i.claim_token_hash = $1
-				    and i.claim_expires_at > now()
-				    and i.accepted_at is null
-				    and i.revoked_at is null
-				    and i.expires_at > now()`,
-				HashClaimToken(headerClaim)).
-				Scan(&row.kind, &row.email, &row.expiresAt, &row.createsAccount, &row.courseID)
-		}
-		if errors.Is(err, pgx.ErrNoRows) {
-			// The same answer for every way of being dead — unknown, expired,
-			// revoked, already accepted, or already opened.
-			httpx.WriteMessage(w, http.StatusGone, unusableMessage)
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		var courseSlug, courseTitle *string
-		if row.courseID != nil {
-			err := pool.QueryRow(r.Context(), `select slug, title from courses where id = $1`, *row.courseID).
-				Scan(&courseSlug, &courseTitle)
-			if errors.Is(err, pgx.ErrNoRows) {
-				courseSlug, courseTitle = nil, nil
-			} else if err != nil {
-				fail(w, err)
-				return
-			}
-		}
-
-		// Re-checked at read time rather than trusted from creates_account
-		// alone: the form to show depends on the world as it is now. The
-		// AUTHORIZATION still comes from creates_account — accept.go refuses
-		// to register on an invite that was never allowed to.
-		var exists bool
-		if err := pool.QueryRow(r.Context(), `select exists(select 1 from users where email = $1)`, row.email).
-			Scan(&exists); err != nil {
-			fail(w, err)
-			return
-		}
-
-		httpx.WriteJSON(w, http.StatusOK, struct {
-			Kind         string  `json:"kind"`
-			Email        string  `json:"email"`
-			CourseSlug   *string `json:"courseSlug"`
-			CourseTitle  *string `json:"courseTitle"`
-			ExpiresAt    string  `json:"expiresAt"`
-			NeedsAccount bool    `json:"needsAccount"`
-			ClaimToken   *string `json:"claimToken"`
-		}{row.kind, row.email, courseSlug, courseTitle, isoMillis(row.expiresAt), row.createsAccount && !exists, issuedClaim})
+func lookupInvite(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "invite:preview", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	headerToken := headerValue(r, "X-Invite-Token")
+	headerClaim := headerValue(r, "X-Invite-Claim")
+	if headerToken == "" && headerClaim == "" {
+		return httpx.Refuse(http.StatusBadRequest, "The X-Invite-Token or X-Invite-Claim header is required.")
+	}
+
+	// THE LINK IS SPENT BY BEING OPENED: presenting the URL token consumes
+	// it — atomically, in one UPDATE — and mints a claim token in its
+	// place. The claim goes back in the response BODY (web stores it in an
+	// httpOnly cookie), never in a URL. Presenting the claim instead is a
+	// plain read: the page must survive a reload.
+	issuedClaim := (*string)(nil)
+	if headerClaim == "" {
+		claim := GenerateClaimToken()
+		issuedClaim = &claim
+	}
+
+	type previewRow struct {
+		kind           string
+		email          string
+		expiresAt      time.Time
+		createsAccount bool
+		courseID       *string
+	}
+	var row previewRow
+	var err error
+	if issuedClaim != nil {
+		err = pool.QueryRow(r.Context(),
+			`update invites i
+			    set token_consumed_at = now(),
+			        claim_token_hash = $2,
+			        -- Never outliving the invite itself: a short
+			        -- continuation window cannot extend a link past its own
+			        -- expiry.
+			        claim_expires_at = least(now() + ($3 || ' minutes')::interval, i.expires_at)
+			  where i.token_hash = $1
+			    and i.token_consumed_at is null
+			    and i.accepted_at is null
+			    and i.revoked_at is null
+			    and i.expires_at > now()
+			  returning i.kind, i.email, i.expires_at, i.creates_account, i.course_id`,
+			HashInviteToken(headerToken), HashClaimToken(*issuedClaim), strconv.Itoa(ClaimTokenTTLMinutes)).
+			Scan(&row.kind, &row.email, &row.expiresAt, &row.createsAccount, &row.courseID)
+	} else {
+		err = pool.QueryRow(r.Context(),
+			`select i.kind, i.email, i.expires_at, i.creates_account, i.course_id
+			   from invites i
+			  where i.claim_token_hash = $1
+			    and i.claim_expires_at > now()
+			    and i.accepted_at is null
+			    and i.revoked_at is null
+			    and i.expires_at > now()`,
+			HashClaimToken(headerClaim)).
+			Scan(&row.kind, &row.email, &row.expiresAt, &row.createsAccount, &row.courseID)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		// The same answer for every way of being dead — unknown, expired,
+		// revoked, already accepted, or already opened.
+		return httpx.Refuse(http.StatusGone, unusableMessage)
+	}
+	if err != nil {
+		return err
+	}
+
+	var courseSlug, courseTitle *string
+	if row.courseID != nil {
+		err := pool.QueryRow(r.Context(), `select slug, title from courses where id = $1`, *row.courseID).
+			Scan(&courseSlug, &courseTitle)
+		if errors.Is(err, pgx.ErrNoRows) {
+			courseSlug, courseTitle = nil, nil
+		} else if err != nil {
+			return err
+		}
+	}
+
+	// Re-checked at read time rather than trusted from creates_account
+	// alone: the form to show depends on the world as it is now. The
+	// AUTHORIZATION still comes from creates_account — accept.go refuses
+	// to register on an invite that was never allowed to.
+	var exists bool
+	if err := pool.QueryRow(r.Context(), `select exists(select 1 from users where email = $1)`, row.email).
+		Scan(&exists); err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, struct {
+		Kind         string  `json:"kind"`
+		Email        string  `json:"email"`
+		CourseSlug   *string `json:"courseSlug"`
+		CourseTitle  *string `json:"courseTitle"`
+		ExpiresAt    string  `json:"expiresAt"`
+		NeedsAccount bool    `json:"needsAccount"`
+		ClaimToken   *string `json:"claimToken"`
+	}{row.kind, row.email, courseSlug, courseTitle, isoMillis(row.expiresAt), row.createsAccount && !exists, issuedClaim})
+	return nil
 }
 
 // ---------------------------------------------------------------------------
 // POST /api/v1/invites/accept — register (and enrol) in one step
 // ---------------------------------------------------------------------------
 
-func acceptRoute(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "invite:accept", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		body := bodyObject(r)
-		// Either credential is acceptable and the claim wins when both arrive;
-		// `token` remains for a direct API client that never opened a preview.
-		token := trimmedStringField(body, "token")
-		claimToken := trimmedStringField(body, "claimToken")
-		if token == "" && claimToken == "" {
-			httpx.WriteMessage(w, http.StatusBadRequest, "token or claimToken is required.")
-			return
-		}
-
-		// Validated BEFORE anything touches the invite, so a bad handle cannot
-		// even reach the claim — the same ordering the bootstrap uses.
-		var handle, plainPassword *string
-		if raw, present := body["handle"]; present && raw != nil {
-			value, message := parseHandle(raw, "account")
-			if message != "" {
-				httpx.WriteMessage(w, http.StatusBadRequest, message)
-				return
-			}
-			handle = &value
-		}
-		if raw, present := body["password"]; present && raw != nil {
-			value, message := parsePassword(raw, "account")
-			if message != "" {
-				httpx.WriteMessage(w, http.StatusBadRequest, message)
-				return
-			}
-			plainPassword = &value
-		}
-		if (handle == nil) != (plainPassword == nil) {
-			httpx.WriteMessage(w, http.StatusBadRequest, "A handle and a password are both required to register an account.")
-			return
-		}
-
-		var displayName *string
-		if raw, present := body["displayName"]; present && raw != nil {
-			name, isString := raw.(string)
-			if !isString {
-				httpx.WriteMessage(w, http.StatusBadRequest, "displayName must be a string when provided.")
-				return
-			}
-			name = strings.TrimSpace(name)
-			if httpx.UTF16Len(name) > maxDisplayNameLen {
-				httpx.WriteMessage(w, http.StatusBadRequest, "displayName must be at most 80 characters.")
-				return
-			}
-			if name != "" {
-				displayName = &name
-			}
-		}
-
-		var timezone *string
-		if raw, present := body["timezone"]; present && raw != nil {
-			value, isString := raw.(string)
-			if !isString || !isValidTimeZone(value) {
-				httpx.WriteMessage(w, http.StatusBadRequest, "Invalid timezone: "+jsonString(raw)+".")
-				return
-			}
-			timezone = &value
-		}
-
-		result, err := AcceptInvite(r.Context(), pool, AcceptRequest{
-			Token:       token,
-			ClaimToken:  claimToken,
-			Handle:      handle,
-			Password:    plainPassword,
-			DisplayName: displayName,
-			Timezone:    timezone,
-			// An anonymous caller has no account to enrol; the nil actor must
-			// never be mistaken for one.
-			ActorID: func() *string {
-				if actor.Anonymous {
-					return nil
-				}
-				return &actor.ID
-			}(),
-		})
-		var refusal *AcceptFailure
-		if errors.As(err, &refusal) {
-			httpx.WriteMessage(w, refusal.Status, refusal.Message)
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		httpx.WriteJSON(w, http.StatusCreated, struct {
-			User struct {
-				ID          string   `json:"id"`
-				Email       string   `json:"email"`
-				Handle      *string  `json:"handle"`
-				DisplayName *string  `json:"displayName"`
-				Roles       []string `json:"roles"`
-			} `json:"user"`
-			CourseSlug *string `json:"courseSlug"`
-			Enrolled   bool    `json:"enrolled"`
-		}{
-			User: struct {
-				ID          string   `json:"id"`
-				Email       string   `json:"email"`
-				Handle      *string  `json:"handle"`
-				DisplayName *string  `json:"displayName"`
-				Roles       []string `json:"roles"`
-			}{result.User.ID, result.User.Email, result.User.Handle, result.User.DisplayName, result.User.Roles},
-			CourseSlug: result.CourseSlug,
-			Enrolled:   result.Enrolled,
-		})
+func acceptRoute(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "invite:accept", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	body := bodyObject(r)
+	// Either credential is acceptable and the claim wins when both arrive;
+	// `token` remains for a direct API client that never opened a preview.
+	token := trimmedStringField(body, "token")
+	claimToken := trimmedStringField(body, "claimToken")
+	if token == "" && claimToken == "" {
+		return httpx.Refuse(http.StatusBadRequest, "token or claimToken is required.")
+	}
+
+	// Validated BEFORE anything touches the invite, so a bad handle cannot
+	// even reach the claim — the same ordering the bootstrap uses.
+	var handle, plainPassword *string
+	if raw, present := body["handle"]; present && raw != nil {
+		value, message := parseHandle(raw, "account")
+		if message != "" {
+			return httpx.Refuse(http.StatusBadRequest, message)
+		}
+		handle = &value
+	}
+	if raw, present := body["password"]; present && raw != nil {
+		value, message := parsePassword(raw, "account")
+		if message != "" {
+			return httpx.Refuse(http.StatusBadRequest, message)
+		}
+		plainPassword = &value
+	}
+	if (handle == nil) != (plainPassword == nil) {
+		return httpx.Refuse(http.StatusBadRequest, "A handle and a password are both required to register an account.")
+	}
+
+	var displayName *string
+	if raw, present := body["displayName"]; present && raw != nil {
+		name, isString := raw.(string)
+		if !isString {
+			return httpx.Refuse(http.StatusBadRequest, "displayName must be a string when provided.")
+		}
+		name = strings.TrimSpace(name)
+		if httpx.UTF16Len(name) > maxDisplayNameLen {
+			return httpx.Refuse(http.StatusBadRequest, "displayName must be at most 80 characters.")
+		}
+		if name != "" {
+			displayName = &name
+		}
+	}
+
+	var timezone *string
+	if raw, present := body["timezone"]; present && raw != nil {
+		value, isString := raw.(string)
+		if !isString || !isValidTimeZone(value) {
+			return httpx.Refuse(http.StatusBadRequest, "Invalid timezone: "+jsonString(raw)+".")
+		}
+		timezone = &value
+	}
+
+	result, err := AcceptInvite(r.Context(), pool, AcceptRequest{
+		Token:       token,
+		ClaimToken:  claimToken,
+		Handle:      handle,
+		Password:    plainPassword,
+		DisplayName: displayName,
+		Timezone:    timezone,
+		// An anonymous caller has no account to enrol; the nil actor must
+		// never be mistaken for one.
+		ActorID: func() *string {
+			if actor.Anonymous {
+				return nil
+			}
+			return &actor.ID
+		}(),
+	})
+	var refusal *AcceptFailure
+	if errors.As(err, &refusal) {
+		return httpx.Refuse(refusal.Status, refusal.Message)
+	}
+	if err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusCreated, struct {
+		User struct {
+			ID          string   `json:"id"`
+			Email       string   `json:"email"`
+			Handle      *string  `json:"handle"`
+			DisplayName *string  `json:"displayName"`
+			Roles       []string `json:"roles"`
+		} `json:"user"`
+		CourseSlug *string `json:"courseSlug"`
+		Enrolled   bool    `json:"enrolled"`
+	}{
+		User: struct {
+			ID          string   `json:"id"`
+			Email       string   `json:"email"`
+			Handle      *string  `json:"handle"`
+			DisplayName *string  `json:"displayName"`
+			Roles       []string `json:"roles"`
+		}{result.User.ID, result.User.Email, result.User.Handle, result.User.DisplayName, result.User.Roles},
+		CourseSlug: result.CourseSlug,
+		Enrolled:   result.Enrolled,
+	})
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -650,20 +621,6 @@ func queryInvites(ctx context.Context, q db.Querier, tail string, args ...any) (
 // Small helpers (account-fields.ts rules mirrored per the convention in
 // internal/setup/parse.go: each caller validates its own fields exactly).
 // ---------------------------------------------------------------------------
-
-func fail(w http.ResponseWriter, err error) {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code != "" {
-		httpx.WriteError(w, &httpx.FrameworkError{
-			StatusCode: http.StatusInternalServerError,
-			Code:       pgErr.Code,
-			Error:      "Internal Server Error",
-			Message:    pgErr.Message,
-		})
-		return
-	}
-	httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
-}
 
 func isAdmin(actor policy.Actor) bool {
 	for _, role := range actor.Roles {

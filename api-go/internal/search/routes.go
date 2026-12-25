@@ -18,7 +18,7 @@ import (
 
 // Register adds the search route to r.
 func Register(r *httpx.Router, pool *db.Pool) {
-	r.GET("/api/v1/search", searchHandler(pool))
+	r.GET("/api/v1/search", httpx.Handle(pool, searchHandler))
 }
 
 const (
@@ -77,41 +77,38 @@ type courseGroup struct {
 	Lessons     []hitOut `json:"lessons"`
 }
 
-func searchHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
+func searchHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
 
-		// The floor check, exactly as course:list does it: search spans
-		// courses, so there is no single resource to scope this to. Per-result
-		// visibility is enforced inside the SQL.
-		if !policy.Can(actor, "search:query", policy.Resource{}) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		query := r.URL.Query()
-
-		// A missing q is the same as an empty one; a REPEATED q (which Node's
-		// query parser turns into an array, failing the typeof check) too.
-		q := ""
-		if vals := query["q"]; len(vals) == 1 {
-			q = truncateRunes(vals[0], maxQueryLength) // slice(0, MAX_QUERY_LENGTH)
-		}
-
-		var limit *int
-		if vals := query["limit"]; len(vals) == 1 {
-			if n, ok := parseQueryLimit(vals[0]); ok { // parseInt + Number.isFinite
-				limit = &n
-			}
-		}
-
-		results, err := searchLessons(r.Context(), pool, actor.ID, q, limit)
-		if err != nil {
-			httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, results)
+	// The floor check, exactly as course:list does it: search spans
+	// courses, so there is no single resource to scope this to. Per-result
+	// visibility is enforced inside the SQL.
+	if !policy.Can(actor, "search:query", policy.Resource{}) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	query := r.URL.Query()
+
+	// A missing q is the same as an empty one; a REPEATED q (which Node's
+	// query parser turns into an array, failing the typeof check) too.
+	q := ""
+	if vals := query["q"]; len(vals) == 1 {
+		q = truncateRunes(vals[0], maxQueryLength) // slice(0, MAX_QUERY_LENGTH)
+	}
+
+	var limit *int
+	if vals := query["limit"]; len(vals) == 1 {
+		if n, ok := parseQueryLimit(vals[0]); ok { // parseInt + Number.isFinite
+			limit = &n
+		}
+	}
+
+	results, err := searchLessons(r.Context(), pool, actor.ID, q, limit)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, results)
+	return nil
 }
 
 type searchResults struct {

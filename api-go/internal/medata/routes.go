@@ -32,15 +32,11 @@ import (
 )
 
 func Register(r *httpx.Router, pool *db.Pool) {
-	r.GET("/api/v1/me/activity", activityHandler(pool))
-	r.GET("/api/v1/me/heatmap", heatmapHandler(pool))
-	r.GET("/api/v1/me/badges", badgesHandler(pool))
-	r.GET("/api/v1/me/degrees", degreesHandler(pool))
-	r.GET("/api/v1/me/export", exportHandler(pool))
-}
-
-func fail(w http.ResponseWriter, err error) {
-	httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
+	r.GET("/api/v1/me/activity", httpx.Handle(pool, activityHandler))
+	r.GET("/api/v1/me/heatmap", httpx.Handle(pool, heatmapHandler))
+	r.GET("/api/v1/me/badges", httpx.Handle(pool, badgesHandler))
+	r.GET("/api/v1/me/degrees", httpx.Handle(pool, degreesHandler))
+	r.GET("/api/v1/me/export", httpx.Handle(pool, exportHandler))
 }
 
 // jsISO is JS's Date.prototype.toISOString(): UTC, milliseconds, Z — the shape
@@ -96,28 +92,24 @@ type activityEntry struct {
 	Lesson     *activityRef `json:"lesson"`
 }
 
-func activityHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "me:activity:read", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		exists, err := auth.UserExists(r.Context(), pool, actor.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !exists { // a stale token gets the refusal, not an empty feed
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+func activityHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "me:activity:read", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	exists, err := auth.UserExists(r.Context(), pool, actor.ID)
+	if err != nil {
+		return err
+	}
+	if !exists { // a stale token gets the refusal, not an empty feed
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		raw, present := r.URL.Query()["limit"]
-		limit := clampActivityLimit(firstOrEmpty(raw), present)
+	raw, present := r.URL.Query()["limit"]
+	limit := clampActivityLimit(firstOrEmpty(raw), present)
 
-		rows, err := pool.Query(r.Context(),
-			`select
+	rows, err := pool.Query(r.Context(),
+		`select
          ae.type,
          ae.occurred_at,
          c.slug as course_slug, c.title as course_title,
@@ -128,39 +120,36 @@ func activityHandler(pool *db.Pool) http.HandlerFunc {
        where ae.user_id = $1
        order by ae.occurred_at desc
        limit $2`, actor.ID, limit)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer rows.Close()
-
-		out := []activityEntry{}
-		for rows.Next() {
-			var (
-				typ                     string
-				occurredAt              time.Time
-				courseSlug, courseTitle *string
-				lessonSlug, lessonTitle *string
-			)
-			if err := rows.Scan(&typ, &occurredAt, &courseSlug, &courseTitle, &lessonSlug, &lessonTitle); err != nil {
-				fail(w, err)
-				return
-			}
-			e := activityEntry{Type: typ, OccurredAt: jsISO(occurredAt)}
-			if courseSlug != nil { // TS: row.course_slug !== null ? {...} : null
-				e.Course = &activityRef{Slug: *courseSlug, Title: courseTitle}
-			}
-			if lessonSlug != nil {
-				e.Lesson = &activityRef{Slug: *lessonSlug, Title: lessonTitle}
-			}
-			out = append(out, e)
-		}
-		if err := rows.Err(); err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, out)
+	if err != nil {
+		return err
 	}
+	defer rows.Close()
+
+	out := []activityEntry{}
+	for rows.Next() {
+		var (
+			typ                     string
+			occurredAt              time.Time
+			courseSlug, courseTitle *string
+			lessonSlug, lessonTitle *string
+		)
+		if err := rows.Scan(&typ, &occurredAt, &courseSlug, &courseTitle, &lessonSlug, &lessonTitle); err != nil {
+			return err
+		}
+		e := activityEntry{Type: typ, OccurredAt: jsISO(occurredAt)}
+		if courseSlug != nil { // TS: row.course_slug !== null ? {...} : null
+			e.Course = &activityRef{Slug: *courseSlug, Title: courseTitle}
+		}
+		if lessonSlug != nil {
+			e.Lesson = &activityRef{Slug: *lessonSlug, Title: lessonTitle}
+		}
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
 
 func firstOrEmpty(vs []string) string {
@@ -199,101 +188,91 @@ type heatmapOut struct {
 	LongestStreak  int                   `json:"longestStreak"`
 }
 
-func heatmapHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "me:heatmap:read", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+func heatmapHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "me:heatmap:read", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		var timezone *string
-		err := pool.QueryRow(r.Context(), `select timezone from users where id = $1`, actor.ID).Scan(&timezone)
-		if errors.Is(err, pgx.ErrNoRows) { // a stale token gets the refusal, not an empty heatmap
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		tz := "UTC" // time/timezone.ts DEFAULT_TIMEZONE; profiles/load.go uses the same literal
-		source := "default"
-		if timezone != nil && *timezone != "" {
-			tz = *timezone
-			source = "set"
-		}
+	var timezone *string
+	err := pool.QueryRow(r.Context(), `select timezone from users where id = $1`, actor.ID).Scan(&timezone)
+	if errors.Is(err, pgx.ErrNoRows) { // a stale token gets the refusal, not an empty heatmap
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	if err != nil {
+		return err
+	}
+	tz := "UTC" // time/timezone.ts DEFAULT_TIMEZONE; profiles/load.go uses the same literal
+	source := "default"
+	if timezone != nil && *timezone != "" {
+		tz = *timezone
+		source = "set"
+	}
 
-		raw, present := r.URL.Query()["weeks"]
-		weeks := clampWeeks(firstOrEmpty(raw), present)
-		now := time.Now()
-		todayKey, err := profiles.LocalDateKey(now, tz)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		windowStartKey, err := profiles.LocalDateKey(now.Add(-time.Duration(weeks)*7*24*time.Hour), tz)
-		if err != nil {
-			fail(w, err)
-			return
-		}
+	raw, present := r.URL.Query()["weeks"]
+	weeks := clampWeeks(firstOrEmpty(raw), present)
+	now := time.Now()
+	todayKey, err := profiles.LocalDateKey(now, tz)
+	if err != nil {
+		return err
+	}
+	windowStartKey, err := profiles.LocalDateKey(now.Add(-time.Duration(weeks)*7*24*time.Hour), tz)
+	if err != nil {
+		return err
+	}
 
-		// Design §15: bucketing happens in Postgres via `occurred_at AT TIME
-		// ZONE $tz`; the WHERE bound converts the local window start back to a
-		// UTC instant so the (user_id, occurred_at) index applies. Correctness
-		// comes from the GROUP BY alone — this is an optimization.
-		rows, err := pool.Query(r.Context(),
-			`select
+	// Design §15: bucketing happens in Postgres via `occurred_at AT TIME
+	// ZONE $tz`; the WHERE bound converts the local window start back to a
+	// UTC instant so the (user_id, occurred_at) index applies. Correctness
+	// comes from the GROUP BY alone — this is an optimization.
+	rows, err := pool.Query(r.Context(),
+		`select
          (occurred_at at time zone $2)::date::text as local_date,
          count(*)::int as cnt
        from activity_events
        where user_id = $1
          and occurred_at >= ($3::date)::timestamp at time zone $2
        group by local_date`, actor.ID, tz, windowStartKey)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer rows.Close()
-		counts := map[string]int{}
-		for rows.Next() {
-			var date string
-			var cnt int
-			if err := rows.Scan(&date, &cnt); err != nil {
-				fail(w, err)
-				return
-			}
-			counts[date] = cnt
-		}
-		if err := rows.Err(); err != nil {
-			fail(w, err)
-			return
-		}
-
-		days := profiles.BuildHeatmapDays(counts, weeks, todayKey)
-		maxCount := 0
-		for _, d := range days {
-			maxCount = max(maxCount, d.Count)
-		}
-
-		// Streaks from the FULL history (design §10): a streak older than the
-		// window is still a real streak, so this deliberately does not reuse
-		// the windowed counts above.
-		current, longest, err := profiles.LoadStreaks(r.Context(), pool, actor.ID, tz, now)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		httpx.WriteJSON(w, http.StatusOK, heatmapOut{
-			Timezone:       tz,
-			TimezoneSource: source,
-			Days:           days,
-			MaxCount:       maxCount,
-			CurrentStreak:  current,
-			LongestStreak:  longest,
-		})
+	if err != nil {
+		return err
 	}
+	defer rows.Close()
+	counts := map[string]int{}
+	for rows.Next() {
+		var date string
+		var cnt int
+		if err := rows.Scan(&date, &cnt); err != nil {
+			return err
+		}
+		counts[date] = cnt
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	days := profiles.BuildHeatmapDays(counts, weeks, todayKey)
+	maxCount := 0
+	for _, d := range days {
+		maxCount = max(maxCount, d.Count)
+	}
+
+	// Streaks from the FULL history (design §10): a streak older than the
+	// window is still a real streak, so this deliberately does not reuse
+	// the windowed counts above.
+	current, longest, err := profiles.LoadStreaks(r.Context(), pool, actor.ID, tz, now)
+	if err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, heatmapOut{
+		Timezone:       tz,
+		TimezoneSource: source,
+		Days:           days,
+		MaxCount:       maxCount,
+		CurrentStreak:  current,
+		LongestStreak:  longest,
+	})
+	return nil
 }
 
 // ── GET /api/v1/me/badges · GET /api/v1/me/degrees ──────────────────────
@@ -301,68 +280,56 @@ func heatmapHandler(pool *db.Pool) http.HandlerFunc {
 // Both take one pooled connection rather than querying the pool directly:
 // the view loads several bundles in sequence and they must all see the same
 // snapshot of the world, which separate pool checkouts cannot promise (me.ts).
-func badgesHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "me:badges:read", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		exists, err := auth.UserExists(r.Context(), pool, actor.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !exists { // a stale token gets the refusal, not an empty list
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		conn, err := pool.Acquire(r.Context())
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer conn.Release()
-
-		views, err := progression.ListBadgeProgress(r.Context(), conn, actor.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, views)
+func badgesHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "me:badges:read", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+	exists, err := auth.UserExists(r.Context(), pool, actor.ID)
+	if err != nil {
+		return err
+	}
+	if !exists { // a stale token gets the refusal, not an empty list
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	conn, err := pool.Acquire(r.Context())
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+
+	views, err := progression.ListBadgeProgress(r.Context(), conn, actor.ID)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, views)
+	return nil
 }
 
-func degreesHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "me:degrees:read", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		exists, err := auth.UserExists(r.Context(), pool, actor.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if !exists { // a stale token gets the refusal, not an empty list
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		conn, err := pool.Acquire(r.Context())
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer conn.Release()
-
-		views, err := progression.ListDegreeProgress(r.Context(), conn, actor.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, views)
+func degreesHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "me:degrees:read", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+	exists, err := auth.UserExists(r.Context(), pool, actor.ID)
+	if err != nil {
+		return err
+	}
+	if !exists { // a stale token gets the refusal, not an empty list
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	conn, err := pool.Acquire(r.Context())
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+
+	views, err := progression.ListDegreeProgress(r.Context(), conn, actor.ID)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, views)
+	return nil
 }
 
 // ── GET /api/v1/me/export ────────────────────────────────────────────────
@@ -437,75 +404,67 @@ type accountExport struct {
 	Activity     []orderedRow  `json:"activity"`
 }
 
-func exportHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		if !policy.Can(actor, "me:export", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-
-		var (
-			id                         string
-			handle, displayName, email *string
-			bio, timezone              *string
-			createdAt                  time.Time
-		)
-		err := pool.QueryRow(r.Context(), exportProfileSQL, actor.ID).
-			Scan(&id, &handle, &displayName, &email, &bio, &timezone, &createdAt)
-		if errors.Is(err, pgx.ErrNoRows) { // TS: if (!row) return null → the route 403s
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		roleRows, err := pool.Query(r.Context(), `select role from user_roles where user_id = $1 order by role`, actor.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		roles := []string{}
-		for roleRows.Next() {
-			var role string
-			if err := roleRows.Scan(&role); err != nil {
-				roleRows.Close()
-				fail(w, err)
-				return
-			}
-			roles = append(roles, role)
-		}
-		roleRows.Close()
-		if err := roleRows.Err(); err != nil {
-			fail(w, err)
-			return
-		}
-
-		out := accountExport{
-			ExportedAt: jsISO(time.Now()),
-			Profile: exportProfile{
-				ID: id, Handle: handle, DisplayName: displayName, Email: email,
-				Bio: bio, Timezone: timezone, CreatedAt: jsISO(createdAt), Roles: roles,
-			},
-		}
-		targets := []*[]orderedRow{
-			&out.Enrolments, &out.Progress, &out.QuizAttempts, &out.Submissions,
-			&out.Badges, &out.Degrees, &out.Activity,
-		}
-		for i, c := range exportCollections {
-			rows, err := collectExportRows(r.Context(), pool, c.sql, actor.ID)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			*targets[i] = rows
-		}
-
-		w.Header().Set("content-disposition", `attachment; filename="learn-app-export.json"`)
-		httpx.WriteJSON(w, http.StatusOK, out)
+func exportHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	if !policy.Can(actor, "me:export", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
+
+	var (
+		id                         string
+		handle, displayName, email *string
+		bio, timezone              *string
+		createdAt                  time.Time
+	)
+	err := pool.QueryRow(r.Context(), exportProfileSQL, actor.ID).
+		Scan(&id, &handle, &displayName, &email, &bio, &timezone, &createdAt)
+	if errors.Is(err, pgx.ErrNoRows) { // TS: if (!row) return null → the route 403s
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
+	if err != nil {
+		return err
+	}
+
+	roleRows, err := pool.Query(r.Context(), `select role from user_roles where user_id = $1 order by role`, actor.ID)
+	if err != nil {
+		return err
+	}
+	roles := []string{}
+	for roleRows.Next() {
+		var role string
+		if err := roleRows.Scan(&role); err != nil {
+			roleRows.Close()
+			return err
+		}
+		roles = append(roles, role)
+	}
+	roleRows.Close()
+	if err := roleRows.Err(); err != nil {
+		return err
+	}
+
+	out := accountExport{
+		ExportedAt: jsISO(time.Now()),
+		Profile: exportProfile{
+			ID: id, Handle: handle, DisplayName: displayName, Email: email,
+			Bio: bio, Timezone: timezone, CreatedAt: jsISO(createdAt), Roles: roles,
+		},
+	}
+	targets := []*[]orderedRow{
+		&out.Enrolments, &out.Progress, &out.QuizAttempts, &out.Submissions,
+		&out.Badges, &out.Degrees, &out.Activity,
+	}
+	for i, c := range exportCollections {
+		rows, err := collectExportRows(r.Context(), pool, c.sql, actor.ID)
+		if err != nil {
+			return err
+		}
+		*targets[i] = rows
+	}
+
+	w.Header().Set("content-disposition", `attachment; filename="learn-app-export.json"`)
+	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
 
 // orderedRow is one result row kept in COLUMN ORDER: pg's result.rows are

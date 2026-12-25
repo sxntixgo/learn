@@ -28,12 +28,8 @@ import (
 
 // Register adds the progress routes to r (progress.ts's two registrations).
 func Register(r *httpx.Router, pool *db.Pool) {
-	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/progress", writeHandler(pool))
-	r.GET("/api/v1/courses/:courseSlug/progress", readHandler(pool))
-}
-
-func fail(w http.ResponseWriter, err error) {
-	httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
+	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/progress", httpx.Handle(pool, writeHandler))
+	r.GET("/api/v1/courses/:courseSlug/progress", httpx.Handle(pool, readHandler))
 }
 
 // ── POST /api/v1/courses/{courseSlug}/lessons/{lessonSlug}/progress ─────
@@ -50,125 +46,113 @@ type writeOut struct {
 	Awarded      awardedNotice `json:"awarded"`
 }
 
-func writeHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
-		body := bodyFields(httpx.BodyOf(r)) // request.body ?? {}
+func writeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
+	body := bodyFields(httpx.BodyOf(r)) // request.body ?? {}
 
-		// Body validation comes BEFORE every lookup: an invalid state is 400
-		// even for a course that does not exist (progress.ts's order).
-		if raw, ok := body["state"]; ok {
-			s, isString := raw.(string)
-			if !isString || (s != "in_progress" && s != "complete") {
-				httpx.WriteMessage(w, http.StatusBadRequest, "Invalid state: "+jsString(raw))
-				return
-			}
+	// Body validation comes BEFORE every lookup: an invalid state is 400
+	// even for a course that does not exist (progress.ts's order).
+	if raw, ok := body["state"]; ok {
+		s, isString := raw.(string)
+		if !isString || (s != "in_progress" && s != "complete") {
+			return httpx.Refuse(http.StatusBadRequest, "Invalid state: "+jsString(raw))
 		}
-		if raw, ok := body["secondsSpent"]; ok && !isJSSecondsInteger(raw) {
-			httpx.WriteMessage(w, http.StatusBadRequest, "secondsSpent must be a non-negative integer")
-			return
-		}
+	}
+	if raw, ok := body["secondsSpent"]; ok && !isJSSecondsInteger(raw) {
+		return httpx.Refuse(http.StatusBadRequest, "secondsSpent must be a non-negative integer")
+	}
 
-		var courseId string
-		var ownerID *string
-		var visibility string
-		err := pool.QueryRow(r.Context(), "select id, owner_id, visibility from courses where slug = $1", courseSlug).
-			Scan(&courseId, &ownerID, &visibility)
-		if err == pgx.ErrNoRows {
-			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+courseSlug)
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		// §12's two doors apply here too: a hidden course the actor cannot
-		// discover is absent to this route — it takes no writes by slug.
-		if visibility == "hidden" && !policy.Discoverable(actor, ownerID, visibility) {
-			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+courseSlug)
-			return
-		}
+	var courseId string
+	var ownerID *string
+	var visibility string
+	err := pool.QueryRow(r.Context(), "select id, owner_id, visibility from courses where slug = $1", courseSlug).
+		Scan(&courseId, &ownerID, &visibility)
+	if err == pgx.ErrNoRows {
+		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
+	}
+	if err != nil {
+		return err
+	}
+	// §12's two doors apply here too: a hidden course the actor cannot
+	// discover is absent to this route — it takes no writes by slug.
+	if visibility == "hidden" && !policy.Discoverable(actor, ownerID, visibility) {
+		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
+	}
 
-		var lesson struct{ id, slug, kind string }
-		err = pool.QueryRow(r.Context(), `
+	var lesson struct{ id, slug, kind string }
+	err = pool.QueryRow(r.Context(), `
       select l.id, l.slug, l.kind
       from lessons l
       join modules m on m.id = l.module_id
       where l.course_id = $1 and l.slug = $2 and l.archived_at is null and m.archived_at is null`,
-			courseId, lessonSlug).Scan(&lesson.id, &lesson.slug, &lesson.kind)
-		if err == pgx.ErrNoRows {
-			httpx.WriteMessage(w, http.StatusNotFound, "Lesson not found: "+lessonSlug)
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
+		courseId, lessonSlug).Scan(&lesson.id, &lesson.slug, &lesson.kind)
+	if err == pgx.ErrNoRows {
+		return httpx.Refuse(http.StatusNotFound, "Lesson not found: "+lessonSlug)
+	}
+	if err != nil {
+		return err
+	}
 
-		// `userId` is the ownership context for a user-scoped action (§5: a
-		// student tracks OWN progress); every write below keys off actor.id
-		// too, so the two can never disagree.
-		if !policy.Can(actor, "lesson:progress:write", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+	// `userId` is the ownership context for a user-scoped action (§5: a
+	// student tracks OWN progress); every write below keys off actor.id
+	// too, so the two can never disagree.
+	if !policy.Can(actor, "lesson:progress:write", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		// Design §9.1: only kind 'lesson' completes by direct student action;
-		// exercises and quizzes complete through their own mechanisms.
-		if state, isString := body["state"].(string); isString && state == "complete" && lesson.kind != "lesson" {
-			httpx.WriteMessage(w, http.StatusConflict,
-				`Only lessons of kind "lesson" can be marked complete directly; this lesson is kind "`+
-					lesson.kind+`", which completes through its own mechanism, not this endpoint.`)
-			return
-		}
+	// Design §9.1: only kind 'lesson' completes by direct student action;
+	// exercises and quizzes complete through their own mechanisms.
+	if state, isString := body["state"].(string); isString && state == "complete" && lesson.kind != "lesson" {
+		return httpx.Refuse(http.StatusConflict,
+			`Only lessons of kind "lesson" can be marked complete directly; this lesson is kind "`+
+				lesson.kind+`", which completes through its own mechanism, not this endpoint.`)
+	}
 
-		// Body params, exactly as progress.ts derives them: seconds_spent
-		// needs TWO params because 0 (the insert default) is not a safe
-		// coalesce fallback on the update branch.
-		newStateBody, hasState := body["state"].(string)
-		lastPosition, _ := bodyString(body, "lastPosition") // JS: body.lastPosition ?? null — absent and null both → NULL
-		var secondsInsert int
-		var secondsUpdate any
-		if raw, ok := body["secondsSpent"]; ok {
-			n, _ := strconv.ParseFloat(string(raw.(json.Number)), 64)
-			secondsInsert = int(n)
-			secondsUpdate = secondsInsert
-		}
+	// Body params, exactly as progress.ts derives them: seconds_spent
+	// needs TWO params because 0 (the insert default) is not a safe
+	// coalesce fallback on the update branch.
+	newStateBody, hasState := body["state"].(string)
+	lastPosition, _ := bodyString(body, "lastPosition") // JS: body.lastPosition ?? null — absent and null both → NULL
+	var secondsInsert int
+	var secondsUpdate any
+	if raw, ok := body["secondsSpent"]; ok {
+		n, _ := strconv.ParseFloat(string(raw.(json.Number)), 64)
+		secondsInsert = int(n)
+		secondsUpdate = secondsInsert
+	}
 
-		tx, err := pool.Begin(r.Context())
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer tx.Rollback(r.Context()) // no-op after Commit
+	tx, err := pool.Begin(r.Context())
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(r.Context()) // no-op after Commit
 
-		// Lock (if present) and read the current state first — this is what
-		// makes completion idempotent (design §6): a repeated request sees
-		// wasComplete and emits no second activity row, while the upsert
-		// leaves exactly one lesson_progress row either way.
-		var existingState *string
-		err = tx.QueryRow(r.Context(),
-			"select state from lesson_progress where user_id = $1 and lesson_id = $2 for update",
-			actor.ID, lesson.id).Scan(&existingState)
-		if err == pgx.ErrNoRows {
-			existingState = nil
-		} else if err != nil {
-			fail(w, err)
-			return
-		}
-		wasComplete := existingState != nil && *existingState == "complete"
+	// Lock (if present) and read the current state first — this is what
+	// makes completion idempotent (design §6): a repeated request sees
+	// wasComplete and emits no second activity row, while the upsert
+	// leaves exactly one lesson_progress row either way.
+	var existingState *string
+	err = tx.QueryRow(r.Context(),
+		"select state from lesson_progress where user_id = $1 and lesson_id = $2 for update",
+		actor.ID, lesson.id).Scan(&existingState)
+	if err == pgx.ErrNoRows {
+		existingState = nil
+	} else if err != nil {
+		return err
+	}
+	wasComplete := existingState != nil && *existingState == "complete"
 
-		newState := "in_progress"
-		if existingState != nil {
-			newState = *existingState
-		}
-		if hasState {
-			newState = newStateBody
-		}
+	newState := "in_progress"
+	if existingState != nil {
+		newState = *existingState
+	}
+	if hasState {
+		newState = newStateBody
+	}
 
-		var out writeOut
-		err = tx.QueryRow(r.Context(), `
+	var out writeOut
+	err = tx.QueryRow(r.Context(), `
       insert into lesson_progress
          (user_id, lesson_id, state, last_position, seconds_spent, completed_at, updated_at)
        values
@@ -188,40 +172,36 @@ func writeHandler(pool *db.Pool) http.HandlerFunc {
          seconds_spent as "secondsSpent",
          completed_at as "completedAt",
          updated_at as "updatedAt"`,
-			actor.ID, lesson.id, newState, lastPosition, secondsInsert, secondsUpdate).
-			Scan(&out.State, &out.LastPosition, &out.SecondsSpent, &out.CompletedAt, &out.UpdatedAt)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		out.Awarded = progression.NoAwards()
-
-		if newState == "complete" && !wasComplete {
-			if _, err := tx.Exec(r.Context(),
-				`insert into activity_events (user_id, type, course_id, lesson_id, meta)
-         values ($1, 'lesson_completed', $2, $3, '{}'::jsonb)`,
-				actor.ID, courseId, lesson.id); err != nil {
-				fail(w, err)
-				return
-			}
-			// §9.3: same tx, after the event — the evaluation's facts see this
-			// completion (progress.ts's evaluateAndAward).
-			notice, err := progression.EvaluateAndAward(r.Context(), tx, actor.ID, progression.TriggerLessonCompleted)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			out.Awarded = notice
-		}
-
-		if err := tx.Commit(r.Context()); err != nil {
-			fail(w, err)
-			return
-		}
-
-		httpx.WriteJSON(w, http.StatusOK, out)
+		actor.ID, lesson.id, newState, lastPosition, secondsInsert, secondsUpdate).
+		Scan(&out.State, &out.LastPosition, &out.SecondsSpent, &out.CompletedAt, &out.UpdatedAt)
+	if err != nil {
+		return err
 	}
+
+	out.Awarded = progression.NoAwards()
+
+	if newState == "complete" && !wasComplete {
+		if _, err := tx.Exec(r.Context(),
+			`insert into activity_events (user_id, type, course_id, lesson_id, meta)
+         values ($1, 'lesson_completed', $2, $3, '{}'::jsonb)`,
+			actor.ID, courseId, lesson.id); err != nil {
+			return err
+		}
+		// §9.3: same tx, after the event — the evaluation's facts see this
+		// completion (progress.ts's evaluateAndAward).
+		notice, err := progression.EvaluateAndAward(r.Context(), tx, actor.ID, progression.TriggerLessonCompleted)
+		if err != nil {
+			return err
+		}
+		out.Awarded = notice
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
 
 // ── GET /api/v1/courses/{courseSlug}/progress ───────────────────────────
@@ -239,81 +219,73 @@ type courseProgressOut struct {
 	Lessons          []lessonProgressOut `json:"lessons"`
 }
 
-func readHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		courseSlug := httpx.Param(r, "courseSlug")
+func readHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	courseSlug := httpx.Param(r, "courseSlug")
 
-		var courseId string
-		var ownerID *string
-		var visibility string
-		err := pool.QueryRow(r.Context(), "select id, owner_id, visibility from courses where slug = $1", courseSlug).
-			Scan(&courseId, &ownerID, &visibility)
-		if err == pgx.ErrNoRows {
-			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+courseSlug)
-			return
-		}
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		// The rollup discloses the course's lesson list — so it hides a hidden
-		// course exactly like the detail route does (§12), before policy.
-		if visibility == "hidden" && !policy.Discoverable(actor, ownerID, visibility) {
-			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+courseSlug)
-			return
-		}
+	var courseId string
+	var ownerID *string
+	var visibility string
+	err := pool.QueryRow(r.Context(), "select id, owner_id, visibility from courses where slug = $1", courseSlug).
+		Scan(&courseId, &ownerID, &visibility)
+	if err == pgx.ErrNoRows {
+		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
+	}
+	if err != nil {
+		return err
+	}
+	// The rollup discloses the course's lesson list — so it hides a hidden
+	// course exactly like the detail route does (§12), before policy.
+	if visibility == "hidden" && !policy.Discoverable(actor, ownerID, visibility) {
+		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
+	}
 
-		// This route reports the ACTOR's own progress (the query filters
-		// lp.user_id = actor.id), so the subject is the actor; another
-		// student's progress is reachable only through
-		// course:students:progress:read, a different action.
-		if !policy.Can(actor, "course:progress:read", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+	// This route reports the ACTOR's own progress (the query filters
+	// lp.user_id = actor.id), so the subject is the actor; another
+	// student's progress is reachable only through
+	// course:students:progress:read, a different action.
+	if !policy.Can(actor, "course:progress:read", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		// Archived lessons are excluded by the WHERE clause and archived
-		// modules by the JOIN condition — same visibility rule as courses.ts.
-		rows, err := pool.Query(r.Context(), `
+	// Archived lessons are excluded by the WHERE clause and archived
+	// modules by the JOIN condition — same visibility rule as courses.ts.
+	rows, err := pool.Query(r.Context(), `
       select l.slug, l.kind, lp.state
       from lessons l
       join modules m on m.id = l.module_id
       left join lesson_progress lp on lp.lesson_id = l.id and lp.user_id = $2
       where l.course_id = $1 and l.archived_at is null and m.archived_at is null
       order by m.position, l.position`, courseId, actor.ID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer rows.Close()
-
-		out := courseProgressOut{Lessons: []lessonProgressOut{}} // never null on the wire
-		for rows.Next() {
-			var l lessonProgressOut
-			var state *string
-			if err := rows.Scan(&l.Slug, &l.Kind, &state); err != nil {
-				fail(w, err)
-				return
-			}
-			l.State = "not_started" // row.state ?? 'not_started'
-			if state != nil {
-				l.State = *state
-			}
-			out.Lessons = append(out.Lessons, l)
-			out.TotalLessons++
-			if l.State == "complete" {
-				out.CompletedLessons++
-			}
-		}
-		if err := rows.Err(); err != nil {
-			fail(w, err)
-			return
-		}
-
-		out.Percent = progressPercent(out.CompletedLessons, out.TotalLessons)
-		httpx.WriteJSON(w, http.StatusOK, out)
+	if err != nil {
+		return err
 	}
+	defer rows.Close()
+
+	out := courseProgressOut{Lessons: []lessonProgressOut{}} // never null on the wire
+	for rows.Next() {
+		var l lessonProgressOut
+		var state *string
+		if err := rows.Scan(&l.Slug, &l.Kind, &state); err != nil {
+			return err
+		}
+		l.State = "not_started" // row.state ?? 'not_started'
+		if state != nil {
+			l.State = *state
+		}
+		out.Lessons = append(out.Lessons, l)
+		out.TotalLessons++
+		if l.State == "complete" {
+			out.CompletedLessons++
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	out.Percent = progressPercent(out.CompletedLessons, out.TotalLessons)
+	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
 
 // ── pure helpers (unit-tested in helpers_test.go) ───────────────────────

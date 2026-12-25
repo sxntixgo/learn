@@ -26,11 +26,7 @@ import (
 // Register mounts the quiz scoring route. Declared in openapi/openapi.yaml as
 // POST /courses/{courseSlug}/lessons/{lessonSlug}/quiz.
 func Register(r *httpx.Router, pool *db.Pool) {
-	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz", submitHandler(pool))
-}
-
-func fail(w http.ResponseWriter, err error) {
-	httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
+	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz", httpx.Handle(pool, submitHandler))
 }
 
 // awardedNotice is the OpenAPI AwardNotice: what THIS request earned (the one
@@ -98,179 +94,159 @@ type attempt struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-func submitHandler(pool *db.Pool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		actor := auth.ResolveActor(r, pool)
-		courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
+func submitHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+	actor := auth.ResolveActor(r, pool)
+	courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
-		courseId, err := findCourseId(r.Context(), pool, courseSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if courseId == "" {
-			httpx.WriteMessage(w, http.StatusNotFound, "Course not found: "+courseSlug)
-			return
-		}
+	courseId, err := findCourseId(r.Context(), pool, courseSlug)
+	if err != nil {
+		return err
+	}
+	if courseId == "" {
+		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
+	}
 
-		lesson, err := findLiveLesson(r.Context(), pool, courseId, lessonSlug)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if lesson == nil {
-			httpx.WriteMessage(w, http.StatusNotFound, "Lesson not found: "+lessonSlug)
-			return
-		}
+	lesson, err := findLiveLesson(r.Context(), pool, courseId, lessonSlug)
+	if err != nil {
+		return err
+	}
+	if lesson == nil {
+		return httpx.Refuse(http.StatusNotFound, "Lesson not found: "+lessonSlug)
+	}
 
-		// Same SELF ownership context as lesson:progress:write — a quiz
-		// attempt is about the actor's own record, nothing else.
-		if !policy.Can(actor, "lesson:quiz:submit", policy.SelfContext(actor.ID)) {
-			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
-			return
-		}
+	// Same SELF ownership context as lesson:progress:write — a quiz
+	// attempt is about the actor's own record, nothing else.
+	if !policy.Can(actor, "lesson:quiz:submit", policy.SelfContext(actor.ID)) {
+		return httpx.Refuse(http.StatusForbidden, "Forbidden")
+	}
 
-		// Design §9.1: quizzes are the only kind scored through this route; a
-		// lesson/exercise reaching here is the wrong endpoint, not a broken
-		// one — 409, mirror image of progress.ts's refusal.
-		if lesson.Kind != "quiz" {
-			httpx.WriteMessage(w, http.StatusConflict,
-				`Only lessons of kind "quiz" can be scored through this endpoint; this lesson is kind "`+lesson.Kind+`".`)
-			return
-		}
+	// Design §9.1: quizzes are the only kind scored through this route; a
+	// lesson/exercise reaching here is the wrong endpoint, not a broken
+	// one — 409, mirror image of progress.ts's refusal.
+	if lesson.Kind != "quiz" {
+		return httpx.Refuse(http.StatusConflict,
+			`Only lessons of kind "quiz" can be scored through this endpoint; this lesson is kind "`+lesson.Kind+`".`)
+	}
 
-		spec, err := findQuiz(lesson.Blocks)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if spec == nil {
-			// Unreachable through validateBlocks; a defensive 422 beats a 500
-			// if content and kind ever disagree.
-			httpx.WriteMessage(w, http.StatusUnprocessableEntity,
-				`Lesson "`+lessonSlug+`" has no quiz block to score against.`)
-			return
-		}
+	spec, err := findQuiz(lesson.Blocks)
+	if err != nil {
+		return err
+	}
+	if spec == nil {
+		// Unreachable through validateBlocks; a defensive 422 beats a 500
+		// if content and kind ever disagree.
+		return httpx.Refuse(http.StatusUnprocessableEntity,
+			`Lesson "`+lessonSlug+`" has no quiz block to score against.`)
+	}
 
-		body := fieldsOf(httpx.BodyOf(r))
-		answers, ok := validateAndParseAnswers(body["answers"])
-		if !ok || answersRejected(answers, len(spec.tracks)) {
-			httpx.WriteMessage(w, http.StatusBadRequest,
-				"answers must be an array of { questionIndex: number, choiceIndex: number }.")
-			return
-		}
+	body := fieldsOf(httpx.BodyOf(r))
+	answers, ok := validateAndParseAnswers(body["answers"])
+	if !ok || answersRejected(answers, len(spec.tracks)) {
+		return httpx.Refuse(http.StatusBadRequest,
+			"answers must be an array of { questionIndex: number, choiceIndex: number }.")
+	}
 
-		results := spec.score(answers)
-		score := scoreOf(results)
-		passed := score >= spec.passValue
-		trackScores := trackScoresOf(results)
+	results := spec.score(answers)
+	score := scoreOf(results)
+	passed := score >= spec.passValue
+	trackScores := trackScoresOf(results)
 
-		tx, err := pool.Begin(r.Context())
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		defer tx.Rollback(r.Context()) // no-op after Commit
+	tx, err := pool.Begin(r.Context())
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(r.Context()) // no-op after Commit
 
-		// The attempt row is written for EVERY submission, passed or not: it
-		// is the raw signal later phases use. answers stores RESULTS — the
-		// graded sheet, key order included — as jsonb text (::jsonb cast).
-		resultsJSON, err := json.Marshal(results)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		trackScoresJSON, err := json.Marshal(trackScores)
-		if err != nil {
-			fail(w, err)
-			return
-		}
+	// The attempt row is written for EVERY submission, passed or not: it
+	// is the raw signal later phases use. answers stores RESULTS — the
+	// graded sheet, key order included — as jsonb text (::jsonb cast).
+	resultsJSON, err := json.Marshal(results)
+	if err != nil {
+		return err
+	}
+	trackScoresJSON, err := json.Marshal(trackScores)
+	if err != nil {
+		return err
+	}
 
-		var attemptID string
-		var createdAt time.Time
-		err = tx.QueryRow(r.Context(), `
+	var attemptID string
+	var createdAt time.Time
+	err = tx.QueryRow(r.Context(), `
       insert into quiz_attempts (user_id, lesson_id, score, passed, answers, track_scores)
       values ($1, $2, $3, $4, $5::jsonb, $6::jsonb)
       returning id, created_at`,
-			actor.ID, lesson.ID, score, passed, string(resultsJSON), string(trackScoresJSON)).
-			Scan(&attemptID, &createdAt)
-		if err != nil {
-			fail(w, err)
-			return
+		actor.ID, lesson.ID, score, passed, string(resultsJSON), string(trackScoresJSON)).
+		Scan(&attemptID, &createdAt)
+	if err != nil {
+		return err
+	}
+
+	if passed {
+		// Same idempotence technique as progress.ts: read the current
+		// state BEFORE writing (for update), so a retake that passes again
+		// sees wasComplete = true and emits no second event — completion
+		// is recorded once (§9.1) while retaking is always allowed.
+		var existing *string
+		err = tx.QueryRow(r.Context(),
+			"select state from lesson_progress where user_id = $1 and lesson_id = $2 for update",
+			actor.ID, lesson.ID).Scan(&existing)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
 		}
+		wasComplete := existing != nil && *existing == "complete"
 
-		if passed {
-			// Same idempotence technique as progress.ts: read the current
-			// state BEFORE writing (for update), so a retake that passes again
-			// sees wasComplete = true and emits no second event — completion
-			// is recorded once (§9.1) while retaking is always allowed.
-			var existing *string
-			err = tx.QueryRow(r.Context(),
-				"select state from lesson_progress where user_id = $1 and lesson_id = $2 for update",
-				actor.ID, lesson.ID).Scan(&existing)
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				fail(w, err)
-				return
-			}
-			wasComplete := existing != nil && *existing == "complete"
-
-			if _, err = tx.Exec(r.Context(), `
+		if _, err = tx.Exec(r.Context(), `
         insert into lesson_progress (user_id, lesson_id, state, completed_at, updated_at)
         values ($1, $2, 'complete', now(), now())
         on conflict (user_id, lesson_id) do update set
           state = 'complete',
           completed_at = coalesce(lesson_progress.completed_at, now()),
           updated_at = now()`,
-				actor.ID, lesson.ID); err != nil {
-				fail(w, err)
-				return
-			}
+			actor.ID, lesson.ID); err != nil {
+			return err
+		}
 
-			if !wasComplete {
-				meta, err := json.Marshal(struct {
-					Score       json.Number           `json:"score"`
-					TrackScores map[string]trackScore `json:"trackScores"`
-				}{scoreNumber(score), trackScores})
-				if err != nil {
-					fail(w, err)
-					return
-				}
-				if _, err = tx.Exec(r.Context(), `
+		if !wasComplete {
+			meta, err := json.Marshal(struct {
+				Score       json.Number           `json:"score"`
+				TrackScores map[string]trackScore `json:"trackScores"`
+			}{scoreNumber(score), trackScores})
+			if err != nil {
+				return err
+			}
+			if _, err = tx.Exec(r.Context(), `
           insert into activity_events (user_id, type, course_id, lesson_id, meta)
           values ($1, 'quiz_passed', $2, $3, $4::jsonb)`,
-					actor.ID, courseId, lesson.ID, string(meta)); err != nil {
-					fail(w, err)
-					return
-				}
+				actor.ID, courseId, lesson.ID, string(meta)); err != nil {
+				return err
 			}
 		}
-
-		// EVERY attempt, passing or not (criteria.ts's `quiz_attempted` row):
-		// a failed attempt still moves a track score and a retake that finally
-		// scores 100 % earns a `perfect_quiz` badge without completing
-		// anything — becameComplete would miss both. The attempt row above is
-		// already written on this transaction, so the facts below include it.
-		awarded, err := progression.EvaluateAndAward(r.Context(), tx, actor.ID, progression.TriggerQuizAttempted)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-
-		if err := tx.Commit(r.Context()); err != nil {
-			fail(w, err)
-			return
-		}
-
-		httpx.WriteJSON(w, http.StatusOK, submitResponse{
-			Score:       scoreNumber(score),
-			Passed:      passed,
-			Pass:        spec.pass,
-			Results:     results,
-			TrackScores: trackScores,
-			Attempt:     attempt{ID: attemptID, CreatedAt: createdAt},
-			Awarded:     awarded,
-		})
 	}
+
+	// EVERY attempt, passing or not (criteria.ts's `quiz_attempted` row):
+	// a failed attempt still moves a track score and a retake that finally
+	// scores 100 % earns a `perfect_quiz` badge without completing
+	// anything — becameComplete would miss both. The attempt row above is
+	// already written on this transaction, so the facts below include it.
+	awarded, err := progression.EvaluateAndAward(r.Context(), tx, actor.ID, progression.TriggerQuizAttempted)
+	if err != nil {
+		return err
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, submitResponse{
+		Score:       scoreNumber(score),
+		Passed:      passed,
+		Pass:        spec.pass,
+		Results:     results,
+		TrackScores: trackScores,
+		Attempt:     attempt{ID: attemptID, CreatedAt: createdAt},
+		Awarded:     awarded,
+	})
+	return nil
 }
 
 // scoreNumber renders a Go float the way JSON.stringify prints a JS number —
