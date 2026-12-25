@@ -271,6 +271,12 @@
   letter-spacing: -0.025em;
   outline: none;
 }
+.dl-signin .dl-note > p {
+  margin: 0;
+}
+.dl-signin main > .dl-note {
+  margin-bottom: 16px;
+}
 .dl-signin form {
   display: flex;
   flex-direction: column;
