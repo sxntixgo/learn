@@ -115,7 +115,7 @@ export interface paths {
         };
         /**
          * Whether single sign-on is on, and the provider's name for the button
-         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, set either by the operator through environment variables (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME — which win) or by an admin on /admin/sso when APP_SECRET is configured; nothing about any account.
+         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, set either by the operator through environment variables (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME — which win) or by an admin on /settings/sso when APP_SECRET is configured; nothing about any account.
          */
         get: operations["getOidcConfig"];
         put?: never;
