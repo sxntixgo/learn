@@ -82,8 +82,7 @@ func oidcConfigFromEnv() *oidcConfig {
 
 // SSOEnvSettings is oidcConfigFromEnv expressed as ssoconfig.Settings, so the
 // process-wide manager sees EXACTLY what the env path would: enabled only when
-// all four OIDC_* variables are set (a half-configured env must not 409 saves
-// while offering no SSO), and with this app's label default and scope order —
+// all four OIDC_* variables are set (a half-configured env offers no SSO), and with this app's label default and scope order —
 // gokit's own defaults ("Continue with SSO", openid email profile) would
 // change what the login page and the IdP request see.
 func SSOEnvSettings() ssoconfig.Settings {

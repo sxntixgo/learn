@@ -129,7 +129,7 @@ func main() {
 		}
 		ssoMgr, err = ssoconfig.New(context.Background(), ssoconfig.Config{
 			Store:       sqlsso.New(appDB, sqlstore.Postgres, "sso_settings", sealer),
-			Env:         auth.SSOEnvSettings(), // env wins whenever OIDC_* configures SSO
+			Env:         auth.SSOEnvSettings(), // used until an admin saves in the app
 			RedirectURL: auth.SSORedirectURL(),
 			Audit:       auditSink, // sso.settings.changed: field names only, never the secret
 		})

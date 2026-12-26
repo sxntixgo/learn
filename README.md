@@ -101,15 +101,14 @@ To run the full stack with Docker Compose:
 
 ## Single sign-on
 
-Two ways to configure OIDC (authorization code + PKCE), and one of them always
-wins: **environment variables first, admin screen second.** SSO is another door
-into an **existing** account — the provider's verified e-mail must match an
-account here, nobody is created by it.
+Two ways to configure OIDC (authorization code + PKCE): environment variables are
+the start, and **what an admin saves on the screen is used from then on.** Accounts
+are matched on the provider's verified e-mail.
 
 *By environment* (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
 `OIDC_REDIRECT_URI`, optional `OIDC_NAME`; see `.env.example`): on as soon as the
-first four are set, and while `OIDC_ISSUER` is set the admin screen shows those
-values read-only and refuses every save with 409.
+first four are set. The admin screen shows those values, and saving there replaces
+them.
 
 *By admin* (`/settings/sso`, admin-only, `instance:settings:*` in the §5 matrix):
 issuer, client ID, client secret, button label, enable switch, a Test button that

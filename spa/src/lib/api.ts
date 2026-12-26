@@ -862,8 +862,8 @@ export type SsoSaveResult = { ok: true; settings: SsoSettings } | { ok: false; m
 /**
  * Saves a patch of the in-app SSO settings. An omitted client_secret keeps
  * the stored one — the wire never carries a secret back out, so "unchanged"
- * and "cleared" can only be expressed by absence. A 409 (managed by env), a
- * 400 naming a field and a 502 discovery failure all come back as `message`.
+ * and "cleared" can only be expressed by absence. A 400
+ * naming a field and a 502 discovery failure come back as `message`.
  */
 export async function saveSsoSettings(patch: SsoPatch): Promise<SsoSaveResult> {
   const res = await rawFetch('/api/v1/admin/sso', {

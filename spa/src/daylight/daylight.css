@@ -1107,3 +1107,38 @@ a.dl-card:hover,
   width: 28px;
   height: 28px;
 }
+
+/* Settings, Single sign-on (assets/Code/sso.js) */
+.dl-sso {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  max-width: 760px;
+  align-items: start;
+}
+.dl-sso > h2,
+.dl-sso > .is-full,
+.dl-sso > .dl-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.dl-sso .dl-field > label {
+  display: block;
+}
+.dl-sso .is-full:empty {
+  display: none;
+}
+.dl-ssocopy {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.dl-ssocopy > .dl-input {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 719px) {
+  .dl-sso {
+    grid-template-columns: 1fr;
+  }
+}
