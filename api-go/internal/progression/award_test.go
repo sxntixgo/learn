@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// learner is one student in a transaction that is never committed: a course of
+// learner is one learner in a transaction that is never committed: a course of
 // three lessons (one of them an exercise, one a quiz) and every kind of badge.
 type learner struct {
 	t  *testing.T
@@ -157,5 +157,46 @@ func TestEveryBadgeIsEarnedOnceByWhatItAsksFor(t *testing.T) {
 	degrees, err := ListDegreeProgress(context.Background(), l.tx, l.id)
 	if err != nil || len(degrees) != 2 {
 		t.Fatalf("%d degrees shown (%v), want 2", len(degrees), err)
+	}
+}
+
+// What somebody else's repository declares is neither shown nor earned until
+// a course of that repository is shared.
+func TestBadgesOfARepositoryNeedACourseOfIt(t *testing.T) {
+	l := newLearner(t)
+	l.exec("delete from badges")
+	l.exec("delete from degrees")
+	repo := l.one("insert into content_repos (url) values ('https://git.example/award') returning id")
+	l.exec("insert into badges (slug, title, source, criteria, repo_id) values ('theirs', 'Theirs', 'git', '{\"type\":\"lessons_completed\",\"count\":1}', $1)", repo)
+	l.exec("insert into degrees (slug, title, required_slugs, repo_id) values ('theirs', 'Theirs', '{award-knots}', $1)", repo)
+	l.exec("update courses set repo_id = $1 where slug = 'award-knots'", repo)
+	for _, lesson := range []string{"read", "do", "quiz"} {
+		l.completes(lesson)
+	}
+	shown := func() int {
+		t.Helper()
+		badges, err := ListBadgeProgress(context.Background(), l.tx, l.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		degrees, err := ListDegreeProgress(context.Background(), l.tx, l.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(badges) + len(degrees)
+	}
+
+	l.earns(TriggerLessonCompleted, []string{}, []string{})
+	if n := shown(); n != 0 {
+		t.Errorf("%d shown before the course is shared, want none", n)
+	}
+	l.exec("insert into enrollments (user_id, course_id) select $1, id from courses where slug = 'award-knots'", l.id)
+	if n := shown(); n != 2 {
+		t.Errorf("%d shown once it is shared, want both", n)
+	}
+	l.earns(TriggerLessonCompleted, []string{"theirs"}, []string{"theirs"})
+	l.exec("update enrollments set status = 'withdrawn' where user_id = $1", l.id)
+	if n := shown(); n != 2 {
+		t.Errorf("%d shown after leaving, want what was earned", n)
 	}
 }

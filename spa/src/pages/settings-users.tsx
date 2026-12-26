@@ -1,37 +1,27 @@
-import { useLoaderData } from 'react-router';
-import type { AdminUser } from '../lib/api';
-import { fetchAdminUsers } from '../lib/api';
-import { withAuthRedirect } from '../lib/require-auth';
-import PersonCard from './PersonCard';
+import { useEffect, useRef } from 'react';
+import { redirect } from 'react-router';
+import { fetchMeOrNull } from '../lib/api';
+import { loginRedirectPath } from '../lib/next-path';
+import { accountsOverHttp, accountsScreen } from '../daylight/accounts.js';
 
-/*
- * The admin roster (design §5's "Assign roles, grant invite budgets", §12's
- * budgets). A section of Settings, like in every app.
- *
- * Admin-restricted the same way /admin/imports and /grading are: the API
- * gates `GET /api/v1/admin/users` on `user:list`, an admin-only cell of the
- * §5 matrix, and its refusal arrives here as the AuthRequiredError
- * `withAuthRedirect` turns into a trip to /login (or /no-access for a
- * signed-in non-admin). There is deliberately no role check in this file —
- * that decision lives in one tested policy module, not scattered across
- * pages (CLAUDE.md rule 2).
- */
-export async function usersLoader(): Promise<AdminUser[]> {
-  return withAuthRedirect('/settings/users', () => fetchAdminUsers(200));
+/** The page is for admins, like the API behind it, which decides for itself. */
+export async function usersLoader(): Promise<null> {
+  const me = await fetchMeOrNull();
+  if (!me) throw redirect(loginRedirectPath('/settings/users'));
+  if (me.role !== 'admin') throw redirect('/no-access?from=/settings/users');
+  return null;
 }
 
+/** Who has an account and who waits for one: the screen every app has. */
 export default function SettingsUsersPage() {
-  const people = useLoaderData() as AdminUser[];
-
-  return (
-    <>
-      <p className="dl-muted">
-        Somebody can be a student and a teacher at once. An admin is neither: that account only runs
-        the site.
-      </p>
-      {people.map((person) => (
-        <PersonCard key={person.id} person={person} />
-      ))}
-    </>
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      accountsScreen(root.current!, {
+        ...accountsOverHttp('/api/v1/admin/accounts'),
+        loses: 'Their progress goes too. Courses they own stay, without an owner.',
+      }),
+    []
   );
+  return <div ref={root} />;
 }

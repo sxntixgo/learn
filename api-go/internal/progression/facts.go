@@ -182,7 +182,7 @@ func PoolTrackTallies(quiz, rubric []TrackTally) map[string]PooledTrack {
 
 // TrackScore is track-score.ts's TrackScore: percent is nil — NOT 0 — when
 // nothing has been measured; zero would be a real score of 0 %. A min: 0
-// badge must not fire for a student who never answered a question.
+// badge must not fire for a learner who never answered a question.
 type TrackScore struct {
 	Earned   float64
 	Possible float64

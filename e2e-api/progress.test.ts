@@ -24,9 +24,7 @@ afterAll(async () => {
   await db.end();
 });
 
-async function studentClient() {
-  return loggedInUser(db, url(), { roles: ['student'] });
-}
+const learnerClient = (...taking: { id: string }[]) => loggedInUser(db, url(), { taking });
 
 /** The actor's activity_events for one lesson, as plain rows. */
 async function eventsFor(userId: string, lessonId: string) {
@@ -39,7 +37,7 @@ async function eventsFor(userId: string, lessonId: string) {
 
 describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => {
   it('validates the body before looking anything up', async () => {
-    const client = await studentClient();
+    const client = await learnerClient();
 
     // Unknown course, invalid state — the 400 wins. Order matters to a port:
     // `Invalid state` must precede the course/lesson lookups.
@@ -58,11 +56,10 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
     expect(noCourse.status).toBe(404);
     expect(noCourse.json).toEqual({ message: 'Course not found: no-such' });
 
-    const course = await createCourse(db, { visibility: 'open', lessons: [{ slug: 'p1' }] });
+    const course = await createCourse(db, { lessons: [{ slug: 'p1' }] });
     // Archived lesson (and archived module) are invisible here exactly as on
     // the GET lesson route.
     const archived = await createCourse(db, {
-      visibility: 'open',
       lessons: [
         { slug: 'gone', archived: true },
         { slug: 'under-archived-module', module: { key: 'm-old' } },
@@ -70,31 +67,30 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
     });
     await db.query(`update modules set archived_at = now() where course_id = $1 and key = 'm-old'`, [archived.id]);
 
+    const taking = await learnerClient(course, archived);
     for (const [target, slug] of [
       [course, 'gone'],
       [archived, 'under-archived-module'],
     ] as [FixtureCourse, string][]) {
-      const res = await client.post(`/api/v1/courses/${target.slug}/lessons/${slug}/progress`, { state: 'in_progress' });
+      const res = await taking.post(`/api/v1/courses/${target.slug}/lessons/${slug}/progress`, { state: 'in_progress' });
       expect(res.status).toBe(404);
       expect(res.json).toEqual({ message: `Lesson not found: ${slug}` });
     }
 
-    // Policy runs AFTER the lookups: anonymous on a real open lesson 403s.
     const anon = await createClient(url()).post(`/api/v1/courses/${course.slug}/lessons/p1/progress`, {});
     expect(anon.status).toBe(403);
     expect(anon.json).toEqual({ message: 'Forbidden' });
 
-    // lesson:progress:write is a student SELF cell — operators have none.
-    for (const roles of [['admin'], ['teacher']]) {
-      const actor = await loggedInUser(db, url(), { roles });
-      const res = await actor.post(`/api/v1/courses/${course.slug}/lessons/p1/progress`, { state: 'in_progress' });
-      expect(res.status).toBe(403);
+    // A course that is not shared with them does not exist for them, admins included.
+    for (const role of ['user', 'admin'] as const) {
+      const res = await (await loggedInUser(db, url(), { role })).post(`/api/v1/courses/${course.slug}/lessons/p1/progress`, { state: 'in_progress' });
+      expect(res.status).toBe(404);
     }
   });
 
   it('creates an in_progress row from an empty body, with the exact response shape', async () => {
-    const course = await createCourse(db, { visibility: 'open', lessons: [{ slug: 'l' }] });
-    const client = await studentClient();
+    const course = await createCourse(db, { lessons: [{ slug: 'l' }] });
+    const client = await learnerClient(course);
 
     const res = await client.post(`/api/v1/courses/${course.slug}/lessons/l/progress`, {});
     expect(res.status).toBe(200);
@@ -114,11 +110,11 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
     expect(rows.rows).toHaveLength(1); // upsert target (user_id, lesson_id)
 
     // An in_progress write emits NO activity event — only completion does.
-    const studentId = await db.query(
+    const learnerId = await db.query(
       `select u.id from users u join lesson_progress lp on lp.user_id = u.id where lp.lesson_id = $1`,
       [course.lessons[0]!.id],
     );
-    expect(await eventsFor(studentId.rows[0].id, course.lessons[0]!.id)).toEqual([]);
+    expect(await eventsFor(learnerId.rows[0].id, course.lessons[0]!.id)).toEqual([]);
 
     // The write is visible through the lesson GET's `progress` field…
     const lesson = (await client.get(`/api/v1/courses/${course.slug}/lessons/l`)).json as { progress: unknown };
@@ -132,9 +128,9 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
   });
 
   it('records completion once: idempotent `complete`, one activity event, preserved timestamp', async () => {
-    const course = await createCourse(db, { visibility: 'open', lessons: [{ slug: 'l' }] });
+    const course = await createCourse(db, { lessons: [{ slug: 'l' }] });
     const lessonId = course.lessons[0]!.id;
-    const client = await studentClient();
+    const client = await learnerClient(course);
 
     const first = await client.post(`/api/v1/courses/${course.slug}/lessons/l/progress`, { state: 'complete' });
     expect(first.status).toBe(200);
@@ -190,8 +186,8 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
   });
 
   it('replaces seconds_spent but only ever improves last_position', async () => {
-    const course = await createCourse(db, { visibility: 'open', lessons: [{ slug: 'l' }] });
-    const client = await studentClient();
+    const course = await createCourse(db, { lessons: [{ slug: 'l' }] });
+    const client = await learnerClient(course);
     const post = (body: unknown) => client.post(`/api/v1/courses/${course.slug}/lessons/l/progress`, body);
 
     const a = (await post({ lastPosition: 'p:00:30', secondsSpent: 42 })).json as Record<string, unknown>;
@@ -220,14 +216,13 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
 
   it('refuses to complete exercises and quizzes with a 409 naming the kind', async () => {
     const course = await createCourse(db, {
-      visibility: 'open',
       lessons: [
         { slug: 'ex', kind: 'exercise' },
         { slug: 'qz', kind: 'quiz' },
         { slug: 'ls', kind: 'lesson' },
       ],
     });
-    const client = await studentClient();
+    const client = await learnerClient(course);
 
     for (const [slug, kind] of [
       ['ex', 'exercise'],
@@ -255,12 +250,12 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
     expect((await client.post(`/api/v1/courses/${course.slug}/lessons/ls/progress`, { state: 'complete' })).status).toBe(200);
   });
 
-  it('refuses both progress doors on a hidden course a stranger cannot find', async () => {
-    const owner = await createUser(db, { roles: ['teacher', 'student'] });
+  it('refuses both progress doors on a course a stranger cannot find', async () => {
+    const owner = await createUser(db);
     const hidden = await createCourse(db, { ownerId: owner.id, lessons: [{ slug: 'secret' }] });
-    const client = await studentClient();
+    const client = await learnerClient();
 
-    // The read doors 404 on this course (§5 visibility) — the progress
+    // The read doors 404 on this course — the progress
     // routes hide it the same way instead of taking writes by slug.
     expect((await client.get(`/api/v1/courses/${hidden.slug}`)).status).toBe(404);
 
@@ -274,8 +269,7 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
     expect(rollup.json).toEqual({ message: `Course not found: ${hidden.slug}` });
 
     // The OWNER keeps both doors open — hiding means "not visible to
-    // strangers", never "not operable by the account that owns it" (it
-    // discovers via manage:read and writes with its student cell).
+    // strangers", never "not operable by the account that owns it".
     const ownerClient = await createClient(url());
     expect((await login(ownerClient, owner.email, owner.password)).status).toBe(200);
     expect((await ownerClient.post(`/api/v1/courses/${hidden.slug}/lessons/secret/progress`, { state: 'complete' })).status).toBe(200);
@@ -283,10 +277,10 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
       .completedLessons).toBe(1);
   });
 
-  it('is invisible to one student and unforgeable for another', async () => {
-    const course = await createCourse(db, { visibility: 'open', lessons: [{ slug: 'l' }] });
-    const a = await studentClient();
-    const b = await studentClient();
+  it('is invisible to one person and unforgeable for another', async () => {
+    const course = await createCourse(db, { lessons: [{ slug: 'l' }] });
+    const a = await learnerClient(course);
+    const b = await learnerClient(course);
 
     await a.post(`/api/v1/courses/${course.slug}/lessons/l/progress`, { state: 'complete' });
 
@@ -306,7 +300,6 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/progress', () => 
 describe('GET /api/v1/courses/:courseSlug/progress', () => {
   async function enrolledWithProgress() {
     const course = await createCourse(db, {
-      visibility: 'open',
       lessons: [
         { slug: 'a1', module: { key: 'm1' } },
         { slug: 'a2', module: { key: 'm1' }, kind: 'exercise' },
@@ -319,25 +312,23 @@ describe('GET /api/v1/courses/:courseSlug/progress', () => {
   }
 
   it('answers an unknown course with a 404 before policy — anonymous gets the policy 403', async () => {
-    const student = await studentClient();
-    const missing = await student.get('/api/v1/courses/no-such/progress');
-    expect(missing.status).toBe(404); // even a student with nothing to read gets not-found, not Forbidden
+    const missing = await (await learnerClient()).get('/api/v1/courses/no-such/progress');
+    expect(missing.status).toBe(404);
     expect(missing.json).toEqual({ message: 'Course not found: no-such' });
 
-    const open = await createCourse(db, { visibility: 'open', lessons: [{ slug: 'l' }] });
+    const open = await createCourse(db, { lessons: [{ slug: 'l' }] });
     const anon = await createClient(url()).get(`/api/v1/courses/${open.slug}/progress`);
-    expect(anon.status).toBe(403); // the course exists; anonymous simply has no cell
+    expect(anon.status).toBe(403);
     expect(anon.json).toEqual({ message: 'Forbidden' });
 
-    for (const roles of [['admin'], ['teacher']]) {
-      const actor = await loggedInUser(db, url(), { roles });
-      expect((await actor.get(`/api/v1/courses/${open.slug}/progress`)).status).toBe(403);
+    for (const role of ['user', 'admin'] as const) {
+      expect((await (await loggedInUser(db, url(), { role })).get(`/api/v1/courses/${open.slug}/progress`)).status).toBe(404);
     }
   });
 
   it('rolls up state per lesson in reading order, with rounded percent', async () => {
     const course = await enrolledWithProgress();
-    const client = await studentClient();
+    const client = await learnerClient(course);
 
     // Nothing touched yet: everyone is not_started and the floor is 0.
     const empty = (await client.get(`/api/v1/courses/${course.slug}/progress`)).json as Record<string, unknown>;
@@ -389,15 +380,15 @@ describe('GET /api/v1/courses/:courseSlug/progress', () => {
     expect(after).toMatchObject({ totalLessons: 2, completedLessons: 1, percent: 50 });
 
     // A course with no visible lessons has percent 0 and never divides by zero.
-    const bare = await createCourse(db, { visibility: 'open' });
-    expect((await client.get(`/api/v1/courses/${bare.slug}/progress`)).json).toEqual({
+    const bare = await createCourse(db);
+    expect((await (await learnerClient(bare)).get(`/api/v1/courses/${bare.slug}/progress`)).json).toEqual({
       totalLessons: 0,
       completedLessons: 0,
       percent: 0,
       lessons: [],
     });
 
-    // The rollup agrees with /me/courses for enrolled students.
+    // The rollup agrees with /me/courses for people who take the course.
     const member = await createUser(db);
     await enrolUser(db, member.id, course.id);
     const memberClient = await loginFor(member.email, member.password);
@@ -410,18 +401,14 @@ describe('GET /api/v1/courses/:courseSlug/progress', () => {
 
   it('reports only the caller’s own progress — there is no way to ask about another user', async () => {
     const course = await enrolledWithProgress();
-    const a = await studentClient();
+    const a = await learnerClient(course);
     await a.post(`/api/v1/courses/${course.slug}/lessons/a1/progress`, { state: 'complete' });
 
     // A query parameter naming another user changes nothing (and is not an
     // error): the route reads only the session.
-    const b = await studentClient();
+    const b = await learnerClient(course);
     const withParam = await b.get(`/api/v1/courses/${course.slug}/progress?userId=whatever`);
     expect((withParam.json as { completedLessons: number }).completedLessons).toBe(0);
-
-    // Enrolment is not required to read one's own rollup either.
-    const stranger = await studentClient();
-    expect((await stranger.get(`/api/v1/courses/${course.slug}/progress`)).status).toBe(200);
   });
 });
 

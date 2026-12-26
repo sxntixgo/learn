@@ -60,7 +60,7 @@ services:
       # api-go/internal/config's ParseTrustProxy.
       API_TRUST_PROXY: ${API_TRUST_PROXY:-private}
       # Single sign-on (api-go/internal/auth/oidc.go): off unless the first four are set.
-      # It only signs in EXISTING accounts by e-mail; the instance stays invite-only.
+      # While it is on, the provider's groups decide who has an account.
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}

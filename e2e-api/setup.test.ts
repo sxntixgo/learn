@@ -18,17 +18,11 @@ function validInput(setupToken: string) {
   return {
     setupToken,
     admin: { email: `admin-${suffix}@example.invalid`, handle: `adm-${suffix}`, password: 'setup-admin-password-1' },
-    student: {
-      email: `student-${suffix}@example.invalid`,
-      handle: `stu-${suffix}`,
-      password: 'setup-student-password-1',
-    },
   };
 }
 
 interface SetupResponse {
-  admin: { id: string; email: string; handle: string | null; displayName: string | null; roles: string[] };
-  student: { id: string; email: string; handle: string | null; displayName: string | null; roles: string[] };
+  admin: { id: string; email: string; handle: string | null; displayName: string | null; role: string };
 }
 
 describe('POST /api/v1/setup — refusals that change nothing', () => {
@@ -46,23 +40,12 @@ describe('POST /api/v1/setup — refusals that change nothing', () => {
     expect(res.json).toEqual({ message: 'setupToken is required.' });
   });
 
-  it('requires both accounts, as objects with email, handle and password', async () => {
+  it('requires the account, as an object with email, handle and password', async () => {
     const token = inject('CONTRACT_SETUP_TOKEN');
-    // admin is checked first...
     const noAdmin = await createClient(url()).post('/api/v1/setup', { setupToken: token });
     expect(noAdmin.status).toBe(400);
     expect(noAdmin.json).toEqual({
       message: 'admin is required and must be an object with email, handle and password.',
-    });
-
-    // ...and only then student.
-    const noStudent = await createClient(url()).post('/api/v1/setup', {
-      setupToken: token,
-      admin: { email: 'a@example.invalid', handle: 'fine-handle', password: 'long-enough-123' },
-    });
-    expect(noStudent.status).toBe(400);
-    expect(noStudent.json).toEqual({
-      message: 'student is required and must be an object with email, handle and password.',
     });
   });
 
@@ -112,7 +95,7 @@ describe('POST /api/v1/setup — the lifecycle (private instance)', () => {
     }
   });
 
-  it('claims the token, creates admin and student, then is gone', async () => {
+  it('claims the token, creates the admin, then is gone', async () => {
     scratch = await startScratchInstance(`learn_contract_setup_${uniqueSuffix()}`);
     const setupToken = scratch.setupToken;
     // 32 random bytes printed as unpadded base64url.
@@ -124,14 +107,9 @@ describe('POST /api/v1/setup — the lifecycle (private instance)', () => {
 
     expect(res.status).toBe(201);
     const body = res.json as SetupResponse;
-    expect(Object.keys(body)).toEqual(['admin', 'student']);
-    expect(body.admin).toMatchObject({ email: input.admin.email, handle: input.admin.handle, roles: ['admin'] });
+    expect(Object.keys(body)).toEqual(['admin']);
+    expect(body.admin).toMatchObject({ email: input.admin.email, handle: input.admin.handle, role: 'admin' });
     expect(body.admin.displayName).toBeNull();
-    expect(body.student).toMatchObject({
-      email: input.student.email,
-      handle: input.student.handle,
-      roles: ['student'],
-    });
 
     // Bootstrap does NOT sign anyone in — the route comment is explicit ("no
     // session and no actor"); the new admin must use /auth/login like anyone

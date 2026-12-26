@@ -98,7 +98,7 @@ func (d *Deps) getProfile(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, err)
 		return
 	}
-	if subject == nil || !subject.IsStudent {
+	if subject == nil {
 		httpx.WriteMessage(w, http.StatusNotFound, noProfile)
 		return
 	}

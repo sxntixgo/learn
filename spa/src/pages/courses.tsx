@@ -4,15 +4,16 @@ import { fetchCourses } from '../lib/api';
 import { withAuthRedirect } from '../lib/require-auth';
 import { catalogTags, filterCoursesByTag } from '../lib/catalog';
 import { PageHead } from '../daylight/Shell';
-import { Empty, Icon } from '../daylight/ui';
+import { Empty } from '../daylight/ui';
 
-export async function catalogLoader(): Promise<CourseSummary[]> {
+/** Your own courses and the ones people shared with you: there is no list of everything. */
+export async function coursesLoader(): Promise<CourseSummary[]> {
   return withAuthRedirect('/', () => fetchCourses());
 }
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
-export default function CatalogPage() {
+export default function CoursesPage() {
   const courses = useLoaderData() as CourseSummary[];
   const [searchParams] = useSearchParams();
   const tag = searchParams.get('tag') || null;
@@ -22,7 +23,11 @@ export default function CatalogPage() {
 
   return (
     <>
-      <PageHead title="Catalog" sub="Open a course to see what it covers" />
+      <PageHead title="Courses" sub="Yours, and the ones people shared with you">
+        <Link className="dl-btn is-primary" to="/import">
+          Import a course
+        </Link>
+      </PageHead>
 
       {tags.length > 0 ? (
         <nav className="linktabs" aria-label="Filter by tag">
@@ -44,7 +49,7 @@ export default function CatalogPage() {
 
       {courses.length === 0 ? (
         <Empty icon="cards" title="No courses yet">
-          Courses show up here once an admin imports them.
+          Import one, or ask somebody to share theirs with your username.
         </Empty>
       ) : filtered.length === 0 ? (
         <Empty
@@ -69,14 +74,13 @@ export default function CatalogPage() {
                 <small>
                   {count(course.moduleCount, 'module')}, {count(course.lessonCount, 'lesson')}
                 </small>
-                {course.tags.length > 0 || course.visibility !== 'open' ? (
+                {course.tags.length > 0 || !course.owned ? (
                   <span className="chips">
-                    {course.visibility !== 'open' ? (
+                    {course.owned ? null : (
                       <span className="dl-tag is-accent">
-                        <Icon name={course.visibility === 'hidden' ? 'eyeoff' : 'key'} size={15} />
-                        {course.visibility === 'hidden' ? 'Draft, hidden' : 'By invitation'}
+                        {course.ownerHandle ? `From @${course.ownerHandle}` : 'Shared with you'}
                       </span>
-                    ) : null}
+                    )}
                     {course.tags.map((courseTag) => (
                       <span key={courseTag} className="dl-tag">
                         {courseTag}

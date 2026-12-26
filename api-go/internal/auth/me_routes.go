@@ -21,7 +21,7 @@ import (
 // GET + PATCH /api/v1/me — routes/me.ts's first two routes. The response
 // shape is contractual: web reads it field-by-field, so this struct's
 // declaration order IS the JSON key order (id, displayName, handle,
-// hasProfile, timezone, timezoneSource, inviteBudget, canChangePassword).
+// role, hasProfile, timezone, timezoneSource, canChangePassword).
 
 const defaultTimezone = "UTC" // time/timezone.ts DEFAULT_TIMEZONE
 
@@ -49,18 +49,16 @@ type meResponse struct {
 	ID          string  `json:"id"`
 	DisplayName *string `json:"displayName"`
 	Handle      *string `json:"handle"`
-	// Whether /api/v1/profiles/{handle} will serve this account — false for
-	// operators (§5.1). It exists so the shell can decide whether the name is
-	// a link without guessing; it deliberately is not a URL.
+	// 'user' or 'admin': what the shell shows. The API asks can() either way.
+	Role string `json:"role"`
+	// Whether /api/v1/profiles/{handle} will serve this account, so the shell
+	// can decide whether the name is a link without guessing.
 	HasProfile bool   `json:"hasProfile"`
 	Timezone   string `json:"timezone"`
 	// 'set' | 'default': whether the zone above came from the column or from
 	// the §15 fallback. The shell shows "choose your timezone" off this, not
 	// off a string comparison with "UTC".
 	TimezoneSource string `json:"timezoneSource"`
-	// Design §12's platform-invite budget, 0 for everyone it was never
-	// granted to.
-	InviteBudget int `json:"inviteBudget"`
 	// Whether to offer the password form: this session began with the
 	// account's own password, not at the identity provider.
 	CanChangePassword bool `json:"canChangePassword"`
@@ -98,12 +96,7 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 			return
 		}
 
-		budget, err := remainingBudget(r.Context(), d.pool, actor.ID)
-		if err != nil {
-			d.fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, row.toMe(r.Context(), budget, hasStudentRole(actor.Roles)))
+		httpx.WriteJSON(w, http.StatusOK, row.toMe(r.Context(), actor.Role))
 	})
 
 	rt.PATCH("/api/v1/me", func(w http.ResponseWriter, r *http.Request) {
@@ -150,18 +143,11 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 			return
 		}
 
-		budget, err := remainingBudget(r.Context(), d.pool, actor.ID)
-		if err != nil {
-			d.fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, row.toMe(r.Context(), budget, hasStudentRole(actor.Roles)))
+		httpx.WriteJSON(w, http.StatusOK, row.toMe(r.Context(), actor.Role))
 	})
 
 	// GET /api/v1/me/courses — the nav rail's one-request rollup. The policy
-	// question is course:progress:read on the actor themselves (no new action),
-	// and an operator is refused rather than served []: "you may not ask" is a
-	// different answer from "you have none".
+	// question is course:progress:read on the actor themselves (no new action).
 	rt.GET("/api/v1/me/courses", func(w http.ResponseWriter, r *http.Request) {
 		actor := ResolveActor(r, d.pool)
 
@@ -226,6 +212,20 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 			return
 		}
 
+		// Somebody has to be left who can accept people and change settings.
+		var last bool
+		if err := d.pool.QueryRow(r.Context(), `
+		   select role = 'admin' and not exists (
+		          select 1 from users o where o.role = 'admin' and o.status = 'active' and o.id <> u.id)
+		     from users u where id = $1`, actor.ID).Scan(&last); err != nil {
+			d.fail(w, err)
+			return
+		}
+		if last {
+			httpx.WriteMessage(w, http.StatusConflict, "You are the only admin. Make somebody else an admin first.")
+			return
+		}
+
 		if err := eraseAccount(r.Context(), d.pool, actor.ID); err != nil {
 			d.fail(w, err)
 			return
@@ -286,12 +286,12 @@ func enrolledCourses(ctx context.Context, pool *db.Pool, userID string) ([]meCou
         c.title,
         count(l.id)::int                                   as total_lessons,
         count(*) filter (where lp.state = 'complete')::int  as completed_lessons
-   from enrollments e
-   join courses c on c.id = e.course_id
+   from readable_courses rc
+   join courses c on c.id = rc.course_id
    left join modules m on m.course_id = c.id and m.archived_at is null
    left join lessons l on l.module_id = m.id and l.archived_at is null
    left join lesson_progress lp on lp.lesson_id = l.id and lp.user_id = $1
-  where e.user_id = $1 and e.status = 'active'
+  where rc.user_id = $1
   group by c.slug, c.title
   order by c.title`, userID)
 	if err != nil {
@@ -316,12 +316,11 @@ func enrolledCourses(ctx context.Context, pool *db.Pool, userID string) ([]meCou
 	return out, rows.Err()
 }
 
-// toMe is toMeResponse: the §15 UTC fallback fills a null zone, and having a
-// profile means being a student with a handle (§5.1 — operators have neither
-// enrollments nor a public page). Note `??` vs truthiness kept apart exactly
+// toMe is toMeResponse: the §15 UTC fallback fills a null zone, and whoever has
+// a handle has a profile. Note `??` vs truthiness kept apart exactly
 // as TS has them: an empty-string column would show as "" but still source
 // "default".
-func (u *meUserRow) toMe(ctx context.Context, budget int, isStudent bool) meResponse {
+func (u *meUserRow) toMe(ctx context.Context, role string) meResponse {
 	s, _ := session.FromContext(ctx)
 	tz := defaultTimezone
 	if u.Timezone != nil {
@@ -335,22 +334,13 @@ func (u *meUserRow) toMe(ctx context.Context, budget int, isStudent bool) meResp
 		ID:             u.ID,
 		DisplayName:    u.DisplayName,
 		Handle:         u.Handle,
-		HasProfile:     isStudent && u.Handle != nil,
+		Role:           role,
+		HasProfile:     u.Handle != nil,
 		Timezone:       tz,
 		TimezoneSource: source,
-		InviteBudget:   budget,
 
 		CanChangePassword: u.HasPassword && string(s.Data) != ssoSession,
 	}
-}
-
-func hasStudentRole(roles []string) bool {
-	for _, r := range roles {
-		if r == "student" {
-			return true
-		}
-	}
-	return false
 }
 
 func findMeUser(ctx context.Context, pool *db.Pool, id string) (*meUserRow, error) {
@@ -409,46 +399,4 @@ func stringifyForMessage(v any, present bool) string {
 		return "undefined"
 	}
 	return string(raw)
-}
-
-// remainingBudget is invites/issue.ts: sweep this issuer's expired invites
-// back into their budget first (that UPDATE IS how "refunded on expiry"
-// happens at all — no cron, and a read is the moment the number must be
-// right), then report what is spendable.
-func remainingBudget(ctx context.Context, pool *db.Pool, issuerID string) (int, error) {
-	if _, err := pool.Exec(ctx, `with expired as (
-       update invites
-          set refunded_at = now()
-        where budget_consumed
-          and refunded_at is null
-          and accepted_at is null
-          and revoked_at is null
-          and expires_at <= now()
-          and ($1::uuid is null or issued_by = $1::uuid)
-        returning issued_by
-     ),
-     per_issuer as (
-       select issued_by, count(*)::int as units from expired where issued_by is not null group by issued_by
-     ),
-     credited as (
-       update users u
-          set platform_invite_budget = u.platform_invite_budget + p.units
-         from per_issuer p
-        where u.id = p.issued_by
-       returning p.units
-     )
-     select coalesce(sum(units), 0)::text as refunded from credited`, issuerID); err != nil {
-		return 0, err
-	}
-
-	var budget int
-	err := pool.QueryRow(ctx, `select platform_invite_budget from users where id = $1`, issuerID).
-		Scan(&budget)
-	if errors.Is(err, pgx.ErrNoRows) { // TS: rows[0]?.… ?? 0
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	return budget, nil
 }

@@ -4,7 +4,7 @@
 // LEARN_WEB_DIR points at a build directory; without it nothing changes.
 //
 // Three jobs: static files from the build dir, an index.html fallback for any
-// other GET/HEAD (the SPA's client-side routes), and the six server-only web
+// other GET/HEAD (the SPA's client-side routes), and the server-only web
 // routes ported from web/app/**\route.ts — which now dispatch to the API
 // router in process instead of relaying HTTP to themselves.
 package webui
@@ -31,7 +31,7 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inl
 // Handler answers every non-/api route when a build dir is configured.
 type Handler struct {
 	dir string        // cleaned at New, so the containment check has a stable form
-	rt  *httpx.Router // in-process dispatch target for the six ported routes: the bare router — those Next route handlers rebuilt every response header from scratch, middleware decorations included, so wrapping them would only be wrong twice over
+	rt  *httpx.Router // in-process dispatch target for the ported routes: the bare router — those Next route handlers rebuilt every response header from scratch, middleware decorations included, so wrapping them would only be wrong twice over
 	api http.Handler  // SecurityHeaders(rt) — anything under /api/ keeps exactly the wire behavior it has today
 }
 
@@ -61,16 +61,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "/settings/account/export":
 			h.accountExport(w, r)
 			return
-		case "/invite/claim/lookup":
-			h.inviteClaimLookup(w, r)
-			return
 		}
 		if handle, ok := singleSegment(p, "/avatars/"); ok {
 			h.avatar(w, r, handle)
-			return
-		}
-		if token, ok := singleSegment(p, "/invite/"); ok {
-			h.invite(w, r, token)
 			return
 		}
 		h.serveStaticOrFallback(w, r)
@@ -80,10 +73,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.importStream(w, r)
 			return
 		}
-		if p == "/invite/claim/accept" {
-			h.inviteClaimAccept(w, r)
-			return
-		}
 	}
 
 	// Everything else — POST to a page path, PUT /whatever — keeps the API's
@@ -91,8 +80,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.api.ServeHTTP(w, r)
 }
 
-// singleSegment matches exactly one non-empty segment after prefix: "/invite/ab"
-// yes, "/invite/" and "/invite/a/b" no — mirroring Next's [token] dynamic route.
+// singleSegment matches exactly one non-empty segment after prefix: "/avatars/ab"
+// yes, "/avatars/" and "/avatars/a/b" no — mirroring a dynamic route.
 func singleSegment(p, prefix string) (string, bool) {
 	if !strings.HasPrefix(p, prefix) {
 		return "", false

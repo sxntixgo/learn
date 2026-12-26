@@ -29,7 +29,7 @@ import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
  * `toBeVisible()` just fine), and the tier is read from
  * `NAV_SIDEBAR_FROM_PX`, never a typed width literal.
  *
- * Sign in as `teacherUser` (api-go/internal/e2eseed), the fixture that owns
+ * Sign in as `ownerUser` (api-go/internal/e2eseed), the fixture that owns
  * the seeded course and its one submitted exercise (`exerciseSubmission`).
  * Serial + one `beforeAll` login, the same reasoning course.spec.ts and
  * search.spec.ts give: concurrent Argon2id logins reproduced a flake in
@@ -51,28 +51,28 @@ function tierOf(width: number): 'narrow' | 'wide' {
 
 test.describe.configure({ mode: 'serial' });
 
-let teacherState: Awaited<ReturnType<BrowserContext['storageState']>>;
+let ownerState: Awaited<ReturnType<BrowserContext['storageState']>>;
 
 test.beforeAll(async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.goto(`/login?next=${encodeURIComponent('/grading')}`);
-  await page.getByLabel('Username').fill(fixtures.teacherUser.email);
-  await page.getByLabel('Password').fill(fixtures.teacherUser.password);
+  await page.getByLabel('Username').fill(fixtures.ownerUser.email);
+  await page.getByLabel('Password').fill(fixtures.ownerUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/grading$/);
-  teacherState = await context.storageState();
+  ownerState = await context.storageState();
   await context.close();
 });
 
-async function withTeacher<T>(
+async function withOwner<T>(
   browser: Browser,
   baseURL: string | undefined,
   viewport: { width: number; height: number },
   path: string,
   run: (page: Page) => Promise<T>
 ): Promise<T> {
-  const context = await browser.newContext({ baseURL, storageState: teacherState, viewport });
+  const context = await browser.newContext({ baseURL, storageState: ownerState, viewport });
   try {
     const page = await context.newPage();
     await page.goto(path);
@@ -109,7 +109,7 @@ async function expectNoHorizontalScroll(page: Page, label: string): Promise<void
 const submissionPath =
   `/courses/${fixtures.exerciseSubmission.courseSlug}` +
   `/lessons/${fixtures.exerciseSubmission.lessonSlug}` +
-  `/submissions/${fixtures.exerciseSubmission.studentUserId}`;
+  `/submissions/${fixtures.exerciseSubmission.learnerUserId}`;
 
 test.describe('grading queue', () => {
   for (const { name, width, height } of WIDTHS) {
@@ -117,7 +117,7 @@ test.describe('grading queue', () => {
       browser,
       baseURL,
     }) => {
-      await withTeacher(browser, baseURL, { width, height }, '/grading', async (page) => {
+      await withOwner(browser, baseURL, { width, height }, '/grading', async (page) => {
         await expect(page.getByRole('heading', { name: 'Grading queue', level: 1 })).toBeVisible();
         // The seeded exerciseSubmission (api-go/internal/e2eseed) is the one
         // item on the queue — its lesson title is "Add two numbers".
@@ -138,7 +138,7 @@ test.describe('grading view — split layout', () => {
       browser,
       baseURL,
     }) => {
-      await withTeacher(browser, baseURL, { width, height }, submissionPath, async (page) => {
+      await withOwner(browser, baseURL, { width, height }, submissionPath, async (page) => {
         // The submission column: the seeded exercise's prose block, once.
         const prose = page.getByText(/An exercise lesson seeded/);
         await expect(prose).toHaveCount(1);
@@ -150,9 +150,9 @@ test.describe('grading view — split layout', () => {
           page.getByRole('heading', { name: /Rubric/, level: 2 }),
           'the rubric heading'
         );
-        const returnButton = page.getByRole('button', { name: 'Return to student' });
+        const returnButton = page.getByRole('button', { name: 'Return to learner' });
         await expect(returnButton).toHaveCount(1);
-        await expectRendered(returnButton, 'the return-to-student button');
+        await expectRendered(returnButton, 'the return-to-learner button');
 
         await expectNoHorizontalScroll(page, `the grading view at ${width}`);
       });
@@ -162,7 +162,7 @@ test.describe('grading view — split layout', () => {
       browser,
       baseURL,
     }) => {
-      await withTeacher(browser, baseURL, { width, height }, submissionPath, async (page) => {
+      await withOwner(browser, baseURL, { width, height }, submissionPath, async (page) => {
         const mainBox = await expectRendered(
           page.getByText(/An exercise lesson seeded/),
           'the submission column'

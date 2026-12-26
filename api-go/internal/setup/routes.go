@@ -36,7 +36,7 @@ func Register(rt *httpx.Router, pool *db.Pool) {
 			return
 		}
 
-		outcome, reason, failMessage, err := Claim(r.Context(), pool, req)
+		admin, reason, failMessage, err := Claim(r.Context(), pool, req)
 		if err != nil {
 			// Fastify's error handler: the thrown message inside its envelope.
 			httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, err.Error()))
@@ -47,14 +47,10 @@ func Register(rt *httpx.Router, pool *db.Pool) {
 			return
 		}
 
-		// Same user shape every other route returns. The outer key ORDER
-		// (admin then student) is asserted verbatim by setup.test.ts; struct
-		// fields marshal in declaration order, maps would not.
-		httpx.WriteJSON(w, http.StatusCreated, claimResponse{Admin: outcome.Admin, Student: outcome.Student})
+		httpx.WriteJSON(w, http.StatusCreated, claimResponse{Admin: admin})
 	})
 }
 
 type claimResponse struct {
-	Admin   User `json:"admin"`
-	Student User `json:"student"`
+	Admin User `json:"admin"`
 }

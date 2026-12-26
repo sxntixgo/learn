@@ -16,22 +16,14 @@ import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
  * 09-02-artboard-spec.md §4). Acceptance: "renders to artboard at four
  * widths; no raw colour survives lint." The lint half is
  * tools/check-css-tokens.mjs (npm run lint); this file is the four-widths
- * half, measured the way home.spec.ts and catalog.spec.ts already do it —
+ * half, measured the way home.spec.ts and courses.spec.ts already do it —
  * `boundingBox()` in a real browser, never `display` read off a stylesheet,
  * because a collapsed grid column passes `toBeVisible()` just fine.
  *
- * WHY homeUser AND NOT viewportUser. viewportUser carries no enrolment
- * (home.spec.ts's own comment explains why: its Home is the empty state),
- * so signing in as it would render this page's `.actions` with only the
- * "Enrol" button and skip `.progressSummary` entirely — `page.tsx` only
- * renders it when `progress.totalLessons > 0`, which needs an enrolment to
- * even ask the question. homeUser (api-go/internal/e2eseed) is already
- * enrolled in the seeded course with nothing completed, so it exercises the
- * "Leave course" state and a real 0%-complete progress bar without adding a
- * new fixture account for a screen that already has one to reuse.
+ * homeUser has the course and finished nothing: a real 0% bar and the menu to leave.
  *
  * NO TRACK CHIPS HERE. The seeded course carries no `tracks` row (only
- * catalog.spec.ts's filter needs a tag, and tags and tracks are different
+ * courses.spec.ts's filter needs a tag, and tags and tracks are different
  * columns), so `.tracks` never renders for it — same shape as home.spec.ts
  * leaving Degree progress unasserted for a fixture that cannot populate it,
  * recorded rather than silently skipped.
@@ -52,7 +44,7 @@ function tierOf(width: number): 'narrow' | 'wide' {
 }
 
 // Serial, and signed in exactly once — the same reason home.spec.ts and
-// catalog.spec.ts give: concurrent Argon2id logins reproduced a flake in
+// courses.spec.ts give: concurrent Argon2id logins reproduced a flake in
 // another spec twice.
 test.describe.configure({ mode: 'serial' });
 
@@ -115,8 +107,8 @@ for (const { name, width, height } of WIDTHS) {
     baseURL,
   }) => {
     await withCourse(browser, baseURL, { width, height }, async (page) => {
-      // ---- Actions: homeUser is already enrolled, so the button reads
-      // "Leave course" (EnrolButton.tsx), rendered exactly once.
+      // ---- Actions: the course is shared with homeUser, so the menu has
+      // "Leave course" (LeaveMenu.tsx), rendered exactly once.
       await expect(page.getByRole('button', { name: 'More for this course' })).toHaveCount(1);
       await expectRendered(
         page.getByRole('button', { name: 'More for this course' }),

@@ -336,8 +336,8 @@ button.gutter {
   white-space: normal;
 }
 
-.block .card[data-origin='student'],
-.block .card[data-origin='teacher'] {
+.block .card[data-origin='learner'],
+.block .card[data-origin='grader'] {
   border-left-color: var(--accent);
 }
 

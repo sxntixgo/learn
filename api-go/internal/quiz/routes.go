@@ -16,10 +16,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/sxntixgo/learn/api-go/internal/access"
 	"github.com/sxntixgo/learn/api-go/internal/auth"
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
-	"github.com/sxntixgo/learn/api-go/internal/policy"
 	"github.com/sxntixgo/learn/api-go/internal/progression"
 )
 
@@ -44,19 +44,6 @@ type lessonRow struct {
 func fieldsOf(b httpx.Body) map[string]any {
 	m, _ := b.Value.(map[string]any)
 	return m
-}
-
-// findCourseId / findLiveLesson are quiz.ts's own two lookups — separate
-// queries, so a wrong slug says WHICH one 404ed. The lesson lookup carries the
-// same visibility rule as every other lesson-scoped route: neither the lesson
-// nor its module archived.
-func findCourseId(ctx context.Context, pool *db.Pool, courseSlug string) (string, error) {
-	var id string
-	err := pool.QueryRow(ctx, "select id from courses where slug = $1", courseSlug).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
-	}
-	return id, err
 }
 
 func findLiveLesson(ctx context.Context, pool *db.Pool, courseId, lessonSlug string) (*lessonRow, error) {
@@ -98,26 +85,17 @@ func submitHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error 
 	actor := auth.ResolveActor(r, pool)
 	courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
-	courseId, err := findCourseId(r.Context(), pool, courseSlug)
+	course, err := access.Find(r.Context(), pool, actor, "lesson:quiz:submit", courseSlug)
 	if err != nil {
 		return err
 	}
-	if courseId == "" {
-		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
-	}
 
-	lesson, err := findLiveLesson(r.Context(), pool, courseId, lessonSlug)
+	lesson, err := findLiveLesson(r.Context(), pool, course.ID, lessonSlug)
 	if err != nil {
 		return err
 	}
 	if lesson == nil {
 		return httpx.Refuse(http.StatusNotFound, "Lesson not found: "+lessonSlug)
-	}
-
-	// Same SELF ownership context as lesson:progress:write — a quiz
-	// attempt is about the actor's own record, nothing else.
-	if !policy.Can(actor, "lesson:quiz:submit", policy.SelfContext(actor.ID)) {
-		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
 
 	// Design §9.1: quizzes are the only kind scored through this route; a
@@ -217,7 +195,7 @@ func submitHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error 
 			if _, err = tx.Exec(r.Context(), `
           insert into activity_events (user_id, type, course_id, lesson_id, meta)
           values ($1, 'quiz_passed', $2, $3, $4::jsonb)`,
-				actor.ID, courseId, lesson.ID, string(meta)); err != nil {
+				actor.ID, course.ID, lesson.ID, string(meta)); err != nil {
 				return err
 			}
 		}

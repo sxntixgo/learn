@@ -175,7 +175,7 @@ for (const { name, width, height } of WIDTHS) {
       // ---- Recent activity, with at least the enrolment the fixture wrote.
       const feed = page.getByRole('region', { name: 'Recent activity' });
       await expectRendered(feed, 'Recent activity section');
-      await expectRendered(feed.getByText(/Enrolled/).first(), 'an activity row');
+      await expectRendered(feed.getByText(/New course/).first(), 'an activity row');
 
       // ---- Up next: both numbered rows. Two, because the fixture has
       // finished nothing and UP_NEXT_COUNT is 2 (web/app/me/page.tsx).
@@ -197,8 +197,8 @@ for (const { name, width, height } of WIDTHS) {
       const courses = page.getByRole('region', { name: 'Your courses' });
       await expectRendered(courses, 'Your courses section');
       await expectRendered(
-        courses.getByRole('link', { name: /Browse catalog/ }),
-        'Browse catalog link'
+        courses.getByRole('link', { name: /All courses/ }),
+        'All courses link'
       );
       const courseRow = courses.getByRole('listitem').first();
       await expectRendered(courseRow, 'a course row');
@@ -327,10 +327,7 @@ for (const { name, width, height } of WIDTHS) {
 /*
  * One axe scan, at the narrow tier, on the POPULATED screen.
  *
- * a11y.spec.ts already scans /me, but it does so as `viewportUser` — no
- * enrolment, so no Up next, no course rows, no progress bars — and at this
- * project's default 1280px viewport. Everything Phase 3 added to this page is
- * therefore unscanned by that file. Narrow rather than wide because the
+ * a11y.spec.ts scans /me at the project's default 1280px viewport. Narrow rather than wide because the
  * markup is identical at both tiers by design (that is the point of the
  * merge), so a second scan would re-scan the same tree, while narrow is the
  * tier whose 44px targets and reflowed banner are new.

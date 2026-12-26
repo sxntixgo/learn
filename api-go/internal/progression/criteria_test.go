@@ -89,8 +89,8 @@ func TestTriggerAffectsMatrix(t *testing.T) {
 	// Mirrors criteria.ts's TRIGGER_AFFECTS verbatim: a quiz attempt moves the
 	// track score and may be a perfect one; a submission cannot touch rubric
 	// points (those are written at grading); grading itself touches ONLY the
-	// track score — no streak, so a badge cannot land in a student's lap
-	// because a teacher cleared their queue at midnight.
+	// track score — no streak, so a badge cannot land in a learner's lap
+	// because an owner cleared their queue at midnight.
 	if !TriggerAffects(TriggerQuizAttempted, TypeTrackScore) ||
 		!TriggerAffects(TriggerQuizAttempted, TypePerfectQuiz) ||
 		!TriggerAffects(TriggerLessonCompleted, TypeStreakDays) ||

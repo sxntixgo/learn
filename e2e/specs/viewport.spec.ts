@@ -15,13 +15,7 @@ import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
 //
 // AUTH, two decisions:
 //
-// 1. task 2's core-journeys.spec.ts consumes the one seeded platform invite
-//    (single-use by design, §13) to prove registration itself works. These
-//    specs don't need to exercise registration — they need a signed-in
-//    session to reach the heatmap/feed (behind auth, design §10) and the
-//    lesson reader — so they sign in as api-go/internal/e2eseed's separate
-//    `viewportUser` fixture (an already-registered account with a known
-//    password) instead of racing task 2 for the invite.
+// 1. They sign in as the seeded `viewportUser`: registering is core-journeys.spec.ts's.
 //
 // 2. Signing in for real goes through Argon2id (api-go/internal/auth/password.go),
 //    deliberately expensive (design §13). Measured empirically while

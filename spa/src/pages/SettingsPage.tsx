@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation, useNavigate, useRouteLoaderData } from 'react-router';
-import { MANAGE_DESTINATIONS, visibleNavDestinations, type NavAudience } from '../lib/nav';
+import type { Me } from '../lib/api';
+import { MANAGE_DESTINATIONS, visibleNavDestinations } from '../lib/nav';
 import { PageHead, useShell } from '../daylight/Shell';
 import { Icon, Tabs, type IconName } from '../daylight/ui';
 import { NAV_ICONS } from '../shell/AppShell';
@@ -36,9 +37,10 @@ export default function SettingsPage() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { mode } = useShell();
-  const { audience } = useRouteLoaderData('root') as { audience: NavAudience };
+  const { user } = useRouteLoaderData('root') as { user: Me | null };
+  const isAdmin = user?.role === 'admin';
   // Hiding a section is not a permission: the API decides again for each.
-  const pages = PAGES.filter((page) => !page.adminOnly || audience.isAdmin);
+  const pages = PAGES.filter((page) => !page.adminOnly || isAdmin);
   const here = pages.find((page) => page.value === pathname);
 
   if (mode !== 'phone') {
@@ -69,7 +71,7 @@ export default function SettingsPage() {
       </>
     );
   }
-  const manage = visibleNavDestinations(audience, MANAGE_DESTINATIONS);
+  const manage = visibleNavDestinations(isAdmin, MANAGE_DESTINATIONS);
   return (
     <>
       <PageHead title="Settings" />
@@ -84,7 +86,7 @@ export default function SettingsPage() {
             <GoRow
               key={d.href}
               page={{
-                value: d.restrictedToAdmin ? '/admin' : d.href,
+                value: d.href,
                 label: d.label,
                 icon: NAV_ICONS[d.href] ?? 'settings',
               }}

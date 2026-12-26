@@ -21,7 +21,7 @@ interface MeResponse {
   canChangePassword: boolean;
   timezone: string;
   timezoneSource: string;
-  inviteBudget: number;
+  role: string;
 }
 
 let db: Pool;
@@ -32,7 +32,7 @@ afterAll(async () => {
   await db.end();
 });
 
-async function studentClient() {
+async function personClient() {
   const user = await createUser(db, { displayName: 'Me Test' });
   const client = createClient(url());
   const login = await client.post('/api/v1/auth/login', { email: user.email, password: user.password });
@@ -47,8 +47,8 @@ describe('GET /api/v1/me', () => {
     expect(res.json).toEqual({ message: 'Forbidden' });
   });
 
-  it('reports the student as the design shapes it', async () => {
-    const { user, client } = await studentClient();
+  it('reports the account as the design shapes it', async () => {
+    const { user, client } = await personClient();
 
     const res = await client.get('/api/v1/me');
     expect(res.status).toBe(200);
@@ -59,35 +59,29 @@ describe('GET /api/v1/me', () => {
       'id',
       'displayName',
       'handle',
+      'role',
       'hasProfile',
       'timezone',
       'timezoneSource',
-      'inviteBudget',
       'canChangePassword',
     ]);
     expect(body).toEqual({
       id: user.id,
       displayName: 'Me Test',
       handle: user.handle,
-      hasProfile: true, // a student with a handle has a public profile page
+      hasProfile: true, // everybody with a username has one
       timezone: 'UTC', // design §15 fallback until one is set
       timezoneSource: 'default',
-      inviteBudget: 0, // granted by nobody automatically (§12)
+      role: 'user',
       canChangePassword: true, // signed in with it
     });
   });
 
-  it('reports an operator account as having no public profile', async () => {
-    const user = await createUser(db, { roles: ['admin'] });
+  it('says so when the account is an admin, who has a profile too', async () => {
+    const user = await createUser(db, { role: 'admin' });
     const client = createClient(url());
     expect((await client.post('/api/v1/auth/login', { email: user.email, password: user.password })).status).toBe(200);
-
-    const res = await client.get('/api/v1/me');
-    expect(res.status).toBe(200);
-    // A handle exists — but §5.1 gives operators no public profile, so the
-    // shell must not link it. This is what hasProfile is for.
-    expect((res.json as MeResponse).handle).toBe(user.handle);
-    expect((res.json as MeResponse).hasProfile).toBe(false);
+    expect((await client.get('/api/v1/me')).json).toMatchObject({ handle: user.handle, role: 'admin', hasProfile: true });
   });
 });
 
@@ -114,7 +108,7 @@ describe('PATCH /api/v1/me', () => {
   });
 
   it('stores a real zone and flips the source to "set"', async () => {
-    const { user, client } = await studentClient();
+    const { user, client } = await personClient();
 
     const res = await client.patch('/api/v1/me', { timezone: 'America/Denver' });
     expect(res.status).toBe(200);
@@ -125,7 +119,7 @@ describe('PATCH /api/v1/me', () => {
       hasProfile: true,
       timezone: 'America/Denver',
       timezoneSource: 'set',
-      inviteBudget: 0,
+      role: 'user',
       canChangePassword: true,
     });
 
@@ -136,7 +130,7 @@ describe('PATCH /api/v1/me', () => {
   });
 
   it('refuses bare UTC offsets, which are not IANA zones', async () => {
-    const { client } = await studentClient();
+    const { client } = await personClient();
     const res = await client.patch('/api/v1/me', { timezone: '+05:00' });
     expect(res.status).toBe(400);
     expect(res.json).toEqual({

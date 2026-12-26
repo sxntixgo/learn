@@ -175,7 +175,7 @@
       }
     },
     "rubricBlock": {
-      "description": "Design \u00a79.4: rubrics are declared in content, filled in by the teacher, so every student is measured against the same published bar and can read the criteria before submitting. Unlike a quiz's `correct`, nothing in a rubric is secret \u2014 present.ts passes it through unchanged.",
+      "description": "Design \u00a79.4: rubrics are declared in content, filled in by the owner, so every learner is measured against the same published bar and can read the criteria before submitting. Unlike a quiz's `correct`, nothing in a rubric is secret \u2014 present.ts passes it through unchanged.",
       "type": "object",
       "required": [
         "type",
@@ -204,12 +204,12 @@
       "additionalProperties": false,
       "properties": {
         "name": {
-          "description": "The criterion's display name, and its identifier when a teacher scores it (internal/submissions's grade route matches rubric_scores.criterion against this).",
+          "description": "The criterion's display name, and its identifier when an owner scores it (internal/submissions's grade route matches rubric_scores.criterion against this).",
           "type": "string",
           "minLength": 1
         },
         "max": {
-          "description": "Maximum points this criterion is worth. A teacher's score must fall within [0, max].",
+          "description": "Maximum points this criterion is worth. A owner's score must fall within [0, max].",
           "type": "number",
           "exclusiveMinimum": 0
         },

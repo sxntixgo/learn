@@ -4,13 +4,11 @@ import type { AuditEntry } from '../lib/api';
 import { fetchAuditLog, fetchMe } from '../lib/api';
 import { withAuthRedirect } from '../lib/require-auth';
 import { formatOccurredAt } from '../lib/activity';
-import { auditActionLabel, auditDetail, AUDIT_FILTER_ACTIONS } from '../lib/invites';
+import { auditActionLabel, auditDetail, AUDIT_FILTER_ACTIONS } from '../lib/audit';
 import { Empty, Icon } from '../daylight/ui';
 
 /*
- * The audit log (design §12: "all privileged actions — role changes, budget
- * grants, invite issuance, course publishing — are written to audit_log",
- * and §5's "Read audit log, instance settings", an admin-only row).
+ * The audit log: every change to an account or to who has a course.
  * Ported from web/app/admin/audit/page.tsx; the page props' `searchParams`
  * became the loader's request URL, and the filter links stay plain links —
  * navigating to ?action=… re-runs this loader, same as a GET did under Next.
@@ -42,7 +40,7 @@ export default function AdminAuditPage() {
     <>
       <div className="sectionhead">
         <p className="dl-muted">
-          What admins and teachers did, newest first. Nobody can change or delete these entries.
+          Who changed accounts and courses, newest first. Nobody can change or delete these entries.
         </p>
         <select
           className="dl-select"

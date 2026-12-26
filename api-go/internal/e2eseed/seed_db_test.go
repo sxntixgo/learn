@@ -15,8 +15,6 @@ package e2eseed
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -79,13 +77,8 @@ func testDatabaseURL(t *testing.T) string {
 // manifestRef reads back the fields of e2e/.fixtures.json the Node fixture
 // interface picks out.
 type manifestRef struct {
-	CourseSlug string `json:"courseSlug"`
-	LessonSlug string `json:"lessonSlug"`
-	Invite     struct {
-		Email      string `json:"email"`
-		Token      string `json:"token"`
-		AcceptPath string `json:"acceptPath"`
-	} `json:"invite"`
+	CourseSlug   string `json:"courseSlug"`
+	LessonSlug   string `json:"lessonSlug"`
 	ViewportUser struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
@@ -172,14 +165,9 @@ func mustSeed(e *seedEnv) string {
 	return stdout
 }
 
-func hashToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
-}
-
 // eraseUsers deletes the accounts at emails through migration 0017's
 // app.erasing_user carve-out — the same shape as afterAll in the Node test and
-// resetInvitedAccount itself. Accounts before courses: activity_events carries
+// resetAccount itself. Accounts before courses: activity_events carries
 // an uncascaded course_id FK (the Node file explains what turned CI red).
 func eraseUsers(t *testing.T, url string, emails []string) {
 	t.Helper()
@@ -235,7 +223,7 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 	// truncates them on the next seed, exactly as in the Node suite.
 	t.Cleanup(func() {
 		eraseUsers(t, url, []string{
-			"e2e-issuer@example.test", "e2e-student@example.test",
+			"e2e-issuer@example.test",
 			"e2e-viewport@example.test", "e2e-home@example.test",
 		})
 		conn, err := pgx.Connect(context.Background(), url)
@@ -247,19 +235,16 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		if _, err := conn.Exec(context.Background(), `delete from courses where slug = 'e2e-course'`); err != nil {
 			t.Errorf("cleanup courses: %v", err)
 		}
-		if _, err := conn.Exec(context.Background(),
-			`delete from invites where email = 'e2e-student@example.test'`); err != nil {
-			t.Errorf("cleanup invites: %v", err)
-		}
 	})
 
-	t.Run("creates an open course with a module and the reader lesson", func(t *testing.T) {
+	t.Run("creates a course that has an owner with a module and the reader lesson", func(t *testing.T) {
 		e.t = t
 		mustSeed(e)
 
 		rows := queryRows(e, `
-        select c.slug as course_slug, c.visibility, m.key as module_key, l.slug as lesson_slug, l.title, l.blocks::text as blocks
+        select c.slug as course_slug, o.handle as owner, m.key as module_key, l.slug as lesson_slug, l.title, l.blocks::text as blocks
           from courses c
+          join users o on o.id = c.owner_id
           join modules m on m.course_id = c.id
           join lessons l on l.module_id = m.id
          where c.slug = 'e2e-course'
@@ -274,8 +259,8 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		if reader == nil {
 			t.Fatal("the reader lesson e2e-lesson should exist")
 		}
-		if got := fmt.Sprint(reader["visibility"]); got != "open" {
-			t.Errorf("visibility = %q, want open", got)
+		if got := fmt.Sprint(reader["owner"]); got != "e2e-owner" {
+			t.Errorf("owner = %q, want e2e-owner", got)
 		}
 		if got := fmt.Sprint(reader["module_key"]); got != "e2e-module" {
 			t.Errorf("module_key = %q, want e2e-module", got)
@@ -300,47 +285,14 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		}
 	})
 
-	t.Run("creates an admin issuer and one pending platform invite for the fixed address", func(t *testing.T) {
+	t.Run("creates one admin and shares the course", func(t *testing.T) {
 		e.t = t
-		stdout := mustSeed(e)
-		if got := stdout; !contains(got, "e2e-student@example.test") {
-			t.Errorf("stdout %q does not mention the invited address", got)
+		mustSeed(e)
+		if rows := queryRows(e, `select role from users where email = 'e2e-issuer@example.test'`); len(rows) != 1 || rows[0]["role"] != "admin" {
+			t.Errorf("issuer = %v, want one admin", rows)
 		}
-
-		issuer := queryRows(e, `select r.role from users u join user_roles r on r.user_id = u.id where u.email = 'e2e-issuer@example.test'`)
-		if len(issuer) != 1 {
-			t.Fatalf("issuer role rows = %d, want exactly 1", len(issuer))
-		}
-		if got := fmt.Sprint(issuer[0]["role"]); got != "admin" {
-			t.Errorf("issuer role = %q, want admin", got)
-		}
-
-		pending := queryRows(e, `
-        select kind, creates_account, budget_consumed, token_hash
-          from invites
-         where email = 'e2e-student@example.test' and accepted_at is null and revoked_at is null`)
-		if len(pending) != 1 {
-			t.Fatalf("pending invite rows = %d, want exactly 1", len(pending))
-		}
-		if got := fmt.Sprint(pending[0]["kind"]); got != "platform" {
-			t.Errorf("kind = %q, want platform", got)
-		}
-		if v, ok := pending[0]["creates_account"].(bool); !ok || !v {
-			t.Errorf("creates_account = %v, want true", pending[0]["creates_account"])
-		}
-		if v, ok := pending[0]["budget_consumed"].(bool); !ok || v {
-			t.Errorf("budget_consumed = %v, want false", pending[0]["budget_consumed"])
-		}
-
-		m := readManifest(e)
-		if m.Invite.Email != "e2e-student@example.test" {
-			t.Errorf("manifest invite.email = %q", m.Invite.Email)
-		}
-		if hashToken(m.Invite.Token) != fmt.Sprint(pending[0]["token_hash"]) {
-			t.Error("the manifest token does not hash to the stored token_hash")
-		}
-		if m.Invite.AcceptPath != "/invite/"+m.Invite.Token {
-			t.Errorf("acceptPath = %q, want /invite/<token>", m.Invite.AcceptPath)
+		if rows := queryRows(e, `select 1 as x from readable_courses rc join users u on u.id = rc.user_id where u.email = 'e2e-viewport@example.test'`); len(rows) != 1 {
+			t.Errorf("the viewport account reads %d courses, want 1", len(rows))
 		}
 	})
 
@@ -357,8 +309,8 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		}
 
 		users := queryRows(e, `
-        select u.id, u.password_hash, r.role
-          from users u join user_roles r on r.user_id = u.id
+        select u.id, u.password_hash, u.role
+          from users u
          where u.email = $1`, fx.ViewportUser.Email)
 		if len(users) != 1 {
 			t.Fatalf("viewport role rows = %d, want exactly 1", len(users))
@@ -367,8 +319,8 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		if len(hash) < 11 || hash[:10] != "$argon2id$" {
 			t.Errorf("password_hash %q is not an argon2id digest", trunc(hash))
 		}
-		if got := fmt.Sprint(users[0]["role"]); got != "student" {
-			t.Errorf("role = %q, want student", got)
+		if got := fmt.Sprint(users[0]["role"]); got != "user" {
+			t.Errorf("role = %q, want user", got)
 		}
 		ok, err := password.Verify(fx.ViewportUser.Password, hash)
 		if err != nil || !ok {
@@ -376,7 +328,7 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		}
 	})
 
-	t.Run("re-seeding does not duplicate the viewport account or its role, and its password keeps working", func(t *testing.T) {
+	t.Run("re-seeding does not duplicate the viewport account, and its password keeps working", func(t *testing.T) {
 		e.t = t
 		mustSeed(e)
 		first := readManifest(e)
@@ -391,10 +343,6 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		if len(users) != 1 {
 			t.Fatalf("viewport accounts = %d, want exactly 1", len(users))
 		}
-		roles := queryRows(e, `select role from user_roles where user_id = $1`, users[0]["id"])
-		if len(roles) != 1 || fmt.Sprint(roles[0]["role"]) != "student" {
-			t.Errorf("viewport roles = %v, want exactly one student", roles)
-		}
 
 		hashes := queryRows(e, `select password_hash from users where id = $1`, users[0]["id"])
 		ok, err := password.Verify(second.ViewportUser.Password, fmt.Sprint(hashes[0]["password_hash"]))
@@ -403,7 +351,7 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		}
 	})
 
-	t.Run("re-seeding does not duplicate the course/module/lessons and rotates to a fresh pending invite", func(t *testing.T) {
+	t.Run("re-seeding does not duplicate the course/module/lessons", func(t *testing.T) {
 		e.t = t
 		contentIDs := func() (modules, lessons []string) {
 			for _, row := range queryRows(e, `
@@ -424,14 +372,12 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		}
 
 		mustSeed(e)
-		first := readManifest(e)
 		modules1, lessons1 := contentIDs()
 		if len(modules1) == 0 || len(lessons1) == 0 {
 			t.Fatalf("fixture course has %d modules / %d lessons after the first seed", len(modules1), len(lessons1))
 		}
 
 		mustSeed(e)
-		second := readManifest(e)
 
 		courses := queryRows(e, `select id from courses where slug = 'e2e-course'`)
 		if len(courses) != 1 {
@@ -441,78 +387,22 @@ func TestE2eSeedSeederAgainstTestDatabase(t *testing.T) {
 		if fmt.Sprint(modules2) != fmt.Sprint(modules1) || fmt.Sprint(lessons2) != fmt.Sprint(lessons1) {
 			t.Errorf("module/lesson ids changed across seeds: %v/%v -> %v/%v", modules1, lessons1, modules2, lessons2)
 		}
-
-		if second.Invite.Token == first.Invite.Token {
-			t.Error("the invite token did not rotate on re-seed")
-		}
-		pending := queryRows(e, `select id from invites where email = 'e2e-student@example.test' and accepted_at is null and revoked_at is null`)
-		if len(pending) != 1 {
-			t.Fatalf("pending invites = %d, want exactly 1", len(pending))
-		}
-		// Mirrors the Node assertion (`rows[0]?.revoked_at` not null): the
-		// previous run's row is normally GONE — clearAccumulatedAccounts runs
-		// `delete from invites` before re-issuing, which is what actually
-		// guarantees "at most one pending". If a row for the old token did
-		// survive, it must be revoked.
-		if revoked := queryRows(e, `select revoked_at from invites where email = 'e2e-student@example.test' and token_hash = $1`, hashToken(first.Invite.Token)); len(revoked) > 0 && revoked[0]["revoked_at"] == nil {
-			t.Error("a surviving previous invite was left un-revoked")
-		}
 	})
 
-	t.Run("resets a previously-registered fixture account back to a pending invite", func(t *testing.T) {
+	t.Run("removes an account somebody registered, even one with an append-only activity event", func(t *testing.T) {
 		e.t = t
 		mustSeed(e)
 		fx, err := LoadFixtures(repoFixtures)
 		if err != nil {
 			t.Fatal(err)
 		}
-
-		registered := queryRows(e,
-			`insert into users (email, handle, display_name) values ($1, 'e2e-student', 'E2E Student') returning id`,
-			fx.InviteEmail)
-		if len(registered) != 1 {
-			t.Fatalf("simulating registration failed: %v", registered)
-		}
-		queryRows(e, `update invites set accepted_at = now() where email = $1 and accepted_at is null and revoked_at is null`, fx.InviteEmail)
-
-		mustSeed(e)
-
-		stillThere := queryRows(e, `select id from users where id = $1`, registered[0]["id"])
-		if len(stillThere) != 0 {
-			t.Error("the simulated registration was not reset")
-		}
-		pending := queryRows(e, `select id from invites where email = $1 and accepted_at is null and revoked_at is null`, fx.InviteEmail)
-		if len(pending) != 1 {
-			t.Errorf("pending invites after the reset = %d, want exactly 1", len(pending))
-		}
-	})
-
-	t.Run("resets a fixture account even after it has recorded an append-only activity event", func(t *testing.T) {
-		e.t = t
-		mustSeed(e)
-		fx, err := LoadFixtures(repoFixtures)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		registered := queryRows(e,
-			`insert into users (email, handle, display_name) values ($1, 'e2e-student', 'E2E Student') returning id`,
-			fx.InviteEmail)
-		if len(registered) != 1 {
-			t.Fatalf("simulating registration failed: %v", registered)
-		}
+		registered := queryRows(e, `insert into users (email, handle, status) values ($1, $2, 'waiting') returning id`,
+			fx.RegisterUser.Email, fx.RegisterUser.Handle)
 		queryRows(e, `insert into activity_events (user_id, type) values ($1, 'lesson_completed')`, registered[0]["id"])
-		queryRows(e, `update invites set accepted_at = now() where email = $1 and accepted_at is null and revoked_at is null`, fx.InviteEmail)
 
-		mustSeed(e) // must not throw: resetInvitedAccount's carve-out is the whole point
-
-		stillThere := queryRows(e, `select id from users where id = $1`, registered[0]["id"])
-		if len(stillThere) != 0 {
-			t.Error("the simulated registration was not reset")
-		}
-		pending := queryRows(e, `select id from invites where email = $1 and accepted_at is null and revoked_at is null`, fx.InviteEmail)
-		if len(pending) != 1 {
-			t.Errorf("pending invites after the reset = %d, want exactly 1", len(pending))
+		mustSeed(e)
+		if left := queryRows(e, `select id from users where email = $1`, fx.RegisterUser.Email); len(left) != 0 {
+			t.Error("the registration is still there")
 		}
 	})
 

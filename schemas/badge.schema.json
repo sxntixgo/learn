@@ -99,7 +99,7 @@
           }
         },
         {
-          "title": "streak_days — a run of consecutive active days in the student's own timezone (design §10, §15).",
+          "title": "streak_days — a run of consecutive active days in the learner's own timezone (design §10, §15).",
           "type": "object",
           "required": ["type", "days"],
           "additionalProperties": false,

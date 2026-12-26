@@ -30,8 +30,8 @@ import {
   type SubmissionAnnotationWire,
 } from './annotations';
 
-function student(id: string, start: number, end: number, body = 'note', createdAt?: string): Annotation {
-  return { id, range: { start, end }, body, origin: 'student', ...(createdAt ? { createdAt } : {}) };
+function learner(id: string, start: number, end: number, body = 'note', createdAt?: string): Annotation {
+  return { id, range: { start, end }, body, origin: 'learner', ...(createdAt ? { createdAt } : {}) };
 }
 
 describe('splitHighlightedLines', () => {
@@ -162,7 +162,7 @@ describe('isValidAnchor', () => {
 
 describe('partitionAnnotations', () => {
   it('separates anchors that no longer fit the code from those that do', () => {
-    const list = [student('a', 1, 2), student('b', 9, 12), student('c', 4, 4)];
+    const list = [learner('a', 1, 2), learner('b', 9, 12), learner('c', 4, 4)];
 
     const { anchored, orphaned } = partitionAnnotations(list, 10);
 
@@ -171,7 +171,7 @@ describe('partitionAnnotations', () => {
   });
 
   it('never silently reanchors an out-of-bounds annotation', () => {
-    const { anchored, orphaned } = partitionAnnotations([student('a', 40, 41)], 10);
+    const { anchored, orphaned } = partitionAnnotations([learner('a', 40, 41)], 10);
 
     expect(anchored).toEqual([]);
     expect(orphaned[0]?.range).toEqual({ start: 40, end: 41 });
@@ -181,18 +181,18 @@ describe('partitionAnnotations', () => {
 describe('sortAnnotations', () => {
   it('orders by start line, then by narrowest range, then by creation, then by id', () => {
     const list = [
-      student('d', 4, 4, 'note', '2026-08-15T10:00:00Z'),
-      student('c', 2, 9),
-      student('b', 2, 4),
-      student('a', 1, 1),
-      student('e', 4, 4, 'note', '2026-08-15T09:00:00Z'),
+      learner('d', 4, 4, 'note', '2026-08-15T10:00:00Z'),
+      learner('c', 2, 9),
+      learner('b', 2, 4),
+      learner('a', 1, 1),
+      learner('e', 4, 4, 'note', '2026-08-15T09:00:00Z'),
     ];
 
     expect(sortAnnotations(list).map((a) => a.id)).toEqual(['a', 'b', 'c', 'e', 'd']);
   });
 
   it('does not mutate its input', () => {
-    const list = [student('b', 5, 5), student('a', 1, 1)];
+    const list = [learner('b', 5, 5), learner('a', 1, 1)];
     sortAnnotations(list);
     expect(list.map((a) => a.id)).toEqual(['b', 'a']);
   });
@@ -200,7 +200,7 @@ describe('sortAnnotations', () => {
 
 describe('annotationsCoveringLine', () => {
   it('counts every overlapping range that covers the line', () => {
-    const list = [student('a', 1, 5), student('b', 3, 3), student('c', 4, 9), student('d', 10, 10)];
+    const list = [learner('a', 1, 5), learner('b', 3, 3), learner('c', 4, 9), learner('d', 10, 10)];
 
     expect(annotationsCoveringLine(list, 3).map((a) => a.id)).toEqual(['a', 'b']);
     expect(annotationsCoveringLine(list, 4).map((a) => a.id)).toEqual(['a', 'c']);
@@ -211,7 +211,7 @@ describe('annotationsCoveringLine', () => {
 
 describe('groupAnnotationsByEndLine', () => {
   it('files each annotation under the last line of its range', () => {
-    const grouped = groupAnnotationsByEndLine([student('a', 1, 3), student('b', 3, 3), student('c', 5, 5)]);
+    const grouped = groupAnnotationsByEndLine([learner('a', 1, 3), learner('b', 3, 3), learner('c', 5, 5)]);
 
     expect(grouped.get(3)?.map((a) => a.id)).toEqual(['a', 'b']);
     expect(grouped.get(5)?.map((a) => a.id)).toEqual(['c']);
@@ -275,28 +275,28 @@ describe('fromAuthorAnnotations', () => {
 
 describe('add / update / remove', () => {
   it('adds an annotation in sorted position and trims the body', () => {
-    const list = [student('a', 5, 5)];
+    const list = [learner('a', 5, 5)];
 
     const next = addAnnotation(list, { id: 'b', range: { start: 2, end: 3 }, body: '  spacing  ' });
 
     expect(next.map((a) => a.id)).toEqual(['b', 'a']);
     expect(next[0]?.body).toBe('spacing');
-    expect(next[0]?.origin).toBe('student');
+    expect(next[0]?.origin).toBe('learner');
     expect(list).toHaveLength(1);
   });
 
   it('refuses an empty body', () => {
-    const list = [student('a', 5, 5)];
+    const list = [learner('a', 5, 5)];
     expect(addAnnotation(list, { id: 'b', range: { start: 1, end: 1 }, body: '   ' })).toBe(list);
   });
 
   it('refuses a duplicate id', () => {
-    const list = [student('a', 5, 5)];
+    const list = [learner('a', 5, 5)];
     expect(addAnnotation(list, { id: 'a', range: { start: 1, end: 1 }, body: 'x' })).toBe(list);
   });
 
   it('edits a body without moving the anchor', () => {
-    const list = [student('a', 5, 7, 'before')];
+    const list = [learner('a', 5, 7, 'before')];
 
     const next = updateAnnotation(list, 'a', '  after  ');
 
@@ -306,7 +306,7 @@ describe('add / update / remove', () => {
   });
 
   it('refuses to blank a body by editing, and ignores an unknown id', () => {
-    const list = [student('a', 5, 7, 'before')];
+    const list = [learner('a', 5, 7, 'before')];
     expect(updateAnnotation(list, 'a', '  ')).toBe(list);
     expect(updateAnnotation(list, 'nope', 'x')).toBe(list);
   });
@@ -318,7 +318,7 @@ describe('add / update / remove', () => {
   });
 
   it('removes by id and leaves the rest alone', () => {
-    const list = [student('a', 1, 1), student('b', 2, 2)];
+    const list = [learner('a', 1, 1), learner('b', 2, 2)];
 
     expect(removeAnnotation(list, 'a').map((x) => x.id)).toEqual(['b']);
     expect(removeAnnotation(list, 'zzz')).toBe(list);
@@ -359,8 +359,8 @@ describe('selection maths', () => {
 });
 
 describe('toSubmissionAnnotationInputs', () => {
-  it('converts student annotations to the PUT body shape, tagged with the given block index', () => {
-    const list = [student('a', 3, 3, 'hi'), student('b', 5, 7, 'there')];
+  it('converts learner annotations to the PUT body shape, tagged with the given block index', () => {
+    const list = [learner('a', 3, 3, 'hi'), learner('b', 5, 7, 'there')];
     expect(toSubmissionAnnotationInputs(list, 2)).toEqual([
       { blockIndex: 2, startLine: 3, endLine: 3, body: 'hi' },
       { blockIndex: 2, startLine: 5, endLine: 7, body: 'there' },
@@ -368,15 +368,15 @@ describe('toSubmissionAnnotationInputs', () => {
   });
 
   it('carries track through only when present', () => {
-    const withTrack: Annotation = { id: 'a', range: { start: 1, end: 1 }, body: 'x', origin: 'student', track: 'cx' };
+    const withTrack: Annotation = { id: 'a', range: { start: 1, end: 1 }, body: 'x', origin: 'learner', track: 'cx' };
     expect(toSubmissionAnnotationInputs([withTrack], 0)).toEqual([
       { blockIndex: 0, startLine: 1, endLine: 1, body: 'x', track: 'cx' },
     ]);
   });
 
-  it('drops author annotations — only student work is ever saved', () => {
+  it('drops author annotations — only learner work is ever saved', () => {
     const author: Annotation = { id: 'author-0', range: { start: 1, end: 1 }, body: 'theirs', origin: 'author' };
-    expect(toSubmissionAnnotationInputs([author, student('a', 2, 2)], 0)).toEqual([
+    expect(toSubmissionAnnotationInputs([author, learner('a', 2, 2)], 0)).toEqual([
       { blockIndex: 0, startLine: 2, endLine: 2, body: 'note' },
     ]);
   });
@@ -414,7 +414,7 @@ describe('fromSubmissionAnnotations', () => {
         id: 'ann-2',
         range: { start: 4, end: 5 },
         body: 'second block',
-        origin: 'student',
+        origin: 'learner',
         track: 'cx',
         createdAt: '2026-01-02T00:00:00Z',
       },
@@ -431,7 +431,7 @@ describe('fromSubmissionAnnotations', () => {
         id: 'ann-1',
         range: { start: 2, end: 2 },
         body: 'first block',
-        origin: 'student',
+        origin: 'learner',
         createdAt: '2026-01-01T00:00:00Z',
       },
     ]);
@@ -439,17 +439,17 @@ describe('fromSubmissionAnnotations', () => {
 });
 
 describe('addAnnotation with an explicit origin/parentId/pending (grading)', () => {
-  it('defaults to a student, non-reply, persisted annotation', () => {
+  it('defaults to a learner, non-reply, persisted annotation', () => {
     const next = addAnnotation([], { id: 'a', range: { start: 1, end: 1 }, body: 'hi' });
-    expect(next).toEqual([{ id: 'a', range: { start: 1, end: 1 }, body: 'hi', origin: 'student' }]);
+    expect(next).toEqual([{ id: 'a', range: { start: 1, end: 1 }, body: 'hi', origin: 'learner' }]);
   });
 
-  it('adds a pending top-level teacher annotation flagging a missed line', () => {
+  it('adds a pending top-level grader annotation flagging a missed line', () => {
     const next = addAnnotation([], {
       id: 'local-1',
       range: { start: 4, end: 4 },
       body: 'You missed the off-by-one here.',
-      origin: 'teacher',
+      origin: 'grader',
       pending: true,
     });
     expect(next).toEqual([
@@ -457,7 +457,7 @@ describe('addAnnotation with an explicit origin/parentId/pending (grading)', () 
         id: 'local-1',
         range: { start: 4, end: 4 },
         body: 'You missed the off-by-one here.',
-        origin: 'teacher',
+        origin: 'grader',
         pending: true,
       },
     ]);
@@ -468,7 +468,7 @@ describe('addAnnotation with an explicit origin/parentId/pending (grading)', () 
       id: 'local-2',
       range: { start: 4, end: 4 },
       body: 'Good catch.',
-      origin: 'teacher',
+      origin: 'grader',
       parentId: 'ann-1',
       pending: true,
     });
@@ -478,16 +478,16 @@ describe('addAnnotation with an explicit origin/parentId/pending (grading)', () 
 });
 
 describe('topLevelAnnotations / repliesByParent (design §9.4 threading)', () => {
-  const parent: Annotation = { id: 'ann-1', range: { start: 2, end: 2 }, body: 'why here?', origin: 'student' };
+  const parent: Annotation = { id: 'ann-1', range: { start: 2, end: 2 }, body: 'why here?', origin: 'learner' };
   const reply: Annotation = {
     id: 'ann-2',
     range: { start: 2, end: 2 },
     body: 'good question',
-    origin: 'teacher',
+    origin: 'grader',
     parentId: 'ann-1',
     createdAt: '2026-01-01T00:00:00Z',
   };
-  const flagged: Annotation = { id: 'ann-3', range: { start: 9, end: 9 }, body: 'missed this', origin: 'teacher' };
+  const flagged: Annotation = { id: 'ann-3', range: { start: 9, end: 9 }, body: 'missed this', origin: 'grader' };
 
   it('keeps only top-level annotations, dropping replies', () => {
     expect(topLevelAnnotations([parent, reply, flagged]).map((a) => a.id)).toEqual(['ann-1', 'ann-3']);
@@ -511,7 +511,7 @@ describe('fromGradedAnnotations', () => {
       body: 'why here?',
       track: null,
       parentId: null,
-      authorId: 'student-1',
+      authorId: 'learner-1',
       createdAt: '2026-01-01T00:00:00Z',
     },
     {
@@ -522,7 +522,7 @@ describe('fromGradedAnnotations', () => {
       body: 'good question',
       track: null,
       parentId: 'ann-1',
-      authorId: 'teacher-1',
+      authorId: 'grader-1',
       createdAt: '2026-01-02T00:00:00Z',
     },
     {
@@ -533,20 +533,20 @@ describe('fromGradedAnnotations', () => {
       body: 'missed this',
       track: 'cx',
       parentId: null,
-      authorId: 'teacher-1',
+      authorId: 'grader-1',
       createdAt: '2026-01-03T00:00:00Z',
     },
   ];
 
-  it('marks the submission owner as origin "student" and every other author as "teacher"', () => {
-    const converted = fromGradedAnnotations(wire, 0, 'student-1');
+  it('marks the submission owner as origin "learner" and every other author as "grader"', () => {
+    const converted = fromGradedAnnotations(wire, 0, 'learner-1');
     expect(converted).toEqual([
-      { id: 'ann-1', range: { start: 2, end: 2 }, body: 'why here?', origin: 'student', createdAt: '2026-01-01T00:00:00Z' },
+      { id: 'ann-1', range: { start: 2, end: 2 }, body: 'why here?', origin: 'learner', createdAt: '2026-01-01T00:00:00Z' },
       {
         id: 'ann-2',
         range: { start: 2, end: 2 },
         body: 'good question',
-        origin: 'teacher',
+        origin: 'grader',
         parentId: 'ann-1',
         createdAt: '2026-01-02T00:00:00Z',
       },
@@ -554,13 +554,13 @@ describe('fromGradedAnnotations', () => {
   });
 
   it('includes a reply via the same blockIndex filter that finds its parent, without re-deriving the anchor', () => {
-    const converted = fromGradedAnnotations(wire, 1, 'student-1');
+    const converted = fromGradedAnnotations(wire, 1, 'learner-1');
     expect(converted).toEqual([
       {
         id: 'ann-3',
         range: { start: 9, end: 9 },
         body: 'missed this',
-        origin: 'teacher',
+        origin: 'grader',
         track: 'cx',
         createdAt: '2026-01-03T00:00:00Z',
       },
@@ -570,12 +570,12 @@ describe('fromGradedAnnotations', () => {
 
 describe('toGradeAnnotationInputs', () => {
   it('sends only pending annotations — anything already persisted is left alone', () => {
-    const persisted: Annotation = { id: 'ann-1', range: { start: 2, end: 2 }, body: 'why here?', origin: 'student' };
+    const persisted: Annotation = { id: 'ann-1', range: { start: 2, end: 2 }, body: 'why here?', origin: 'learner' };
     const pendingFlag: Annotation = {
       id: 'local-1',
       range: { start: 9, end: 9 },
       body: 'missed this',
-      origin: 'teacher',
+      origin: 'grader',
       pending: true,
     };
     expect(toGradeAnnotationInputs([persisted, pendingFlag], 3)).toEqual([
@@ -588,7 +588,7 @@ describe('toGradeAnnotationInputs', () => {
       id: 'local-2',
       range: { start: 2, end: 2 },
       body: 'good catch',
-      origin: 'teacher',
+      origin: 'grader',
       parentId: 'ann-1',
       pending: true,
     };
@@ -600,7 +600,7 @@ describe('toGradeAnnotationInputs', () => {
       id: 'local-3',
       range: { start: 1, end: 1 },
       body: 'x',
-      origin: 'teacher',
+      origin: 'grader',
       track: 'cx',
       pending: true,
     };

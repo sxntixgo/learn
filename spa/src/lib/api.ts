@@ -22,9 +22,9 @@ import { AuthRequiredError, ForbiddenError, classifyStatus } from './api-errors'
 
 export type CourseSummary = components['schemas']['CourseSummary'];
 export type CourseDetail = components['schemas']['CourseDetail'];
-export type CourseManage = components['schemas']['CourseManage'];
 export type CourseManageSummary = components['schemas']['CourseManageSummary'];
-export type CourseVisibility = components['schemas']['CourseVisibility'];
+export type CourseOwner = components['schemas']['CourseOwner'];
+export type CoursePerson = components['schemas']['CoursePerson'];
 export type Enrolment = components['schemas']['Enrolment'];
 export type Lesson = components['schemas']['Lesson'];
 export type LessonSummary = components['schemas']['LessonSummary'];
@@ -68,18 +68,8 @@ export type ImportRunSummary = components['schemas']['ImportRunSummary'];
 export type ImportProgressEvent = components['schemas']['ImportProgressEvent'];
 export type ImportCounts = components['schemas']['ImportCounts'];
 export type AuthUser = components['schemas']['AuthUser'];
-export type Invite = components['schemas']['Invite'];
-export type InviteKind = components['schemas']['InviteKind'];
-export type InviteStatus = components['schemas']['InviteStatus'];
-export type InviteCreateRequest = components['schemas']['InviteCreateRequest'];
-export type IssuedInvite = components['schemas']['IssuedInvite'];
-export type RevokedInvite = components['schemas']['RevokedInvite'];
-export type InvitePreview = components['schemas']['InvitePreview'];
-export type InviteAcceptRequest = components['schemas']['InviteAcceptRequest'];
-export type InviteAcceptResult = components['schemas']['InviteAcceptResult'];
 export type AuditEntry = components['schemas']['AuditEntry'];
-export type AdminUser = components['schemas']['AdminUser'];
-export type RoleAssignRequest = components['schemas']['RoleAssignRequest'];
+export type AccountRequest = components['schemas']['AccountRequest'];
 export type SearchResults = components['schemas']['SearchResults'];
 export type SearchCourseGroup = components['schemas']['SearchCourseGroup'];
 export type SearchHit = components['schemas']['SearchHit'];
@@ -109,9 +99,8 @@ async function apiFetch(path: string, init: RequestInit = {}): Promise<Response>
   if (outcome === 'auth-required' || outcome === 'forbidden') {
     // Drain before throwing: the thrown error carries no Response, so this is
     // the last chance anyone gets to read this body — and an unread fetch
-    // response stays open in Chromium forever. The role probes behind Nav hit
-    // 403 on every student page load; with the body left unread those
-    // requests never finish and Playwright's `waitUntil: 'networkidle'`
+    // response stays open in Chromium forever. A request left
+    // unread never finishes and Playwright's `waitUntil: 'networkidle'`
     // (diagram.spec.ts) hangs for the life of the page.
     await res.text().catch(() => undefined);
     // ForbiddenError extends AuthRequiredError, so every `instanceof
@@ -160,138 +149,76 @@ export async function fetchSearch(q: string, limit?: number): Promise<SearchResu
   return (await res.json()) as SearchResults;
 }
 
-/**
- * Whether the actor can reach search at all — the root layout's answer to
- * "should Nav's Search destination render". Same shape as `fetchIsTeacher`/
- * `fetchCanInvite`: ask the API's own `search:query` floor (which carries
- * exactly `course:list`'s grant — student only) with a blank query, so this
- * probes the 403-or-not floor check in api-go/internal/search without
- * ever running a real query, and treat a refusal as "no" rather than
- * letting it propagate — the shell renders for every visitor.
- */
-export async function fetchCanSearch(): Promise<boolean> {
-  try {
-    await fetchSearch('');
-    return true;
-  } catch (err) {
-    if (err instanceof AuthRequiredError) return false;
-    throw err;
-  }
-}
+/** What a change answered: the new state, or why the API refused it. */
+export type Result<T> = { ok: true; value: T } | { ok: false; message: string };
 
-/**
- * Self-enrols the actor in a course (design §12). Returns null on a 403/404
- * — "not eligible right now" and "not found" are both states the caller
- * (the enrol button's Server Action) turns into a quiet, specific message
- * rather than a thrown error, since neither is exceptional from a reader's
- * point of view.
- */
-export async function enrolInCourse(courseSlug: string): Promise<Enrolment> {
-  const res = await rawFetch(`/api/v1/courses/${encodeURIComponent(courseSlug)}/enrolments`, {
-    method: 'POST',
-    cache: 'no-store',
+async function send<T>(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  body: unknown,
+  fallback: string
+): Promise<Result<T>> {
+  const res = await rawFetch(path, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
-  if (!res.ok) {
-    throw new Error(
-      await errorMessage(res, `Failed to enrol in course "${courseSlug}": ${res.status}`)
-    );
-  }
-  return (await res.json()) as Enrolment;
+  if (!res.ok) return { ok: false, message: await errorMessage(res, fallback) };
+  return { ok: true, value: (await res.json()) as T };
 }
 
-/** Un-enrols the actor from a course (design §12) — a soft withdrawal, not a hard delete. */
-export async function unenrolFromCourse(courseSlug: string): Promise<Enrolment> {
-  const res = await rawFetch(`/api/v1/courses/${encodeURIComponent(courseSlug)}/enrolments`, {
-    method: 'DELETE',
-    cache: 'no-store',
-  });
-  if (!res.ok) {
-    throw new Error(
-      await errorMessage(res, `Failed to un-enrol from course "${courseSlug}": ${res.status}`)
-    );
-  }
-  return (await res.json()) as Enrolment;
+const coursePath = (courseSlug: string) => `/api/v1/courses/${encodeURIComponent(courseSlug)}`;
+
+/** Takes a course somebody shared off the actor's own list. The progress stays for when it is shared again. */
+export function leaveCourse(courseSlug: string): Promise<Result<Enrolment>> {
+  return send(
+    'DELETE',
+    `${coursePath(courseSlug)}/enrolments`,
+    undefined,
+    'Could not leave this course.'
+  );
 }
 
-/**
- * Publishes/sets a course's visibility (Task C, design §12) — the owner's
- * or an admin's publish control. `can()` decides server-side; this is a
- * plain PATCH, not a re-implementation of that decision.
- */
-export async function setCourseVisibility(
-  courseSlug: string,
-  visibility: CourseVisibility
-): Promise<CourseManage> {
-  const res = await rawFetch(`/api/v1/courses/${encodeURIComponent(courseSlug)}`, {
-    method: 'PATCH',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ visibility }),
-  });
-  if (!res.ok) {
-    throw new Error(
-      await errorMessage(
-        res,
-        `Failed to update visibility for course "${courseSlug}": ${res.status}`
-      )
-    );
-  }
-  return (await res.json()) as CourseManage;
+/** Who a course is shared with, and how far each of them is. Its owner only. */
+export async function fetchCoursePeople(courseSlug: string): Promise<CoursePerson[]> {
+  const res = await apiFetch(`${coursePath(courseSlug)}/people`);
+  if (!res.ok) throw new Error(`Failed to fetch the people of "${courseSlug}": ${res.status}`);
+  return (await res.json()) as CoursePerson[];
 }
 
-/**
- * Every course this actor may manage (design §5/§12's admin/teacher
- * course-management screen): a teacher's own courses, or every course for
- * an admin. The door an admin otherwise has no way to reach — a
- * freshly-imported course lands `hidden` (migration 0008) with no owner
- * (migration 0007), so it is in neither the catalog (`course:list` is
- * student-only) nor any teacher's "own courses".
- *
- * `GET /api/v1/courses/manage` reports a denial as 404, not 403 — the same
- * "nothing to disclose" precedent `course:manage:read` follows (design
- * §12) — so this is NOT routed through `apiFetch`, which only knows how to
- * turn 401/403 into AuthRequiredError/ForbiddenError. A 404 here can only
- * ever mean "this actor has no manage power at all" (there is no single
- * course whose absence it could otherwise mean), so it is translated into
- * the same ForbiddenError `withAuthRedirect` already knows how to route:
- * to /no-access for a signed-in account, or to /login for a signed-out one
- * (the extra `fetchMeOrNull` call `withAuthRedirect` makes on a
- * ForbiddenError is what tells those two apart).
- */
+/** Shares a course with a username. It is on their list at once. */
+export function shareCourse(courseSlug: string, username: string): Promise<Result<CoursePerson[]>> {
+  return send(
+    'POST',
+    `${coursePath(courseSlug)}/people`,
+    { username },
+    'Could not share this course.'
+  );
+}
+
+/** Stops sharing a course with somebody. */
+export function unshareCourse(courseSlug: string, userId: string): Promise<Result<CoursePerson[]>> {
+  return send(
+    'DELETE',
+    `${coursePath(courseSlug)}/people/${encodeURIComponent(userId)}`,
+    undefined,
+    'Could not stop sharing.'
+  );
+}
+
+/** The courses the actor owns, and for an admin also the ones without an owner. */
 export async function fetchManageableCourses(): Promise<CourseManageSummary[]> {
   const res = await apiFetch('/api/v1/courses/manage');
-  if (res.status === 404) {
-    throw new ForbiddenError();
-  }
   if (!res.ok) {
     throw new Error(`Failed to fetch manageable courses: ${res.status}`);
   }
   return (await res.json()) as CourseManageSummary[];
 }
 
-/**
- * Transfers a course's ownership (design §12: admin-only override, gated by
- * `course:ownership:transfer`). Same PATCH `setCourseVisibility` already
- * uses, just the other field — the route refuses a request naming both
- * where the actor may only change one, so this and `setCourseVisibility`
- * stay two separate calls rather than one that sends both.
- */
-export async function setCourseOwner(courseSlug: string, ownerId: string): Promise<CourseManage> {
-  const res = await rawFetch(`/api/v1/courses/${encodeURIComponent(courseSlug)}`, {
-    method: 'PATCH',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ownerId }),
-  });
-  if (!res.ok) {
-    throw new Error(
-      await errorMessage(
-        res,
-        `Failed to transfer ownership of course "${courseSlug}": ${res.status}`
-      )
-    );
-  }
-  return (await res.json()) as CourseManage;
+/** Gives a course to somebody else, by username. */
+export function setCourseOwner(courseSlug: string, owner: string): Promise<Result<CourseOwner>> {
+  return send('PATCH', coursePath(courseSlug), { owner }, 'Could not change the owner.');
 }
 
 /**
@@ -361,15 +288,8 @@ export async function fetchMyDegrees(): Promise<DegreeProgress[]> {
 }
 
 /**
- * The actor's own enrolled courses, with progress — what the shell's rail
- * lists under `ENROLLED` (docs/design/2026-09-02-artboard-spec.md §6).
- *
- * REFUSAL IS "NOTHING TO LIST", NOT AN ERROR, same shape as
- * `fetchCanSearch`. `course:progress:read` is student-only and self-only
- * (api-go/internal/policy/can.go), so a teacher or an operator account gets a 403 —
- * and design §5.1 gives an operator no enrollments in the first place. The
- * shell renders on every page for every visitor, so a refusal here has to
- * turn into an empty rail section, never into a 500 on an admin screen.
+ * The courses in the sidebar, with progress: the actor's own and the ones shared with them.
+ * A refusal is an empty list: the shell renders for every visitor, signed in or not.
  */
 export async function fetchMyCourses(): Promise<EnrolledCourse[]> {
   try {
@@ -409,19 +329,13 @@ export async function fetchMe(): Promise<Me> {
 
 // =============================================================================
 // ACCOUNT EXPORT & DELETION (plan: "Account deletion and data export").
-// Granted to student and teacher, never admin — api-go/internal/policy/can.go's
-// `me:export`/`me:delete` rows: an admin account is instance infrastructure,
-// and self-deleting the last one would leave nobody able to administer it.
+// The API refuses to delete the only admin.
 // =============================================================================
 
 /**
  * The actor's own data export (the GET /me/export handler) — everything the
  * instance holds about the account, as one JSON document. Routed through
- * `apiFetch`: anonymous and admin both 403 from `me:export`, and that
- * becomes `AuthRequiredError` here like any other role-gated fetch — the
- * settings screen (app/settings/account/page.tsx) uses that, via
- * `fetchIsAdmin`, to decide whether to render the export/delete controls at
- * all, the same "ask the floor" idiom as `fetchIsTeacher`/`fetchCanInvite`.
+ * `apiFetch`: a signed-out visitor becomes an `AuthRequiredError`.
  *
  * The actual DOWNLOAD does not call this: a browser download has to be a
  * same-origin navigation (the CSP's `connect-src 'self'` and the API
@@ -444,7 +358,7 @@ export type DeleteAccountResult = { ok: true } | { ok: false; message: string };
  * Permanently deletes the actor's own account (api-go/internal/auth/me_routes.go).
  * Not routed through `apiFetch`: a 400 (missing or wrong `confirmHandle`) is
  * an ordinary outcome the delete form shows as a message WITHOUT redirecting
- * away — same posture as `createInvite`/`gradeSubmission` — not an auth
+ * away — same posture as `gradeSubmission` — not an auth
  * failure.
  *
  * On success the API's own response clears its session cookies; the
@@ -573,174 +487,6 @@ export async function fetchImportRuns(limit?: number): Promise<ImportRunSummary[
   return (await res.json()) as ImportRunSummary[];
 }
 
-// =============================================================================
-// INVITATIONS AND ADMINISTRATION (design §12, §5).
-//
-// The list, the roster and the audit log go through `apiFetch`, so a
-// student who types /invites into the address bar meets the same
-// AuthRequiredError redirect every other role-gated page uses. The three
-// MUTATIONS do not: "your budget is 0", "you do not own that course" and
-// "that invitation was already accepted" are ordinary outcomes the form
-// must show WITHOUT throwing away what the issuer typed — the same reason
-// gradeSubmission and saveSubmissionDraft bypass it.
-// =============================================================================
-
-/**
- * Every invite for an admin; a teacher's own for a teacher (design §12:
- * "admins get a screen listing every invite with issuer and status").
- * Expired invites are refunded by the API in passing.
- */
-export async function fetchInvites(limit?: number): Promise<Invite[]> {
-  const query = limit !== undefined ? `?limit=${encodeURIComponent(String(limit))}` : '';
-  const res = await apiFetch(`/api/v1/invites${query}`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch invitations: ${res.status}`);
-  }
-  return (await res.json()) as Invite[];
-}
-
-/**
- * Whether this actor may see the invitations screen at all — the layout's
- * answer to "should Nav's Invitations destination render". Same shape as
- * `fetchIsTeacher`: ask the API's own `invite:list` floor and treat a
- * refusal as "no", never as an error, because the shell renders for
- * everybody.
- */
-export async function fetchCanInvite(): Promise<boolean> {
-  try {
-    await fetchInvites(1);
-    return true;
-  } catch (err) {
-    if (err instanceof AuthRequiredError) return false;
-    throw err;
-  }
-}
-
-export type IssueInviteResult = { ok: true; issued: IssuedInvite } | { ok: false; message: string };
-
-/** Issues one invitation. The token comes back exactly once, in `issued.token`. */
-export async function createInvite(body: InviteCreateRequest): Promise<IssueInviteResult> {
-  const res = await rawFetch(`/api/v1/invites`, {
-    method: 'POST',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    return {
-      ok: false,
-      message: await errorMessage(res, `Could not issue that invitation: ${res.status}`),
-    };
-  }
-  return { ok: true, issued: (await res.json()) as IssuedInvite };
-}
-
-export type RevokeInviteResult =
-  { ok: true; revoked: RevokedInvite } | { ok: false; message: string };
-
-/** Revokes an invitation, returning its unit of budget if it took one (design §12). */
-export async function revokeInvite(inviteId: string): Promise<RevokeInviteResult> {
-  const res = await rawFetch(`/api/v1/invites/${encodeURIComponent(inviteId)}/revoke`, {
-    method: 'POST',
-    cache: 'no-store',
-  });
-  if (!res.ok) {
-    return {
-      ok: false,
-      message: await errorMessage(res, `Could not revoke that invitation: ${res.status}`),
-    };
-  }
-  return { ok: true, revoked: (await res.json()) as RevokedInvite };
-}
-
-/**
- * What a link is for, before anyone accepts it. Unauthenticated by design
- * (the token is the credential), so this is NOT routed through `apiFetch`:
- * a dead link answers 410 and the accept page says so, rather than
- * bouncing a signed-out invitee to /login.
- */
-export async function previewInvite(
-  secret: { kind: 'link'; token: string } | { kind: 'claim'; token: string }
-): Promise<InvitePreview | null> {
-  // HEADERS, never a query string: the API logs `req.url`, so a token there
-  // landed in the container log in plaintext (the old Node API's log redaction).
-  //
-  // `link` SPENDS the invitation. The API consumes the URL token and returns
-  // a short-lived `claimToken` in the body, which the caller must store
-  // somewhere that is not a URL — web puts it in an httpOnly cookie. `claim`
-  // re-reads the same invitation without spending anything, which is what
-  // makes a page reload (and the "sign in, then come back" path) work.
-  const res = await rawFetch(`/api/v1/invites/lookup`, {
-    cache: 'no-store',
-    headers: {
-      [secret.kind === 'link' ? 'X-Invite-Token' : 'X-Invite-Claim']: secret.token,
-    },
-  });
-  if (res.status === 410 || res.status === 400) {
-    return null;
-  }
-  if (!res.ok) {
-    throw new Error(`Failed to look up that invitation: ${res.status}`);
-  }
-  return (await res.json()) as InvitePreview;
-}
-
-export type AcceptInviteResult =
-  { ok: true; result: InviteAcceptResult } | { ok: false; message: string };
-
-/**
- * Accepts an invitation: registers the account and enrols it where a course
- * is attached, in one call (design §12). No session comes back — acceptance
- * is not a login — so the accept page signs the new account in afterwards
- * with the credentials it just set, which is what makes it one flow.
- */
-export async function acceptInvite(body: InviteAcceptRequest): Promise<AcceptInviteResult> {
-  const res = await rawFetch(`/api/v1/invites/accept`, {
-    method: 'POST',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    return {
-      ok: false,
-      message: await errorMessage(res, `Could not accept that invitation: ${res.status}`),
-    };
-  }
-  return { ok: true, result: (await res.json()) as InviteAcceptResult };
-}
-
-/**
- * The invitation behind this browser's claim cookie (learn_invite, HttpOnly,
- * Path=/invite). Page script cannot read the claim, so the Go server attaches
- * it: api-go/internal/webui/invite_claim.go. null = no invitation in progress.
- */
-export async function previewInviteClaim(): Promise<InvitePreview | null> {
-  const res = await rawFetch(`/invite/claim/lookup`, { cache: 'no-store' });
-  if (res.status === 410 || res.status === 400) return null;
-  if (!res.ok) throw new Error(`Failed to look up the invitation: ${res.status}`);
-  return (await res.json()) as InvitePreview;
-}
-
-/** Accepts the invitation behind the claim cookie; the server supplies the claim and clears it on success. */
-export async function acceptInviteClaim(
-  body: Omit<InviteAcceptRequest, 'token' | 'claimToken'>
-): Promise<AcceptInviteResult> {
-  const res = await rawFetch(`/invite/claim/accept`, {
-    method: 'POST',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    return {
-      ok: false,
-      message: await errorMessage(res, `Could not accept that invitation: ${res.status}`),
-    };
-  }
-  return { ok: true, result: (await res.json()) as InviteAcceptResult };
-}
-
 /** The audit log, newest first (design §12), optionally filtered to one action. */
 export async function fetchAuditLog(
   options: { limit?: number; action?: string } = {}
@@ -756,85 +502,15 @@ export async function fetchAuditLog(
   return (await res.json()) as AuditEntry[];
 }
 
-/** Every account with its roles and invite budget — the roster the two admin mutations act on. */
-export async function fetchAdminUsers(limit?: number): Promise<AdminUser[]> {
-  const query = limit !== undefined ? `?limit=${encodeURIComponent(String(limit))}` : '';
-  const res = await apiFetch(`/api/v1/admin/users${query}`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch accounts: ${res.status}`);
-  }
-  return (await res.json()) as AdminUser[];
-}
-
-/**
- * Whether this actor holds the operator role (design §5.1) — the shell's
- * answer to "should Nav's Admin destination render". Asked the same way as
- * `fetchIsTeacher` and `fetchCanInvite`: put the API's own `user:list`
- * floor, an admin-only cell of the §5 matrix, and treat a refusal as "no".
- */
-export async function fetchIsAdmin(): Promise<boolean> {
-  try {
-    await fetchAdminUsers(1);
-    return true;
-  } catch (err) {
-    if (err instanceof AuthRequiredError) return false;
-    throw err;
-  }
-}
-
-export type AdminUserResult = { ok: true; user: AdminUser } | { ok: false; message: string };
-
-async function adminUserMutation(
-  path: string,
-  body: unknown,
-  fallback: string
-): Promise<AdminUserResult> {
-  const res = await rawFetch(`${path}`, {
-    method: 'POST',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    return { ok: false, message: await errorMessage(res, `${fallback}: ${res.status}`) };
-  }
-  return { ok: true, user: (await res.json()) as AdminUser };
-}
-
-/**
- * Grants or revokes one role (design §5). A 409 here is §5.1's exclusivity —
- * "admin is exclusive of student and teacher" — and the API's own sentence
- * explaining it is what the screen shows.
- */
-export async function setUserRole(
-  userId: string,
-  body: RoleAssignRequest
-): Promise<AdminUserResult> {
-  return adminUserMutation(
-    `/api/v1/admin/users/${encodeURIComponent(userId)}/roles`,
-    body,
-    'Could not change that role'
-  );
-}
-
-/** Sets an account's platform-invite budget to an absolute number (design §12). */
-export async function setInviteBudget(userId: string, budget: number): Promise<AdminUserResult> {
-  return adminUserMutation(
-    `/api/v1/admin/users/${encodeURIComponent(userId)}/invite-budget`,
-    { budget },
-    'Could not set that budget'
-  );
-}
-
 // =============================================================================
 // IN-APP SSO SETTINGS (gokit ssoconfig, api-go/internal/auth/adminsso.go).
 //
 // The read goes through `apiFetch` like every admin screen: a signed-out
-// visitor or a student who types /settings/sso meets the shell's own redirect.
+// visitor or somebody who is no admin and types /settings/sso meets the shell's own redirect.
 // The two WRITES do not — "this instance configures SSO by environment",
 // "the issuer answers no discovery" and "that client_secret is empty" are
 // ordinary outcomes the form shows without discarding what the admin typed,
-// same bypass as the invite and role mutations above.
+// the same reason `gradeSubmission` bypasses it.
 // =============================================================================
 
 export type SsoSettings = components['schemas']['SsoSettingsView'];
@@ -1083,19 +759,11 @@ export async function submitSubmission(
 }
 
 // =============================================================================
-// GRADING (design §9.4, Phase 9). Everything below is the TEACHER'S half of
+// GRADING (design §9.4, Phase 9). Everything below is the OWNER'S half of
 // the submissions API — routes/submissions.ts's grading section.
 // =============================================================================
 
-/**
- * Every submission awaiting review across courses the actor owns (design
- * §9.4), oldest first. Routed through `apiFetch` like every other
- * route-guarded page fetch (Task B): a signed-out visitor or a student gets
- * 403 from `submission:queue:read`, and that becomes `AuthRequiredError`
- * here exactly like a 403 anywhere else in this client — the /grading page
- * redirects to sign-in on it via `withAuthRedirect`, and the root layout
- * (`fetchIsTeacher` below) instead treats it as "not a teacher".
- */
+/** Every submission waiting for a grade in the actor's own courses (design §9.4), oldest first. */
 export async function fetchGradingQueue(): Promise<GradingQueueItem[]> {
   const res = await apiFetch('/api/v1/grading/queue');
   if (!res.ok) {
@@ -1105,33 +773,13 @@ export async function fetchGradingQueue(): Promise<GradingQueueItem[]> {
 }
 
 /**
- * Whether the actor can reach the grading queue at all — the root layout's
- * answer to "should Nav's Grading destination render" (design §9.4: "do not
- * show it to students"). There is no `roles` field on Me to check directly
- * (web has no database access of its own, CLAUDE.md rule 1), so this asks
- * the API's own `submission:queue:read` role floor the same question
- * `fetchGradingQueue` does, and treats an auth failure as "no" rather than
- * letting it propagate — the shell renders for every visitor, signed in or
- * not, so it must never throw where a page's own data-loading would.
- */
-export async function fetchIsTeacher(): Promise<boolean> {
-  try {
-    await fetchGradingQueue();
-    return true;
-  } catch (err) {
-    if (err instanceof AuthRequiredError) return false;
-    throw err;
-  }
-}
-
-/**
- * A teacher's view of one student's submission (design §9.4). Same payload
- * `fetchSubmission` returns to the student themself, including
+ * The owner's view of one person's submission (design §9.4). Same payload
+ * `fetchSubmission` returns to the person themself, including
  * `rubricScores`. Routed through `apiFetch`: a course the actor does not
  * own answers 403 from `submission:grade`, which becomes `AuthRequiredError`
  * here — the grading page redirects to sign-in on it via
  * `withAuthRedirect`, the same treatment every other ownership-gated page in
- * this app already gives a 403 (e.g. `fetchCourse`). 404 means this student
+ * this app already gives a 403 (e.g. `fetchCourse`). 404 means this person
  * has no submission for this lesson — a real, common state (they haven't
  * done the exercise), not a failure — and becomes `null`.
  */
@@ -1158,7 +806,7 @@ export async function fetchSubmissionForGrading(
  * including a re-grade, moves `status` to `returned`. Not routed through
  * `apiFetch`: like `saveSubmissionDraft`, a refusal here (400 malformed
  * input or an incomplete rubric, 409 still a draft) is an ordinary outcome
- * the grading form shows as a message WITHOUT discarding what the teacher
+ * the grading form shows as a message WITHOUT discarding what the owner
  * typed, not an auth failure to redirect away from.
  */
 export async function gradeSubmission(
@@ -1232,6 +880,20 @@ export async function login(
     };
   }
   return { ok: false, message };
+}
+
+/** Whether somebody can register now. */
+export async function fetchRegistrationOpen(): Promise<boolean> {
+  const res = await rawFetch('/api/v1/auth/register');
+  if (!res.ok) return false;
+  return ((await res.json()) as components['schemas']['RegistrationState']).open;
+}
+
+/** Asks for an account. It cannot sign in until an admin accepts it. */
+export function register(
+  account: AccountRequest
+): Promise<Result<components['schemas']['RegistrationResult']>> {
+  return send('POST', '/api/v1/auth/register', account, 'Could not register.');
 }
 
 export type ChangePasswordResult =

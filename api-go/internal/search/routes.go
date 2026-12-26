@@ -29,9 +29,7 @@ const (
 	markEnd        = "\x02" // so escaping the finished snippet cannot confuse them with author text
 )
 
-// searchSQL is SEARCH_SQL from query.ts verbatim, VISIBLE_COURSE_PREDICATE
-// inlined. $2 is the actor id; the predicate mirrors STUDENT_VISIBLE_OR_OWN
-// line for line — owner first, independent of visibility.
+// searchSQL looks only in the courses the actor ($2) can read.
 const searchSQL = `
   with q as (select websearch_to_tsquery('english', $1) as query)
   select c.slug  as course_slug,
@@ -51,7 +49,7 @@ const searchSQL = `
    where l.search_vector @@ q.query
      and l.archived_at is null
      and m.archived_at is null
-     and (c.owner_id = $2 or c.visibility in ('open', 'restricted'))
+     and c.id in (select course_id from readable_courses where user_id = $2)
    order by ts_rank(l.search_vector, q.query) desc, l.title asc, l.slug asc
    limit $3
 `

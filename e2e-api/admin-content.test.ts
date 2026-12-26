@@ -18,11 +18,9 @@ import {
 import { startApiServer, uniqueSuffix, type ApiHandle } from './lib/server.ts';
 
 // The /admin content routes: badge CRUD + YAML export, the degree screen, and
-// the import-run history/stream. Two policy families live here — badges and
-// degrees are ADMIN-ONLY in can(), but the two repo actions ('repo:import',
-// 'import:history:read') also allow teachers, and POST /admin/imports is the
-// one admin route that validates its body BEFORE asking can(). Pinning both
-// families, plus the exact serialization of every list here (the web tables
+// the import-run history/stream. Badges and
+// degrees are ADMIN-ONLY in can(); importing is for everybody who is signed in.
+// Pinned here: the exact serialization of every list here (the web tables
 // render these key orders) and what a refused clone leaves in import_runs.
 
 const dbUrl = () => inject('CONTRACT_DB_URL');
@@ -58,7 +56,7 @@ afterAll(async () => {
 });
 
 async function adminClient(): Promise<ApiClient> {
-  const user = await createUser(db, { roles: ['admin'], displayName: 'Content Admin' });
+  const user = await createUser(db, { role: 'admin', displayName: 'Content Admin' });
   const client = createClient(url);
   const res = await login(client, user.email, user.password);
   if (res.status !== 200)
@@ -89,13 +87,13 @@ type Body = Record<string, unknown>;
 
 // ---------------------------------------------------------------------------
 describe('policy on every /admin content route', () => {
-  it('refuses anonymous/student/teacher with 403 BEFORE any lookup or validation', async () => {
+  it('refuses anonymous callers and users with 403 BEFORE any lookup or validation', async () => {
     // Nonexistent slugs everywhere: a 404 would mean the row lookup ran first.
     const missing = `no-such-badge-${uniqueSuffix()}`;
-    for (const roles of [undefined, ['student'], ['teacher']] as const) {
+    for (const role of [undefined, 'user'] as const) {
       const client = createClient(url);
-      if (roles) {
-        const user = await createUser(db, { roles });
+      if (role) {
+        const user = await createUser(db, { role });
         expect((await login(client, user.email, user.password)).status).toBe(200);
       }
       const calls = [
@@ -125,22 +123,25 @@ describe('policy on every /admin content route', () => {
     expect(rows[0]!.n).toBe(0);
   });
 
-  it('lets a TEACHER through the two repo actions the badge routes refuse', async () => {
-    // 'repo:import' and 'import:history:read' allow teachers (can.ts) — so
-    // GET /admin/import-runs answers an admin's list to a teacher too, while
-    // GET /admin/badges above refused the same caller. Pinning the split.
-    const teacher = await createUser(db, { roles: ['teacher'] });
+  it('shows everybody the imports they started, and only those', async () => {
+    const user = await createUser(db);
     const client = createClient(url);
-    expect((await login(client, teacher.email, teacher.password)).status).toBe(200);
+    expect((await login(client, user.email, user.password)).status).toBe(200);
+    const run = async (startedBy: string | null) => {
+      const { rows } = await db.query<{ id: string }>(
+        `insert into import_runs (status, started_by) values ('failed', $1) returning id`, [startedBy]);
+      importRunIds.push(rows[0]!.id);
+      return rows[0]!.id;
+    };
+    const other = await createUser(db);
+    const [mine, theirs, nobodys] = [await run(user.id), await run(other.id), await run(null)];
 
-    const runs = await client.get('/api/v1/admin/import-runs');
-    expect(runs.status).toBe(200);
-    expect(Array.isArray(runs.json)).toBe(true);
-
-    const badges = await client.get('/api/v1/admin/badges');
-    expect(badges.status).toBe(403);
-
-    await deleteUser(teacher.id);
+    const ids = async (c: ApiClient) =>
+      ((await c.get('/api/v1/admin/import-runs?limit=100')).json as Body[]).map((r) => r.id);
+    expect(await ids(client)).toEqual([mine]);
+    const admins = await ids(await adminClient());
+    expect(admins).toContain(nobodys); // from the command line, or before runs had a name on them
+    expect(admins).not.toContain(theirs);
   });
 });
 
@@ -398,7 +399,7 @@ describe('DELETE /api/v1/admin/badges/:slug', () => {
     const slug = `awarded-${uniqueSuffix()}`;
     badgeSlugs.push(slug);
     const badge = await createBadge(db, { slug, criteria: CRITERIA });
-    const learner = await createUser(db, { roles: ['student'] });
+    const learner = await createUser(db);
     await awardBadge(db, learner.id, badge.id);
 
     const res = await client.del(`/api/v1/admin/badges/${slug}`);
@@ -507,7 +508,7 @@ describe('GET /api/v1/admin/degrees', () => {
     const repoId = await insertRepo(repoUrl);
     await db.query('update degrees set repo_id = $2 where id = $1', [zzzRow.id, repoId]);
 
-    const learner = await createUser(db, { roles: ['student'] });
+    const learner = await createUser(db);
     await awardDegree(db, learner.id, zzzRow.id); // user_degrees is what awardCount counts
 
     const res = await client.get('/api/v1/admin/degrees');
@@ -644,7 +645,7 @@ describe('POST /api/v1/admin/imports', () => {
   it('refuses unauthorized callers BEFORE any validation — like every other admin route', async () => {
     // The url/ref checks run only after the actor has been authorized, so an
     // anonymous caller with a bad body gets the policy 403, not a validation
-    // 400. (admin-people routes always had this order; imports now matches.)
+    // 400.
     const anon = createClient(url);
     for (const body of [
       {},
@@ -656,16 +657,6 @@ describe('POST /api/v1/admin/imports', () => {
       expect(res.status).toBe(403);
       expect(res.json).toEqual({ message: 'Forbidden' });
     }
-
-    // And a student with a valid body is refused before any clone starts.
-    const student = await createUser(db, { roles: ['student'] });
-    const studentClient = createClient(url);
-    expect((await login(studentClient, student.email, student.password)).status).toBe(200);
-    const refused = await studentClient.post('/api/v1/admin/imports', {
-      url: `file:///nonexistent-${uniqueSuffix()}.git`,
-    });
-    expect(refused.status).toBe(403);
-    await deleteUser(student.id);
   });
 
   it('streams cloning → failed over ndjson for a file:// URL and records the run row', async () => {

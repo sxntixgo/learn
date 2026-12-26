@@ -23,6 +23,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/sxntixgo/learn/api-go/internal/policy"
 )
 
 // ImportCounts mirrors EntityCounts in import.ts: per-entity outcome of one
@@ -50,9 +52,11 @@ type ImportEntityCounts struct {
 
 // ImportOptions mirrors import.ts's ImportOptions. Nil means null: a local
 // directory import records neither a commit nor a content_repos row.
+// By is who imports, nil for the command line, which may write any course.
 type ImportOptions struct {
 	Commit *string
 	RepoID *string
+	By     *policy.Actor
 }
 
 // ImportResult mirrors the resolved value of importCourse().
@@ -80,7 +84,7 @@ const advisoryLockClass = 727_284_914
 // would be a record of successes only. A bookkeeping failure never masks the
 // import failure; the run then honestly stays 'running'.
 func ImportCourse(ctx context.Context, conn *pgx.Conn, course LoadedCourse, opts ImportOptions) (ImportResult, error) {
-	importRunID, err := startImportRun(ctx, conn, course.Slug, opts.RepoID, opts.Commit)
+	importRunID, err := startImportRun(ctx, conn, course.Slug, opts)
 	if err != nil {
 		return ImportResult{}, err
 	}
@@ -90,7 +94,7 @@ func ImportCourse(ctx context.Context, conn *pgx.Conn, course LoadedCourse, opts
 		counts   ImportEntityCounts
 	}
 	res, err := withTransaction(ctx, conn, func(tx pgx.Tx) (written, error) {
-		id, counts, err := writeCourse(ctx, tx, course, opts.RepoID, opts.Commit)
+		id, counts, err := writeCourse(ctx, tx, course, opts)
 		return written{id, counts}, err
 	})
 	courseID, counts := res.courseID, res.counts
@@ -119,15 +123,22 @@ func ImportCourse(ctx context.Context, conn *pgx.Conn, course LoadedCourse, opts
 // startImportRun opens the import_runs row OUTSIDE the course transaction
 // (import.ts's full rationale: a first import that fails rolls its courses row
 // back too, so the log keys on course_slug and must survive rollback).
-func startImportRun(ctx context.Context, conn *pgx.Conn, slug string, repoID, commit *string) (string, error) {
+func startImportRun(ctx context.Context, conn *pgx.Conn, slug string, opts ImportOptions) (string, error) {
 	var id string
 	err := conn.QueryRow(ctx,
-		`insert into import_runs (repo_id, course_slug, commit_sha, status)
-     values ($1, $2, $3, 'running')
+		`insert into import_runs (repo_id, course_slug, commit_sha, status, started_by)
+     values ($1, $2, $3, 'running', $4)
      returning id`,
-		repoID, slug, commit,
+		opts.RepoID, slug, opts.Commit, actorID(opts.By),
 	).Scan(&id)
 	return id, err
+}
+
+func actorID(by *policy.Actor) *string {
+	if by == nil {
+		return nil
+	}
+	return &by.ID
 }
 
 func finishImportRun(ctx context.Context, conn *pgx.Conn, id, status string, log any) error {
@@ -327,7 +338,7 @@ func planCourse(course LoadedCourse) ([]plannedModule, error) {
 // Writing (all of this runs inside the one transaction)
 // ---------------------------------------------------------------------------
 
-func writeCourse(ctx context.Context, tx pgx.Tx, course LoadedCourse, repoID, commit *string) (string, ImportEntityCounts, error) {
+func writeCourse(ctx context.Context, tx pgx.Tx, course LoadedCourse, opts ImportOptions) (string, ImportEntityCounts, error) {
 	planned, err := planCourse(course)
 	if err != nil {
 		return "", ImportEntityCounts{}, err
@@ -342,7 +353,7 @@ func writeCourse(ctx context.Context, tx pgx.Tx, course LoadedCourse, repoID, co
 
 	var counts ImportEntityCounts
 
-	courseID, err := upsertCourse(ctx, tx, course, repoID, commit, &counts.Courses)
+	courseID, err := upsertCourse(ctx, tx, course, opts, &counts.Courses)
 	if err != nil {
 		return "", counts, err
 	}
@@ -411,10 +422,10 @@ func writeCourse(ctx context.Context, tx pgx.Tx, course LoadedCourse, repoID, co
 	// Progression definitions last: a badge may scope itself to this course, so
 	// the course row must exist first (design §9.3). Same transaction — a
 	// refused badge rolls the whole course import back.
-	if err := upsertDegrees(ctx, tx, entriesOf(course.Degrees), repoID, &counts.Degrees); err != nil {
+	if err := upsertDegrees(ctx, tx, entriesOf(course.Degrees), opts, &counts.Degrees); err != nil {
 		return "", counts, err
 	}
-	if err := upsertBadges(ctx, tx, entriesOf(course.Badges), repoID, &counts.Badges); err != nil {
+	if err := upsertBadges(ctx, tx, entriesOf(course.Badges), opts, &counts.Badges); err != nil {
 		return "", counts, err
 	}
 
@@ -425,9 +436,10 @@ func upsertCourse(
 	ctx context.Context,
 	tx pgx.Tx,
 	course LoadedCourse,
-	repoID, commit *string,
+	opts ImportOptions,
 	counts *ImportCounts,
 ) (string, error) {
+	repoID, commit := opts.RepoID, opts.Commit
 	tags := manifestStrings(course.Tags) // course.tags ?? []
 	subtitle := jsStringOpt(course.Subtitle)
 	description := jsStringOpt(course.Description)
@@ -440,17 +452,18 @@ func upsertCourse(
 		rowTags     []string
 		rowCommit   *string
 		rowRepoID   *string
+		rowOwner    *string
 	)
 	err := tx.QueryRow(ctx,
-		`select id, title, subtitle, description, tags, imported_commit, repo_id from courses where slug = $1`,
+		`select id, title, subtitle, description, tags, imported_commit, repo_id, owner_id from courses where slug = $1`,
 		course.Slug,
-	).Scan(&id, &rowTitle, &rowSubtitle, &rowDesc, &rowTags, &rowCommit, &rowRepoID)
+	).Scan(&id, &rowTitle, &rowSubtitle, &rowDesc, &rowTags, &rowCommit, &rowRepoID, &rowOwner)
 	if err == pgx.ErrNoRows {
 		err := tx.QueryRow(ctx,
-			`insert into courses (repo_id, slug, title, subtitle, description, tags, imported_commit)
-       values ($1, $2, $3, $4, $5, $6, $7)
+			`insert into courses (repo_id, slug, title, subtitle, description, tags, imported_commit, owner_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
        returning id`,
-			repoID, course.Slug, course.Title, subtitle, description, tags, commit,
+			repoID, course.Slug, course.Title, subtitle, description, tags, commit, actorID(opts.By),
 		).Scan(&id)
 		if err != nil {
 			return "", err
@@ -460,6 +473,10 @@ func upsertCourse(
 	}
 	if err != nil {
 		return "", err
+	}
+
+	if opts.By != nil && !policy.Can(*opts.By, "course:sync", policy.Resource{Course: &policy.Course{OwnerID: rowOwner}}) {
+		return "", fmt.Errorf("course.yaml: there already is a course %q here, and it is not yours. Choose another slug.", course.Slug)
 	}
 
 	unchanged := rowTitle == course.Title &&
@@ -578,11 +595,26 @@ func upsertTracks(
 // Progression definitions (design §9.2, §9.3)
 // ---------------------------------------------------------------------------
 
+// mayRewrite: a definition belongs to the repository that declared it, so
+// nobody rewrites one of somebody else's through a repository of their own. One
+// without a repository came from the command line; an admin may take it over.
+func mayRewrite(opts ImportOptions, declaredBy *string) bool {
+	if opts.By == nil || strPtrEq(declaredBy, opts.RepoID) {
+		return true
+	}
+	return declaredBy == nil && opts.By.Role == policy.RoleAdmin
+}
+
+func takenBy(kind, slug string) error {
+	return fmt.Errorf("course.yaml: there already is a %s %q here, from another repository. Rename it.", kind, slug)
+}
+
 // upsertDegrees upserts the manifest's degrees on their global slug. A degree
 // names courses by SLUG, never by FK — a degree naming an unimported course is
 // written exactly as declared (design §8: a cross-repo reference never fails
 // an import). Disappeared degrees are left in place, not deleted.
-func upsertDegrees(ctx context.Context, tx pgx.Tx, degrees []any, repoID *string, counts *ImportCounts) error {
+func upsertDegrees(ctx context.Context, tx pgx.Tx, degrees []any, opts ImportOptions, counts *ImportCounts) error {
+	repoID := opts.RepoID
 	for _, d := range degrees {
 		degree, _ := d.(map[string]any)
 		slug := asString(degree["slug"])
@@ -638,6 +670,10 @@ func upsertDegrees(ctx context.Context, tx pgx.Tx, degrees []any, repoID *string
 			return err
 		}
 
+		if !mayRewrite(opts, rowRepoID) {
+			return takenBy("degree", slug)
+		}
+
 		unchanged := rowTitle == title &&
 			strPtrEq(rowDesc, description) &&
 			stringsEqual(rowRequired, requiredSlugs) &&
@@ -669,7 +705,8 @@ func upsertDegrees(ctx context.Context, tx pgx.Tx, degrees []any, repoID *string
 // to overwrite an admin-created one (design §9.3): thrown, not skipped — a skip
 // would leave repo, database and a successful-looking import disagreeing. The
 // throw aborts the transaction and lands on the import_runs row.
-func upsertBadges(ctx context.Context, tx pgx.Tx, badges []any, repoID *string, counts *ImportCounts) error {
+func upsertBadges(ctx context.Context, tx pgx.Tx, badges []any, opts ImportOptions, counts *ImportCounts) error {
+	repoID := opts.RepoID
 	for _, b := range badges {
 		badge, _ := b.(map[string]any)
 		slug := asString(badge["slug"])
@@ -741,6 +778,10 @@ func upsertBadges(ctx context.Context, tx pgx.Tx, badges []any, repoID *string, 
 		}
 		if err != nil {
 			return err
+		}
+
+		if !mayRewrite(opts, rowRepoID) {
+			return takenBy("badge", slug)
 		}
 
 		unchanged := strPtrEq(rowTitle, &title) &&

@@ -1,10 +1,5 @@
-// The port of seedE2eFixtures and every ensure*/issue*/clear* helper beside it
-// in the Node-era e2e-seed script. Each function's long WHY lives with its
-// counterpart there (and, for the identifiers, in e2e/fixtures.json); this
-// file keeps only what differs on this side of the port. Seed ORDER is part
-// of the contract — clearAccumulatedAccounts must run after the truncate that
-// empties activity_events and before the invites are re-issued — so it
-// mirrors seedE2eFixtures statement for statement rather than "roughly".
+// The rows behind the fixtures. The identifiers, and why each account exists,
+// are in e2e/fixtures.json and e2e/fixtures.ts.
 package e2eseed
 
 import (
@@ -12,14 +7,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/sxntixgo/learn/api-go/internal/content"
 	"github.com/sxntixgo/learn/api-go/internal/db"
-	"github.com/sxntixgo/learn/api-go/internal/invites"
 	"github.com/sxntixgo/learn/api-go/internal/password"
+	"github.com/sxntixgo/learn/api-go/internal/policy"
 )
 
 // devActorID is the uuid migration 0004 seeds as DEV_ACTOR — the one account
@@ -30,9 +24,8 @@ const devActorID = "00000000-0000-0000-0000-000000000001"
 // writes to e2e/.fixtures.json. Field order here IS that literal's key order
 // (deletableUser before avatarUser even though ensureAvatarUser runs first),
 // inherited from the retired Node seeder's object literal, whose manifest this
-// mirrors key for key. The nested shapes mirror the entry shapes there: {email,password} for the three
-// sign-in-only accounts, {email,password,handle} for the five the specs edit,
-// invite triples, and a11yInvite's lone acceptPath.
+// mirrors key for key. The nested shapes mirror the entry shapes there: {email,password} for the
+// sign-in-only accounts, {email,password,handle} for the ones the specs edit.
 type (
 	accountRef struct {
 		Email    string `json:"email"`
@@ -43,37 +36,26 @@ type (
 		Password string `json:"password"`
 		Handle   string `json:"handle"`
 	}
-	inviteRef struct {
-		Email      string `json:"email"`
-		Token      string `json:"token"`
-		AcceptPath string `json:"acceptPath"`
-	}
-	a11yInviteRef struct {
-		AcceptPath string `json:"acceptPath"`
-	}
 	exerciseRef struct {
 		CourseSlug    string `json:"courseSlug"`
 		LessonSlug    string `json:"lessonSlug"`
-		StudentUserID string `json:"studentUserId"`
+		LearnerUserID string `json:"learnerUserId"`
 	}
 	Manifest struct {
-		CourseSlug         string        `json:"courseSlug"`
-		LessonSlug         string        `json:"lessonSlug"`
-		UnownedCourseSlug  string        `json:"unownedCourseSlug"`
-		Invite             inviteRef     `json:"invite"`
-		ViewportUser       accountRef    `json:"viewportUser"`
-		AdminUser          accountRef    `json:"adminUser"`
-		TeacherUser        accountRef    `json:"teacherUser"`
-		A11yInvite         a11yInviteRef `json:"a11yInvite"`
-		BurnInvite         inviteRef     `json:"burnInvite"`
-		ExerciseSubmission exerciseRef   `json:"exerciseSubmission"`
-		DeletableUser      handleRef     `json:"deletableUser"`
-		AvatarUser         handleRef     `json:"avatarUser"`
-		PasswordUser       handleRef     `json:"passwordUser"`
-		PasswordAdmin      handleRef     `json:"passwordAdmin"`
-		SessionUser        handleRef     `json:"sessionUser"`
-		FeedUser           handleRef     `json:"feedUser"`
-		HomeUser           handleRef     `json:"homeUser"`
+		CourseSlug         string      `json:"courseSlug"`
+		LessonSlug         string      `json:"lessonSlug"`
+		UnownedCourseSlug  string      `json:"unownedCourseSlug"`
+		ViewportUser       accountRef  `json:"viewportUser"`
+		AdminUser          accountRef  `json:"adminUser"`
+		OwnerUser          accountRef  `json:"ownerUser"`
+		ExerciseSubmission exerciseRef `json:"exerciseSubmission"`
+		DeletableUser      handleRef   `json:"deletableUser"`
+		AvatarUser         handleRef   `json:"avatarUser"`
+		PasswordUser       handleRef   `json:"passwordUser"`
+		PasswordAdmin      handleRef   `json:"passwordAdmin"`
+		SessionUser        handleRef   `json:"sessionUser"`
+		FeedUser           handleRef   `json:"feedUser"`
+		HomeUser           handleRef   `json:"homeUser"`
 	}
 )
 
@@ -87,20 +69,14 @@ func clearAccumulatedAccounts(ctx context.Context, q db.Querier) error {
 	return err
 }
 
-func clearAccumulatedInvites(ctx context.Context, q db.Querier) error {
-	_, err := q.Exec(ctx, `delete from invites`)
-	return err
-}
-
 func ensureCourseModuleLesson(ctx context.Context, q db.Querier, f Fixtures) (courseID, courseSlug, lessonSlug string, err error) {
 	err = q.QueryRow(ctx, `
-    insert into courses (slug, title, subtitle, tags, visibility)
-    values ($1, $2, $3, $4, 'open')
+    insert into courses (slug, title, subtitle, tags)
+    values ($1, $2, $3, $4)
     on conflict (slug) do update set
       title = excluded.title,
       subtitle = excluded.subtitle,
-      tags = excluded.tags,
-      visibility = 'open'
+      tags = excluded.tags
     returning id, slug
     `, f.Course.Slug, f.Course.Title, f.Course.Subtitle, []string{f.Course.Tag}).Scan(&courseID, &courseSlug)
 	if err != nil {
@@ -176,15 +152,14 @@ func upsertLesson(ctx context.Context, q db.Querier, courseID, moduleID, lessonK
 	return parsed, lessonID, slug, nil
 }
 
-func ensureUnownedHiddenCourse(ctx context.Context, q db.Querier, f Fixtures) error {
+func ensureUnownedCourse(ctx context.Context, q db.Querier, f Fixtures) error {
 	_, err := q.Exec(ctx,
-		`insert into courses (slug, title, subtitle, tags, visibility, owner_id)
-     values ($1, $2, $3, $4, 'hidden', null)
+		`insert into courses (slug, title, subtitle, tags, owner_id)
+     values ($1, $2, $3, $4, null)
      on conflict (slug) do update set
        title = excluded.title,
        subtitle = excluded.subtitle,
        tags = excluded.tags,
-       visibility = 'hidden',
        owner_id = null`,
 		f.UnownedCourse.Slug, f.UnownedCourse.Title, f.UnownedCourse.Subtitle, []string{})
 	return err
@@ -198,56 +173,11 @@ func ensureDegree(ctx context.Context, q db.Querier, f Fixtures, courseSlug stri
 	return err
 }
 
-func ensureIssuer(ctx context.Context, q db.Querier, f Fixtures) (string, error) {
-	passwordHash, err := password.Hash(f.AdminPassword)
-	if err != nil {
-		return "", err
-	}
-	var issuerID string
-	err = q.QueryRow(ctx, `
-    insert into users (email, handle, display_name, password_hash, platform_invite_budget)
-    values ($1, $2, $3, $4, 0)
-    on conflict (email) do update set handle = excluded.handle, password_hash = excluded.password_hash
-    returning id
-    `, f.Issuer.Email, f.Issuer.Handle, f.Issuer.DisplayName, passwordHash).Scan(&issuerID)
-	if err != nil {
-		return "", fmt.Errorf("seeding fixture issuer: %w", err)
-	}
-	_, err = q.Exec(ctx,
-		`insert into user_roles (user_id, role) values ($1, 'admin') on conflict (user_id, role) do nothing`,
-		issuerID)
-	return issuerID, err
-}
-
-func ensureTeacherUser(ctx context.Context, q db.Querier, f Fixtures, courseSlug string) error {
-	passwordHash, err := password.Hash(f.TeacherUser.Password)
-	if err != nil {
-		return err
-	}
-	var teacherID string
-	err = q.QueryRow(ctx, `
-    insert into users (email, handle, password_hash, display_name)
-    values ($1, $2, $3, $4)
-    on conflict (email) do update set handle = excluded.handle, password_hash = excluded.password_hash
-    returning id
-    `, f.TeacherUser.Email, f.TeacherUser.Handle, passwordHash, f.TeacherUser.DisplayName).Scan(&teacherID)
-	if err != nil {
-		return fmt.Errorf("seeding fixture teacher: %w", err)
-	}
-	if _, err = q.Exec(ctx,
-		`insert into user_roles (user_id, role) values ($1, 'teacher') on conflict (user_id, role) do nothing`,
-		teacherID); err != nil {
-		return err
-	}
-	_, err = q.Exec(ctx, `update courses set owner_id = $2 where slug = $1`, courseSlug, teacherID)
-	return err
-}
-
-// resetInvitedAccount deletes the account at email through migration 0017's
+// resetAccount deletes the account at email through migration 0017's
 // app.erasing_user carve-out (the TS original explains why the append-only
 // activity_events trigger makes a plain DELETE fail on re-runs). One
 // transaction per account, exactly like the pool-client begin/commit there.
-func resetInvitedAccount(ctx context.Context, conn *pgxpool.Conn, email string) error {
+func resetAccount(ctx context.Context, conn *pgxpool.Conn, email string) error {
 	tx, err := conn.Begin(ctx)
 	if err != nil {
 		return err
@@ -282,25 +212,25 @@ func resetInvitedAccount(ctx context.Context, conn *pgxpool.Conn, email string) 
 	return tx.Commit(ctx)
 }
 
-// studentSpec names the ways the seven student fixtures differ; every one is
-// a shape the TS original spells out at its own call site. reset deletes any
-// leftover account first (the plain-insert accounts must start from nothing);
-// enroll/event/noindex are the dashboard, Home and avatar extras.
-type studentSpec struct {
+// accountSpec names the ways the fixture accounts differ. reset deletes a
+// leftover account first; shared puts the fixture course on their list;
+// event and noindex are the Home and avatar extras.
+type accountSpec struct {
+	role    string // "" is a user
 	reset   bool
-	enroll  bool
+	shared  bool
 	event   bool
 	noindex bool
 }
 
-// ensureStudent is the shared shape of ensureViewportUser/ensureDeletableUser/
-// ensureAvatarUser/ensureFeedUser/ensureHomeUser/ensureSessionUser: hashed
-// through the real password.Hash, 'student' role, optional enrollment/event/
-// noindex. Upsert-vs-plain-insert follows spec.reset exactly as in the TS
-// original (reset first ⇒ plain insert; never reset ⇒ upsert).
-func ensureStudent(ctx context.Context, conn *pgxpool.Conn, a Account, courseId string, spec studentSpec) (string, error) {
+// ensureAccount makes one fixture account with a real password hash. One that
+// is never reset is upserted.
+func ensureAccount(ctx context.Context, conn *pgxpool.Conn, a Account, courseID string, spec accountSpec) (string, error) {
+	if spec.role == "" {
+		spec.role = policy.RoleUser
+	}
 	if spec.reset {
-		if err := resetInvitedAccount(ctx, conn, a.Email); err != nil {
+		if err := resetAccount(ctx, conn, a.Email); err != nil {
 			return "", err
 		}
 	}
@@ -308,23 +238,18 @@ func ensureStudent(ctx context.Context, conn *pgxpool.Conn, a Account, courseId 
 	if err != nil {
 		return "", err
 	}
-	insert := `insert into users (email, handle, password_hash, display_name) values ($1, $2, $3, $4)`
-	roleSQL := `insert into user_roles (user_id, role) values ($1, 'student')`
-	if !spec.reset {
-		insert += ` on conflict (email) do update set handle = excluded.handle, password_hash = excluded.password_hash`
-		roleSQL += ` on conflict (user_id, role) do nothing`
-	}
-	var userId string
-	if err := conn.QueryRow(ctx, insert+` returning id`, a.Email, a.Handle, passwordHash, a.DisplayName).Scan(&userId); err != nil {
+	var userID string
+	if err := conn.QueryRow(ctx, `
+	    insert into users (email, handle, password_hash, display_name, role, profile_noindex)
+	    values ($1, $2, $3, $4, $5, $6)
+	    on conflict (email) do update set handle = excluded.handle, password_hash = excluded.password_hash
+	    returning id`, a.Email, a.Handle, passwordHash, a.DisplayName, spec.role, spec.noindex).Scan(&userID); err != nil {
 		return "", fmt.Errorf("seeding fixture account %s: %w", a.Email, err)
 	}
-	if _, err := conn.Exec(ctx, roleSQL, userId); err != nil {
-		return "", err
-	}
-	if spec.enroll {
+	if spec.shared {
 		if _, err := conn.Exec(ctx,
 			`insert into enrollments (user_id, course_id) values ($1, $2) on conflict (user_id, course_id) do nothing`,
-			userId, courseId); err != nil {
+			userID, courseID); err != nil {
 			return "", err
 		}
 	}
@@ -332,16 +257,11 @@ func ensureStudent(ctx context.Context, conn *pgxpool.Conn, a Account, courseId 
 		// Dated now() on purpose: the Home streak/week windows end today.
 		if _, err := conn.Exec(ctx,
 			`insert into activity_events (user_id, type, course_id, occurred_at) values ($1, 'course_enrolled', $2, now())`,
-			userId, courseId); err != nil {
+			userID, courseID); err != nil {
 			return "", err
 		}
 	}
-	if spec.noindex {
-		if _, err := conn.Exec(ctx, `update users set profile_noindex = true where id = $1`, userId); err != nil {
-			return "", err
-		}
-	}
-	return userId, nil
+	return userID, nil
 }
 
 // ensureExerciseSubmission ports the Phase 15 task 4 fixture: exercise module +
@@ -352,7 +272,7 @@ func ensureStudent(ctx context.Context, conn *pgxpool.Conn, a Account, courseId 
 // order differs from V8 insertion order, so this hash is self-consistent here
 // and matches the Node seeder's byte-for-byte nowhere (and must not: each row
 // agrees with its own snapshot). Nothing outside compares these hashes now.
-func ensureExerciseSubmission(ctx context.Context, q db.Querier, f Fixtures, courseID, studentUserID string) (string, error) {
+func ensureExerciseSubmission(ctx context.Context, q db.Querier, f Fixtures, courseID, learnerUserID string) (string, error) {
 	var moduleID string
 	err := q.QueryRow(ctx, `
     insert into modules (course_id, key, title, position)
@@ -387,60 +307,11 @@ func ensureExerciseSubmission(ctx context.Context, q db.Querier, f Fixtures, cou
       submitted_at = now(),
       returned_at = null,
       updated_at = now()
-    `, studentUserID, lessonID, snapshotJSON, snapshotHash)
+    `, learnerUserID, lessonID, snapshotJSON, snapshotHash)
 	if err != nil {
 		return "", fmt.Errorf("seeding exercise submission: %w", err)
 	}
 	return lessonSlug, nil
-}
-
-// ensurePasswordUsers resets the password spec's two accounts. They differ in
-// role (student/admin), so they keep their own loop rather than studentSpec.
-func ensurePasswordUsers(ctx context.Context, conn *pgxpool.Conn, f Fixtures) error {
-	for _, spec := range []struct {
-		a    Account
-		role string
-	}{{f.PasswordUser, "student"}, {f.PasswordAdmin, "admin"}} {
-		if err := resetInvitedAccount(ctx, conn, spec.a.Email); err != nil {
-			return err
-		}
-		passwordHash, err := password.Hash(spec.a.Password)
-		if err != nil {
-			return err
-		}
-		var userId string
-		err = conn.QueryRow(ctx,
-			`insert into users (email, handle, password_hash, display_name) values ($1, $2, $3, $4) returning id`,
-			spec.a.Email, spec.a.Handle, passwordHash, spec.a.DisplayName).Scan(&userId)
-		if err != nil {
-			return fmt.Errorf("seeding fixture account %s: %w", spec.a.Email, err)
-		}
-		if _, err := conn.Exec(ctx, `insert into user_roles (user_id, role) values ($1, $2)`, userId, spec.role); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func issueFreshPlatformInvite(ctx context.Context, conn *pgxpool.Conn, f Fixtures, issuerID, email string) (inviteRef, error) {
-	if err := resetInvitedAccount(ctx, conn, email); err != nil {
-		return inviteRef{}, err
-	}
-	if _, err := conn.Exec(ctx,
-		`update invites set revoked_at = now() where email = $1 and accepted_at is null and revoked_at is null`,
-		email); err != nil {
-		return inviteRef{}, err
-	}
-
-	token := invites.GenerateInviteToken()
-	expiresAt := time.Now().AddDate(0, 0, f.InviteTTLDays)
-	if _, err := conn.Exec(ctx, `
-    insert into invites (kind, issued_by, email, token_hash, course_id, expires_at, creates_account, budget_consumed)
-    values ('platform', $1, $2, $3, null, $4, true, false)
-    `, issuerID, email, invites.HashInviteToken(token), expiresAt); err != nil {
-		return inviteRef{}, err
-	}
-	return inviteRef{Email: email, Token: token, AcceptPath: "/invite/" + token}, nil
 }
 
 // Seed is seedE2eFixtures: every fixture the Playwright harness needs, safe to
@@ -459,62 +330,44 @@ func Seed(ctx context.Context, pool *db.Pool, f Fixtures) (*Manifest, error) {
 	if err := clearAccumulatedAccounts(ctx, conn); err != nil {
 		return nil, err
 	}
-	if err := clearAccumulatedInvites(ctx, conn); err != nil {
-		return nil, err
-	}
 	courseID, courseSlug, lessonSlug, err := ensureCourseModuleLesson(ctx, conn, f)
 	if err != nil {
 		return nil, err
 	}
-	if err := ensureUnownedHiddenCourse(ctx, conn, f); err != nil {
+	if err := ensureUnownedCourse(ctx, conn, f); err != nil {
 		return nil, err
 	}
 	if err := ensureDegree(ctx, conn, f, courseSlug); err != nil {
 		return nil, err
 	}
-	issuerID, err := ensureIssuer(ctx, conn, f)
-	if err != nil {
+	issuer := f.Issuer
+	issuer.Password = f.AdminPassword
+	ids := map[string]string{}
+	for _, one := range []struct {
+		account Account
+		spec    accountSpec
+	}{
+		{issuer, accountSpec{role: policy.RoleAdmin}},
+		{f.ViewportUser, accountSpec{shared: true}},
+		{f.OwnerUser, accountSpec{}},
+		{f.DeletableUser, accountSpec{reset: true}},
+		{f.AvatarUser, accountSpec{reset: true, noindex: true}},
+		{f.FeedUser, accountSpec{reset: true, shared: true}},
+		{f.HomeUser, accountSpec{reset: true, shared: true, event: true}},
+		{f.SessionUser, accountSpec{reset: true, shared: true}},
+		{f.PasswordUser, accountSpec{reset: true}},
+		{f.PasswordAdmin, accountSpec{role: policy.RoleAdmin, reset: true}},
+	} {
+		if ids[one.account.Email], err = ensureAccount(ctx, conn, one.account, courseID, one.spec); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := conn.Exec(ctx, `update courses set owner_id = $2 where id = $1`, courseID, ids[f.OwnerUser.Email]); err != nil {
 		return nil, err
 	}
-	invite, err := issueFreshPlatformInvite(ctx, conn, f, issuerID, f.InviteEmail)
-	if err != nil {
-		return nil, err
-	}
-	a11yInvite, err := issueFreshPlatformInvite(ctx, conn, f, issuerID, f.A11yInviteEmail)
-	if err != nil {
-		return nil, err
-	}
-	burnInvite, err := issueFreshPlatformInvite(ctx, conn, f, issuerID, f.BurnInviteEmail)
-	if err != nil {
-		return nil, err
-	}
-	viewportUserID, err := ensureStudent(ctx, conn, f.ViewportUser, "", studentSpec{})
-	if err != nil {
-		return nil, err
-	}
-	if err := ensureTeacherUser(ctx, conn, f, courseSlug); err != nil {
-		return nil, err
-	}
+	viewportUserID := ids[f.ViewportUser.Email]
 	exerciseLessonSlug, err := ensureExerciseSubmission(ctx, conn, f, courseID, viewportUserID)
 	if err != nil {
-		return nil, err
-	}
-	if _, err := ensureStudent(ctx, conn, f.DeletableUser, "", studentSpec{reset: true}); err != nil {
-		return nil, err
-	}
-	if _, err := ensureStudent(ctx, conn, f.AvatarUser, "", studentSpec{reset: true, noindex: true}); err != nil {
-		return nil, err
-	}
-	if _, err := ensureStudent(ctx, conn, f.FeedUser, courseID, studentSpec{reset: true, enroll: true}); err != nil {
-		return nil, err
-	}
-	if _, err := ensureStudent(ctx, conn, f.HomeUser, courseID, studentSpec{reset: true, enroll: true, event: true}); err != nil {
-		return nil, err
-	}
-	if _, err := ensureStudent(ctx, conn, f.SessionUser, courseID, studentSpec{reset: true, enroll: true}); err != nil {
-		return nil, err
-	}
-	if err := ensurePasswordUsers(ctx, conn, f); err != nil {
 		return nil, err
 	}
 
@@ -522,16 +375,13 @@ func Seed(ctx context.Context, pool *db.Pool, f Fixtures) (*Manifest, error) {
 		CourseSlug:        courseSlug,
 		LessonSlug:        lessonSlug,
 		UnownedCourseSlug: f.UnownedCourse.Slug,
-		Invite:            invite,
 		ViewportUser:      accountRef{Email: f.ViewportUser.Email, Password: f.ViewportUser.Password},
 		AdminUser:         accountRef{Email: f.Issuer.Email, Password: f.AdminPassword},
-		TeacherUser:       accountRef{Email: f.TeacherUser.Email, Password: f.TeacherUser.Password},
-		A11yInvite:        a11yInviteRef{AcceptPath: a11yInvite.AcceptPath},
-		BurnInvite:        burnInvite,
+		OwnerUser:         accountRef{Email: f.OwnerUser.Email, Password: f.OwnerUser.Password},
 		ExerciseSubmission: exerciseRef{
 			CourseSlug:    courseSlug,
 			LessonSlug:    exerciseLessonSlug,
-			StudentUserID: viewportUserID,
+			LearnerUserID: viewportUserID,
 		},
 		DeletableUser: handleRef{Email: f.DeletableUser.Email, Password: f.DeletableUser.Password, Handle: f.DeletableUser.Handle},
 		AvatarUser:    handleRef{Email: f.AvatarUser.Email, Password: f.AvatarUser.Password, Handle: f.AvatarUser.Handle},

@@ -11,7 +11,7 @@ describe('classifyStatus', () => {
   it('separates 401 from 403, because the remedy differs', () => {
     // They were one outcome, and it produced an infinite redirect: an admin
     // account signing in landed on the catalog, `course:list` 403'd because
-    // it is a student-only power (§5.1), the UI sent them to /login, /login
+    // it is a learner-only power (§5.1), the UI sent them to /login, /login
     // saw a valid session and sent them straight back.
     expect(classifyStatus(401)).toBe('auth-required');
     expect(classifyStatus(403)).toBe('forbidden');

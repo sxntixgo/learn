@@ -10,34 +10,28 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/sxntixgo/gokit/accounts"
 	"github.com/sxntixgo/gokit/rolemap"
 
 	"github.com/sxntixgo/learn/api-go/internal/db"
+	"github.com/sxntixgo/learn/api-go/internal/policy"
 )
 
-// learnRoles is the default groups → role mapping, strongest first.
-// LEARN_SSO_GROUPS overrides it, LEARN_SSO_GROUPS_CLAIM the claim name.
-var learnRoles = []rolemap.Rule{
-	{Group: "learn-admins", Role: "admin"},
-	{Group: "learn-teachers", Role: "teacher"},
-	{Group: "learn-users", Role: "student"},
-}
-
-// ssoRolesFromEnv builds the mapping; a malformed LEARN_SSO_GROUPS or a role
-// learn does not know stops the server at startup rather than refusing
-// everyone at sign-in.
+// ssoRolesFromEnv maps the provider's groups to a role: learn-admins and
+// learn-users, or what LEARN_SSO_GROUPS says (LEARN_SSO_GROUPS_CLAIM names the
+// claim). A malformed value or a role learn does not know stops the server at
+// startup rather than refusing everyone at sign-in.
 func ssoRolesFromEnv() rolemap.Map {
 	m, err := rolemap.FromEnv("learn", os.Getenv)
 	if err != nil {
 		log.Fatal(err)
 	}
 	if strings.TrimSpace(os.Getenv("LEARN_SSO_GROUPS")) == "" {
-		m.Rules = learnRoles
+		m.Rules = rolemap.Defaults("learn").Rules
 	}
 	for _, r := range m.Rules {
-		if !knownRoles[r.Role] {
-			log.Fatalf("LEARN_SSO_GROUPS: unknown role %q (want student, teacher or admin)", r.Role)
+		if r.Role != policy.RoleUser && r.Role != policy.RoleAdmin {
+			log.Fatalf("LEARN_SSO_GROUPS: unknown role %q (want user or admin)", r.Role)
 		}
 	}
 	return m
@@ -61,66 +55,53 @@ func handleBase(username string) string {
 }
 
 // ssoAccount returns the account an SSO sign-in lands on, creating it when no
-// account has this e-mail (membership in a learn group is the invitation).
-// Accounts SSO created get exactly the role the groups give, every time;
-// invited accounts are left as the app set them. All in one transaction so
-// the admin-is-exclusive constraint never sees a half-changed role set.
-func ssoAccount(ctx context.Context, pool *db.Pool, email, username, role string) (userID string, handle *string, created bool, err error) {
+// account has this e-mail address: being in a learn group is what lets
+// somebody in. An account SSO made gets the role its groups give, every time;
+// one made here keeps the role it has. Somebody who registered and still
+// waits did not prove the address is theirs, so that account gives way.
+func ssoAccount(ctx context.Context, pool *db.Pool, email, username, groupRole string) (userID string, handle *string, role string, status accounts.Status, created bool, err error) {
+	fail := func(err error) (string, *string, string, accounts.Status, bool, error) {
+		return "", nil, "", "", false, err
+	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return "", nil, false, err
+		return fail(err)
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // no-op after Commit
 
-	var managed bool
-	err = tx.QueryRow(ctx, `select id, handle, sso_managed from users where email = $1 for update`, email).
-		Scan(&userID, &handle, &managed)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		base := handleBase(username)
-		for n := 1; ; n++ {
-			h := base
-			if n > 1 {
-				h = fmt.Sprintf("%s-%d", base, n)
-			}
-			if n > 99 {
-				return "", nil, false, errors.New("sso: no free handle for " + base)
-			}
-			_, err = tx.Exec(ctx, `savepoint h`)
-			if err != nil {
-				return "", nil, false, err
-			}
-			err = tx.QueryRow(ctx,
-				`insert into users (email, handle, display_name, sso_managed) values ($1, $2, $3, true) returning id, handle`,
-				email, h, nullIfEmpty(strings.TrimSpace(username))).Scan(&userID, &handle)
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "users_handle_key" {
-				if _, err = tx.Exec(ctx, `rollback to savepoint h`); err != nil {
-					return "", nil, false, err
-				}
-				continue
-			}
-			if err != nil {
-				return "", nil, false, err
-			}
-			break
+	if _, err := tx.Exec(ctx, `delete from users where email = $1 and status = 'waiting'`, email); err != nil {
+		return fail(err)
+	}
+	err = tx.QueryRow(ctx,
+		`update users set role = case when sso_managed then $2 else role end where email = $1 returning id, handle, role, status`,
+		email, groupRole).Scan(&userID, &handle, &role, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		created, role, status = true, groupRole, accounts.Active
+		userID, handle, err = createSSOAccount(ctx, tx, email, username, groupRole)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	return userID, handle, role, status, created, tx.Commit(ctx)
+}
+
+// createSSOAccount gives a taken handle a number.
+func createSSOAccount(ctx context.Context, tx pgx.Tx, email, username, role string) (userID string, handle *string, err error) {
+	base := handleBase(username)
+	for n := 1; n <= 99; n++ {
+		h := base
+		if n > 1 {
+			h = fmt.Sprintf("%s-%d", base, n)
 		}
-		if _, err = tx.Exec(ctx, `insert into user_roles (user_id, role) values ($1, $2)`, userID, role); err != nil {
-			return "", nil, false, err
-		}
-		created = true
-	case err != nil:
-		return "", nil, false, err
-	case managed:
-		if _, err = tx.Exec(ctx, `delete from user_roles where user_id = $1 and role <> $2`, userID, role); err != nil {
-			return "", nil, false, err
-		}
-		if _, err = tx.Exec(ctx,
-			`insert into user_roles (user_id, role) values ($1, $2) on conflict (user_id, role) do nothing`, userID, role); err != nil {
-			return "", nil, false, err
+		err = tx.QueryRow(ctx,
+			`insert into users (email, handle, display_name, sso_managed, role) values ($1, $2, $3, true, $4)
+			 on conflict (handle) do nothing returning id, handle`,
+			email, h, nullIfEmpty(strings.TrimSpace(username)), role).Scan(&userID, &handle)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return userID, handle, err
 		}
 	}
-	return userID, handle, created, tx.Commit(ctx)
+	return "", nil, errors.New("sso: no free handle for " + base)
 }
 
 func nullIfEmpty(s string) *string {

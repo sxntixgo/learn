@@ -461,6 +461,30 @@ a.coursecard.dl-card {
   font-weight: 600;
   box-shadow: var(--shadow-selected);
 }
+.usernameform {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: start;
+}
+.usernameform > .dl-btn {
+  /* Beside the input: under the label's line, whatever the message below says. */
+  margin-top: calc(1lh + 6px);
+}
+.sharedwith {
+  margin-top: 12px;
+}
+.more {
+  margin-top: 16px;
+}
+.more > summary {
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 500;
+}
+.more[open] > summary {
+  margin-bottom: 8px;
+}
 .about {
   display: flex;
   flex-direction: column;
@@ -1086,14 +1110,6 @@ html[data-theme='dark'] .shiki span {
 }
 .dl-note code {
   font-size: 14px;
-}
-.invitelink {
-  display: block;
-  padding: 10px 12px;
-  border-radius: var(--radius-tag);
-  background: var(--surface);
-  overflow-wrap: anywhere;
-  user-select: all;
 }
 .tokens {
   display: grid;

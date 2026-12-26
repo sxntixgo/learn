@@ -33,9 +33,7 @@ function titled(slug: string, title: string): FixtureLessonOptions {
   return { slug, title, blocks: prose('generic filler text with no target word') };
 }
 
-async function studentClient() {
-  return loggedInUser(db, url(), { roles: ['student'] });
-}
+const learnerClient = (...taking: { id: string }[]) => loggedInUser(db, url(), { taking });
 
 /** Flatten a response body into `courseSlug/lessonSlug` members. */
 function members(body: unknown): string[] {
@@ -44,24 +42,18 @@ function members(body: unknown): string[] {
 }
 
 describe('GET /api/v1/search', () => {
-  it('refuses anonymous, admin and teacher-only callers with the floor 403 — before parsing anything', async () => {
+  it('refuses the anonymous caller with the floor 403 — before parsing anything', async () => {
     const anon = await createClient(url()).get('/api/v1/search?q=kaleidoscope');
     expect(anon.status).toBe(403);
     expect(anon.json).toEqual({ message: 'Forbidden' }); // never a hint of what search would do
 
-    for (const roles of [['admin'], ['teacher']]) {
-      const actor = await loggedInUser(db, url(), { roles });
-      const res = await actor.get('/api/v1/search?q=kaleidoscope');
-      expect(res.status).toBe(403); // search:query carries course:list's student-only grant
-    }
-
-    // Policy precedes query parsing: a student gets 200 from the SAME request.
-    const student = await studentClient();
-    expect((await student.get('/api/v1/search?q=kaleidoscope')).status).toBe(200);
+    // Policy precedes query parsing: anybody signed in gets 200 from the SAME request.
+    const somebody = await learnerClient();
+    expect((await somebody.get('/api/v1/search?q=kaleidoscope')).status).toBe(200);
   });
 
   it('answers an empty or missing q with no results, echoing what was typed', async () => {
-    const client = await studentClient();
+    const client = await learnerClient();
 
     // Blank is not an error and not "everything" — and the echo preserves
     // the exact string (whitespace included; only `trim()` decides emptiness).
@@ -92,7 +84,6 @@ describe('GET /api/v1/search', () => {
   it('finds lessons by prose and title, in the exact response shape', async () => {
     const s = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const course = await createCourse(db, {
-      visibility: 'open',
       slug: `sc-search-${s}`,
       title: `Search Course ${s}`,
       lessons: [
@@ -103,7 +94,7 @@ describe('GET /api/v1/search', () => {
       ],
     });
 
-    const client = await studentClient();
+    const client = await learnerClient(course);
     const res = await client.get('/api/v1/search?q=kaleidoscope');
     expect(res.status).toBe(200);
     const body = res.json as Record<string, unknown>;
@@ -133,8 +124,7 @@ describe('GET /api/v1/search', () => {
 
   it('escapes the snippet but keeps its own <mark> tags', async () => {
     const s = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    await createCourse(db, {
-      visibility: 'open',
+    const course = await createCourse(db, {
       slug: `esc-${s}`,
       lessons: [
         {
@@ -144,7 +134,7 @@ describe('GET /api/v1/search', () => {
       ],
     });
 
-    const client = await studentClient();
+    const client = await learnerClient(course);
     // The author's literal text arrives escaped — only our markers become tags.
     const res = await client.get('/api/v1/search?q=kaleidoscope');
     const hits = members(res.json);
@@ -165,19 +155,16 @@ describe('GET /api/v1/search', () => {
     expect((evil.json as { groups: unknown[] }).groups).toEqual([]);
   });
 
-  it('applies the visibility rule in SQL: hidden matches its owner only', async () => {
+  it('looks only in the courses the caller owns or takes', async () => {
     const s = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    const owner = await createUser(db, { roles: ['teacher', 'student'] }); // holds student too — and that is the point
+    const owner = await createUser(db);
     const hidden = await createCourse(db, { ownerId: owner.id, slug: `sh-${s}`, lessons: [{ slug: 'secret', blocks: prose('obsidian') }] });
-    const restricted = await createCourse(db, { visibility: 'restricted', slug: `sr-${s}`, lessons: [{ slug: 'gated', blocks: prose('obsidian') }] });
+    const shared = await createCourse(db, { slug: `sr-${s}`, lessons: [{ slug: 'gated', blocks: prose('obsidian') }] });
 
-    const stranger = await studentClient();
+    const stranger = await learnerClient(shared);
     expect(members((await stranger.get('/api/v1/search?q=obsidian')).json)).not.toContain(`${hidden.slug}/secret`);
-    // restricted is READABLE by any student (mirrors lesson:read), so it hits.
-    expect(members((await stranger.get('/api/v1/search?q=obsidian')).json)).toContain(`${restricted.slug}/gated`);
+    expect(members((await stranger.get('/api/v1/search?q=obsidian')).json)).toContain(`${shared.slug}/gated`);
 
-    // The owner sees their own hidden course even without enrolment — the
-    // SQL predicate checks ownership first, exactly like STUDENT_VISIBLE_OR_OWN.
     const ownerClient = createClient(url());
     const login = await ownerClient.post('/api/v1/auth/login', { email: owner.email, password: owner.password });
     expect(login.status).toBe(200);
@@ -187,7 +174,6 @@ describe('GET /api/v1/search', () => {
   it('drops archived lessons and archived modules — even mid-list, even for the owner', async () => {
     const s = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const course = await createCourse(db, {
-      visibility: 'open',
       slug: `arc-${s}`,
       lessons: [
         { slug: 'live', module: { key: 'm-live' }, blocks: prose('petrichor') },
@@ -197,20 +183,19 @@ describe('GET /api/v1/search', () => {
     });
     await db.query(`update modules set archived_at = now() where course_id = $1 and key = 'm-gone'`, [course.id]);
 
-    const client = await studentClient();
+    const client = await learnerClient(course);
     const hits = members((await client.get('/api/v1/search?q=petrichor')).json).filter((m) => m.startsWith(`${course.slug}/`));
     expect(hits).toEqual([`${course.slug}/live`]);
   });
 
   it('clamps limit: 0 becomes 1, negatives become 1, huge values cap at 50', async () => {
     const s = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    await createCourse(db, {
-      visibility: 'open',
+    const course = await createCourse(db, {
       slug: `lim-${s}`,
       lessons: [1, 2, 3].map((n) => ({ slug: `l${n}`, blocks: prose('heliotrope') })),
     });
 
-    const client = await studentClient();
+    const client = await learnerClient(course);
     const of = async (query: string) => {
       const res = await client.get(`/api/v1/search?q=heliotrope&limit=${query}`);
       expect(res.status).toBe(200);
@@ -237,7 +222,6 @@ describe('GET /api/v1/search', () => {
   it('groups hits by course, a group’s lessons in relevance-then-title order', async () => {
     const s = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const first = await createCourse(db, {
-      visibility: 'open',
       slug: `g1-${s}`,
       title: `Group One ${s}`,
       lessons: [
@@ -246,13 +230,12 @@ describe('GET /api/v1/search', () => {
       ],
     });
     const second = await createCourse(db, {
-      visibility: 'open',
       slug: `g2-${s}`,
       title: `Group Two ${s}`,
       lessons: [{ slug: 'solo', blocks: prose('corvid') }],
     });
 
-    const client = await studentClient();
+    const client = await learnerClient(first, second);
     const body = (await client.get('/api/v1/search?q=corvid')).json as {
       query: string;
       groups: { courseSlug: string; lessons: string[] }[];
@@ -276,12 +259,12 @@ describe('GET /api/v1/search', () => {
 
   it('never searches for somebody else — the SQL filters on the session’s own id', async () => {
     const s = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    // Hidden course owned by student A; B must not see it even if B asks for
+    // A course of A's; B must not see it even if B asks for
     // A's id in the query string.
     const a = await createUser(db);
     const hiddenOfA = await createCourse(db, { ownerId: a.id, slug: `me-${s}`, lessons: [{ slug: 'l', blocks: prose('vermillion') }] });
 
-    const b = await studentClient();
+    const b = await learnerClient();
     expect(members((await b.get(`/api/v1/search?q=vermillion&userId=${a.id}`)).json)).not.toContain(`${hiddenOfA.slug}/l`);
   });
 });

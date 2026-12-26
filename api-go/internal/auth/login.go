@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/sxntixgo/gokit/accounts"
 	"github.com/sxntixgo/gokit/audit"
 	"github.com/sxntixgo/gokit/rolemap"
 	"github.com/sxntixgo/gokit/session"
@@ -45,8 +46,15 @@ type loginDeps struct {
 	// in-flight login. Empty falls back to the env client secret, as before.
 	appSecret string
 	// ssoActor resolves the admin actor for /settings/sso; Register wires it to
-	// ResolveActor + ActorWithFreshRoles, tests inject a decided actor.
-	ssoActor func(*http.Request) (policy.Actor, error)
+	// ResolveActor, tests inject a decided actor.
+	ssoActor func(*http.Request) policy.Actor
+	// provider is how SSO works right now: the client and its label, or nil
+	// while it is off (oidc.go).
+	provider func() (oidcClient, string)
+	// accounts holds the rules of Settings, Users; registerLimiter is the
+	// budget for registering, apart from the one for signing in (accounts.go).
+	accounts        *accounts.Manager
+	registerLimiter *LoginRateLimiter
 	// roles maps the IdP's groups claim to a learn role (ssoaccount.go).
 	roles rolemap.Map
 }
@@ -58,11 +66,8 @@ type loginDeps struct {
 // sign-in attempt counts once regardless of which door it knocked on.
 // sso may be nil (no APP_SECRET: env-only SSO); appSecret must then be empty.
 func Register(rt *httpx.Router, pool *db.Pool, sessions *session.Manager, sessStore session.Store, auditSink audit.Sink, sso *ssoconfig.Manager, appSecret string) {
-	d := &loginDeps{pool: pool, sessions: sessions, sessStore: sessStore, auditSink: auditSink, rateLimiter: NewLoginRateLimiter(RateLimitOptions{}), ssoMgr: sso, appSecret: appSecret, roles: ssoRolesFromEnv()}
-	d.ssoActor = func(r *http.Request) (policy.Actor, error) {
-		actor, err := ActorWithFreshRoles(r.Context(), pool, ResolveActor(r, pool))
-		return actor, err
-	}
+	d := &loginDeps{pool: pool, sessions: sessions, sessStore: sessStore, auditSink: auditSink, rateLimiter: NewLoginRateLimiter(RateLimitOptions{}), registerLimiter: NewLoginRateLimiter(RateLimitOptions{}), ssoMgr: sso, appSecret: appSecret, roles: ssoRolesFromEnv()}
+	d.ssoActor = func(r *http.Request) policy.Actor { return ResolveActor(r, pool) }
 
 	rt.POST("/api/v1/auth/login", func(w http.ResponseWriter, r *http.Request) {
 		body := bodyFields(httpx.BodyOf(r))
@@ -128,9 +133,13 @@ func Register(rt *httpx.Router, pool *db.Pool, sessions *session.Manager, sessSt
 
 		d.rateLimiter.Reset(throttleKeys)
 
-		roles, err := loadRoles(r.Context(), d.pool, user.ID)
-		if err != nil {
-			d.fail(w, err)
+		// Said only now: before the password was right it would tell a stranger
+		// that the account exists.
+		if err := accounts.MaySignIn(user.Status); err != nil {
+			audit.Activity(r.Context(), d.auditSink, audit.Event{
+				Type: audit.SignInFailed, Login: email, Method: "password", Reason: "account_" + string(user.Status),
+			})
+			httpx.WriteMessage(w, http.StatusForbidden, sentence(err))
 			return
 		}
 
@@ -143,7 +152,7 @@ func Register(rt *httpx.Router, pool *db.Pool, sessions *session.Manager, sessSt
 			})
 		}
 
-		meta, _ := json.Marshal(auditMeta{DeviceLabel: deviceLabel, Roles: roles})
+		meta, _ := json.Marshal(auditMeta{DeviceLabel: deviceLabel, Role: user.Role})
 		if _, err := d.pool.Exec(r.Context(),
 			`insert into audit_log (actor_id, action, target, meta)
        values ($1, 'auth.login', $2, $3::jsonb)`,
@@ -152,12 +161,13 @@ func Register(rt *httpx.Router, pool *db.Pool, sessions *session.Manager, sessSt
 			return
 		}
 
-		httpx.WriteJSON(w, http.StatusOK, loginResponse{User: *user.toSession(roles)})
+		httpx.WriteJSON(w, http.StatusOK, loginResponse{User: *user.toSession()})
 	})
 
 	registerSessionRoutes(rt, d)
 	registerOIDCRoutes(rt, d)
 	registerSSOAdminRoutes(rt, d)
+	registerAccountRoutes(rt, d)
 	registerMeRoutes(rt, d)
 }
 
@@ -184,6 +194,12 @@ func ShortSessionID(id string) string {
 	return id
 }
 
+// sentence turns an error whose text is for people into one.
+func sentence(err error) string {
+	s := err.Error()
+	return strings.ToUpper(s[:1]) + s[1:] + "."
+}
+
 // loginResponse is { user }: struct fields marshal in declaration order like
 // the JS literal.
 type loginResponse struct {
@@ -202,33 +218,35 @@ type userRow struct {
 	Handle       *string
 	DisplayName  *string
 	PasswordHash string
+	Role         string
+	Status       accounts.Status
 }
 
-func (u *userRow) toSession(roles []string) *sessionUser {
-	return &sessionUser{ID: u.ID, Email: u.Email, Handle: u.Handle, DisplayName: u.DisplayName, Roles: roles}
+func (u *userRow) toSession() *sessionUser {
+	return &sessionUser{ID: u.ID, Email: u.Email, Handle: u.Handle, DisplayName: u.DisplayName, Role: u.Role}
 }
 
-// sessionUser is sessionUser(): key order id,email,handle,displayName,roles.
+// sessionUser is what a sign-in answers with.
 type sessionUser struct {
-	ID          string   `json:"id"`
-	Email       *string  `json:"email"`
-	Handle      *string  `json:"handle"`
-	DisplayName *string  `json:"displayName"`
-	Roles       []string `json:"roles"`
+	ID          string  `json:"id"`
+	Email       *string `json:"email"`
+	Handle      *string `json:"handle"`
+	DisplayName *string `json:"displayName"`
+	Role        string  `json:"role"`
 }
 
-// auditMeta is the meta jsonb: { deviceLabel, roles } in that order.
+// auditMeta is what the audit log keeps of a sign-in.
 type auditMeta struct {
-	DeviceLabel *string  `json:"deviceLabel"`
-	Roles       []string `json:"roles"`
+	DeviceLabel *string `json:"deviceLabel"`
+	Role        string  `json:"role"`
 }
 
 func findUserByEmail(ctx context.Context, pool *db.Pool, email string) (*userRow, error) {
 	var u userRow
 	err := pool.QueryRow(ctx,
-		`select id, email, handle, display_name, coalesce(password_hash, '') from users where email = $1`,
+		`select id, email, handle, display_name, coalesce(password_hash, ''), role, status from users where email = $1`,
 		email).
-		Scan(&u.ID, &u.Email, &u.Handle, &u.DisplayName, &u.PasswordHash)
+		Scan(&u.ID, &u.Email, &u.Handle, &u.DisplayName, &u.PasswordHash, &u.Role, &u.Status)
 	if err == pgx.ErrNoRows {
 		return nil, nil
 	}
@@ -236,30 +254,6 @@ func findUserByEmail(ctx context.Context, pool *db.Pool, email string) (*userRow
 		return nil, err
 	}
 	return &u, nil
-}
-
-// knownRoles is can.ts's KNOWN_ROLES: nothing outside the vocabulary may
-// reach an actor, whatever a future migration puts in user_roles.
-var knownRoles = map[string]bool{"student": true, "teacher": true, "admin": true}
-
-func loadRoles(ctx context.Context, pool *db.Pool, userID string) ([]string, error) {
-	rows, err := pool.Query(ctx, `select role from user_roles where user_id = $1 order by role`, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	roles := []string{} // never null on the wire: loadRoles returns [] for none
-	for rows.Next() {
-		var role string
-		if err := rows.Scan(&role); err != nil {
-			return nil, err
-		}
-		if knownRoles[role] {
-			roles = append(roles, role)
-		}
-	}
-	return roles, rows.Err()
 }
 
 // limitKeys: the client address and the account being reached for. Both,

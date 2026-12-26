@@ -80,7 +80,7 @@ export default function ProfilePage() {
         title="There is no profile at this address"
         action={
           <Link className="dl-btn on-ground" to="/">
-            Back to the catalog
+            Back to the start
           </Link>
         }
       />

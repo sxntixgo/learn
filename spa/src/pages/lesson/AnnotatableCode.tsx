@@ -1,9 +1,9 @@
 /*
  * The annotatable `code` block (design §9.4, §14.1/§14.2).
  *
- * A student reads code and attaches comments to specific lines; for a
+ * A learner reads code and attaches comments to specific lines; for a
  * code-review course that IS the exercise. In a lesson the block carries the
- * author's annotations read-only; in an exercise it accepts the student's own.
+ * author's annotations read-only; in an exercise it accepts the learner's own.
  *
  * THE DESIGN PROBLEM IS 375px. A phone has no margin column beside the code
  * and no hover, and a code line is ~20px tall — far under the 44px target
@@ -29,7 +29,7 @@
  *        move the selection a line at a time, so you never have to hit a
  *        small target twice;
  *      - the bar's "Annotate line N" button needs no aiming at all: it works
- *        with the keyboard's focused line, so a student with poor motor
+ *        with the keyboard's focused line, so a learner with poor motor
  *        control can annotate without ever tapping a line.
  *
  * 3. **A range is built with steppers, not with a drag.** Dragging across
@@ -78,10 +78,10 @@ import styles from './annotatable-code.module.css';
 
 export type { Annotation };
 
-/** Author → "Author", teacher → "Teacher", anything else (a student's own) → "You". Callers override for the other side of a conversation (design §9.4: a teacher grading sees the STUDENT'S notes as not-theirs; the student reading a return sees the TEACHER'S notes as not-theirs — this default already gets both right without an override). */
+/** Author → "Author", grader → "Grader", anything else (a learner's own) → "You". Callers override for the other side of a conversation (design §9.4: a grader grading sees the LEARNER'S notes as not-theirs; the learner reading a return sees the GRADER'S notes as not-theirs — this default already gets both right without an override). */
 function defaultOriginLabel(annotation: Annotation): string {
   if (annotation.origin === 'author') return 'Author';
-  if (annotation.origin === 'teacher') return 'Teacher';
+  if (annotation.origin === 'grader') return 'Course owner';
   return 'You';
 }
 
@@ -89,10 +89,10 @@ export interface AnnotatableCodeProps {
   /** Shiki's rendered HTML for the whole block — highlighting stays at render time (CLAUDE.md rule 4). */
   html: string;
   /**
-   * `read`: author annotations, read-only (a lesson), plus a student's own
-   * plus any teacher replies/flags once returned (design §9.4). `annotate`:
-   * the student writes (an exercise). `grade`: a teacher replies to the
-   * student's annotations and flags lines the student missed (the grading
+   * `read`: author annotations, read-only (a lesson), plus a learner's own
+   * plus any grader replies/flags once returned (design §9.4). `annotate`:
+   * the learner writes (an exercise). `grade`: a grader replies to the
+   * learner's annotations and flags lines the learner missed (the grading
    * view) — design §9.4 calls the second "the more instructive of the two",
    * so both are always-visible controls, never one hidden behind the other.
    */
@@ -110,7 +110,7 @@ export interface AnnotatableCodeProps {
    * no longer editable (design §9.1: "a submitted exercise offers no further
    * editing"). The API refuses a draft write against a submitted/returned
    * submission anyway (409); this is what keeps the UI from ever inviting
-   * that request — no composer, no Edit/Delete on the student's own cards,
+   * that request — no composer, no Edit/Delete on the learner's own cards,
    * same as a lesson's read-only author annotations. `mode` still decides
    * the header wording's baseline; `readOnly` overrides the *behaviour*.
    */
@@ -137,7 +137,7 @@ export default function AnnotatableCode({
   // The mode that actually governs behaviour below: a submitted exercise
   // passes mode="annotate" (so the header still reads as an exercise) with
   // readOnly=true, and every interactive branch checks THIS, not `mode`.
-  // `grade` is never forced to `read` — a teacher stays able to reply/flag
+  // `grade` is never forced to `read` — a grader stays able to reply/flag
   // regardless of `readOnly`, which this component never receives in grade
   // mode anyway (the grading view has no draft to lock).
   const effectiveMode = readOnly ? 'read' : mode;
@@ -145,10 +145,10 @@ export default function AnnotatableCode({
   const { style, lines } = useMemo(() => splitHighlightedLines(html), [html]);
   const lineCount = lines.length;
 
-  // Named for its original (student-draft) use; in `grade` mode this same
-  // state holds every LOCALLY ADDED reply/flag too (origin 'teacher',
+  // Named for its original (learner-draft) use; in `grade` mode this same
+  // state holds every LOCALLY ADDED reply/flag too (origin 'grader',
   // pending: true) — see the module doc on `onChange`.
-  const [studentAnnotations, setStudentAnnotations] = useState<Annotation[]>(() =>
+  const [learnerAnnotations, setLearnerAnnotations] = useState<Annotation[]>(() =>
     sortAnnotations(initialAnnotations ?? [])
   );
   const [selection, setSelection] = useState<LineRange | null>(null);
@@ -167,8 +167,8 @@ export default function AnnotatableCode({
     [authorAnnotations, lineCount]
   );
   const { anchored, orphaned } = useMemo(
-    () => partitionAnnotations([...authored, ...studentAnnotations], lineCount),
-    [authored, studentAnnotations, lineCount]
+    () => partitionAnnotations([...authored, ...learnerAnnotations], lineCount),
+    [authored, learnerAnnotations, lineCount]
   );
   // Threading (design §9.4): a reply never gets its own line grouping — it
   // renders nested under the top-level annotation it answers instead, via
@@ -183,7 +183,7 @@ export default function AnnotatableCode({
   // A read-only block with no annotations is just a code block: no per-line
   // controls, no readout, nothing to tab through. Only blocks that actually
   // carry (or accept) annotations pay the interaction cost. `grade` is
-  // always interactive — a teacher can flag any line, even one with nothing
+  // always interactive — a grader can flag any line, even one with nothing
   // on it yet.
   const interactive =
     effectiveMode === 'annotate' ||
@@ -202,8 +202,8 @@ export default function AnnotatableCode({
       mounted.current = true;
       return;
     }
-    onChangeRef.current?.(studentAnnotations);
-  }, [studentAnnotations]);
+    onChangeRef.current?.(learnerAnnotations);
+  }, [learnerAnnotations]);
 
   useEffect(() => {
     if (composer) textareaRef.current?.focus();
@@ -326,24 +326,24 @@ export default function AnnotatableCode({
     if (!body || !composer) return;
 
     if (composer.kind === 'create') {
-      // `annotate`: the student's own note. `grade`: a top-level teacher
-      // annotation flagging a line the student missed (design §9.4) — staged
-      // locally (`pending: true`) until the teacher's own explicit "Return"
+      // `annotate`: the learner's own note. `grade`: a top-level grader
+      // annotation flagging a line the learner missed (design §9.4) — staged
+      // locally (`pending: true`) until the grader's own explicit "Return"
       // action sends it (see toGradeAnnotationInputs).
       const isGrading = effectiveMode === 'grade';
-      const id = `${isGrading ? 'teacher' : 'student'}-${domId}-${nextId.current++}`;
-      setStudentAnnotations((current) =>
+      const id = `${isGrading ? 'grader' : 'learner'}-${domId}-${nextId.current++}`;
+      setLearnerAnnotations((current) =>
         addAnnotation(current, {
           id,
           range: composer.range,
           body,
           createdAt: new Date().toISOString(),
-          ...(isGrading ? { origin: 'teacher' as const, pending: true } : {}),
+          ...(isGrading ? { origin: 'grader' as const, pending: true } : {}),
         })
       );
       setStatus(
         isGrading
-          ? `Flagged ${describeRange(composer.range)} for the student.`
+          ? `Flagged ${describeRange(composer.range)} for the learner.`
           : `Annotation added on ${describeRange(composer.range)}.`
       );
       setComposer(null);
@@ -353,14 +353,14 @@ export default function AnnotatableCode({
     }
 
     if (composer.kind === 'reply') {
-      const id = `teacher-${domId}-${nextId.current++}`;
-      setStudentAnnotations((current) =>
+      const id = `grader-${domId}-${nextId.current++}`;
+      setLearnerAnnotations((current) =>
         addAnnotation(current, {
           id,
           range: composer.range,
           body,
           createdAt: new Date().toISOString(),
-          origin: 'teacher',
+          origin: 'grader',
           parentId: composer.parentId,
           pending: true,
         })
@@ -373,7 +373,7 @@ export default function AnnotatableCode({
     }
 
     const edited = anchored.find((a) => a.id === composer.id);
-    setStudentAnnotations((current) => updateAnnotation(current, composer.id, body));
+    setLearnerAnnotations((current) => updateAnnotation(current, composer.id, body));
     setStatus('Annotation updated.');
     setComposer(null);
     setDraft('');
@@ -404,7 +404,7 @@ export default function AnnotatableCode({
   }
 
   function deleteAnnotation(annotation: Annotation) {
-    setStudentAnnotations((current) => removeAnnotation(current, annotation.id));
+    setLearnerAnnotations((current) => removeAnnotation(current, annotation.id));
     setComposer(null);
     setStatus(`Annotation on ${describeRange(annotation.range)} deleted.`);
     focusLineButton(annotation.range.end);
@@ -516,7 +516,7 @@ export default function AnnotatableCode({
               : effectiveMode === 'annotate'
                 ? 'Select a line, then add a note. Arrow keys move, Shift and an arrow key select more lines.'
                 : effectiveMode === 'grade'
-                  ? 'Reply under any comment, or select a line to flag one the student missed.'
+                  ? 'Reply under any comment, or select a line to flag one the learner missed.'
                   : `${topLevel.length} annotation${topLevel.length === 1 ? '' : 's'}. Select a line to hear what is on it.`}
           </p>
         ) : null}
@@ -631,7 +631,7 @@ export default function AnnotatableCode({
                           ) : null}
                         </p>
                         <p className={styles.cardBody}>{annotation.body}</p>
-                        {annotation.origin === 'student' && effectiveMode === 'annotate' ? (
+                        {annotation.origin === 'learner' && effectiveMode === 'annotate' ? (
                           <p className={styles.cardActions}>
                             <button
                               type="button"
@@ -780,7 +780,7 @@ export default function AnnotatableCode({
                   onClick={() => openComposer(selection)}
                   aria-label={
                     effectiveMode === 'grade'
-                      ? `Flag ${describeRange(selection)} for the student`
+                      ? `Flag ${describeRange(selection)} for the learner`
                       : `Add an annotation on ${describeRange(selection)}`
                   }
                 >

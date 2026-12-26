@@ -50,9 +50,8 @@ function courseDetail(
     description: null,
     tags: [],
     tracks: [],
-    visibility: 'open',
-    enrolled: true,
-    canPublish: false,
+    owned: false,
+    ownerHandle: 'owner',
     modules: modules.map((m, i) => ({
       key: `m${i}`,
       title: m.title,

@@ -241,3 +241,18 @@ func TestRemoveCloneIsIdempotent(t *testing.T) {
 		t.Errorf("removing a missing directory must be silent: %v", err)
 	}
 }
+
+func TestAURLFromAUserReachesOnlyThePublicInternet(t *testing.T) {
+	for _, host := range []string{"127.0.0.1", "[::1]", "10.0.0.7", "192.168.1.20:3000", "169.254.169.254", "[::ffff:10.0.0.7]", "localhost"} { // sensitive-ok: example addresses
+		_, err := CloneCourseRepo("https://"+host+"/a/b.git", CloneOptions{PublicOnly: true})
+		if err == nil || !strings.Contains(err.Error(), "not on the public internet") {
+			t.Errorf("%s: %v, want a refusal", host, err)
+		}
+	}
+	if err := assertPublicHost(t.Context(), "https://1.1.1.1/a/b.git"); err != nil {
+		t.Errorf("a public address: %v", err)
+	}
+	if err := assertPublicHost(t.Context(), "https://nowhere.invalid/a.git"); err == nil {
+		t.Error("a host that does not exist is accepted")
+	}
+}

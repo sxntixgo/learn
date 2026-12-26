@@ -1,105 +1,131 @@
 import { readFileSync } from 'node:fs';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Browser, type Page } from '@playwright/test';
 import type { E2eFixtures } from '../fixtures.ts';
+import { E2E_REGISTER } from '../fixtures.ts';
 
-// Phase 15 task 2: the core journeys named in the plan — register via
-// invite, browse the catalog, enrol, read a lesson, mark it complete, see
-// the event in the feed. Written as ONE spec rather than several, because
-// the chain is inherently sequential and stateful (each step needs the
-// session/enrolment the previous step produced): splitting it into
-// independently-runnable tests would mean either re-registering a fresh
-// account per test (burning the one seeded invite, since a platform invite
-// is single-use and api-go/internal/e2eseed only issues one per seed run) or
-// smuggling session state between tests, which is worse than one spec that
-// tells the same story a real visitor lives through. `test.step` keeps each
-// stage separately reported so a break is still easy to localise.
-//
-// Every assertion below is on what the page actually shows — headings,
-// button labels, body text — never on the database or an API response
-// body, per Phase 15 task 2's acceptance criterion.
+/*
+ * How somebody new gets to a course: they register, an admin accepts them, an
+ * owner shares a course with their username, and they take it. One spec, because
+ * every step needs what the step before made. All assertions are on what the
+ * page shows.
+ */
+const fixtures: E2eFixtures = JSON.parse(
+  readFileSync(new URL('../.fixtures.json', import.meta.url), 'utf8')
+);
 
-const fixturesPath = new URL('../.fixtures.json', import.meta.url);
-const fixtures: E2eFixtures = JSON.parse(readFileSync(fixturesPath, 'utf8'));
+async function signIn(page: Page, email: string, password: string, next: string) {
+  await page.goto(`/login?next=${encodeURIComponent(next)}`);
+  await page.getByLabel('Username').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
 
-test('register via invite, browse, enrol, read a lesson, complete it, and see it in the feed', async ({
-  page,
-}) => {
-  await test.step('register via invite', async () => {
-    await page.goto(fixtures.invite.acceptPath);
+async function as(
+  browser: Browser,
+  who: { email: string; password: string },
+  path: string,
+  run: (page: Page) => Promise<void>
+) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await signIn(page, who.email, who.password, path);
+  await page.waitForURL((url) => url.pathname === path);
+  await run(page);
+  await context.close();
+}
 
-    await expect(page.getByRole('heading', { name: 'You are invited' })).toBeVisible();
-    await expect(page.getByText(fixtures.invite.email)).toBeVisible();
+test('register, be accepted, get a course, take it, and leave it', async ({ page, browser }) => {
+  const { email, handle, password, displayName } = E2E_REGISTER;
+  const coursePath = `/courses/${fixtures.courseSlug}`;
 
-    await page.getByLabel('Handle').fill('e2e-student');
-    await page.getByLabel('Password', { exact: true }).fill('a-long-enough-password');
+  await test.step('register', async () => {
+    await page.goto('/login');
+    await page.getByRole('link', { name: 'Create an account' }).click();
+    await page.getByLabel('E-mail address').fill(email);
+    await page.getByLabel('Username').fill(handle);
+    await page.getByLabel('Display name').fill(displayName);
+    await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByLabel('Repeat the password').fill('another-password');
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.getByText("The passwords don't match.")).toBeVisible();
-    await expect(page.getByLabel('Handle')).toHaveValue('e2e-student');
+    await expect(page.getByLabel('Username')).toHaveValue(handle);
 
-    await page.getByLabel('Repeat the password').fill('a-long-enough-password');
+    await page.getByLabel('Repeat the password').fill(password);
     await page.getByRole('button', { name: 'Create account' }).click();
-
-    // No course is attached to the seeded platform invite, so acceptance
-    // lands the newly-registered, now-signed-in visitor on their own Home
-    // rather than a course page.
-    await expect(page).toHaveURL(/\/me$/);
-    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+    await expect(page.getByText('Your account waits for an admin.')).toBeVisible();
   });
 
-  await test.step('browse the catalog', async () => {
-    // SCOPED TO THE NAV, and it has to be. Home carries a "Browse catalog"
-    // link of its own since the design import merged the dashboard into it
-    // (docs/design/2026-09-02-artboard-spec.md §2), and Playwright's
-    // accessible-name matching is a substring match — so the unscoped
-    // locator resolved to three links and this step is about the
-    // DESTINATION, not about whichever route to the catalog is nearest.
+  await test.step('cannot sign in while waiting', async () => {
+    await signIn(page, email, password, '/');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  await test.step('an admin accepts them', async () => {
+    await as(browser, fixtures.adminUser, '/settings/users', async (admin) => {
+      const waiting = admin.getByRole('region', { name: 'Waiting for you' });
+      await waiting.getByRole('button', { name: new RegExp(`^Accept .*${handle}`) }).click();
+      await expect(admin.getByText(/can sign in now/)).toBeVisible();
+    });
+  });
+
+  await test.step('has no courses yet', async () => {
+    await signIn(page, email, password, '/');
+    await expect(page.getByText('No courses yet')).toBeVisible();
+    await page.goto(coursePath);
+    await expect(page.getByRole('heading', { name: 'E2E Course' })).toHaveCount(0);
+  });
+
+  await test.step('the owner shares a course', async () => {
+    await as(browser, fixtures.ownerUser, coursePath, async (owner) => {
+      const people = owner.getByRole('region', { name: 'People' });
+      await people.getByLabel('Share with').fill('nobody-with-this-name');
+      await people.getByRole('button', { name: 'Share', exact: true }).click();
+      await expect(people.getByRole('alert')).toBeVisible();
+      await people.getByLabel('Share with').fill(handle);
+      await people.getByRole('button', { name: 'Share', exact: true }).click();
+      await expect(people.getByRole('list', { name: 'Shared with' })).toContainText(displayName);
+    });
+  });
+
+  await test.step('it is in their courses at once', async () => {
+    await page.goto('/');
     await page
-      .getByRole('navigation', { name: 'Primary' })
-      .getByRole('link', { name: 'Catalog' })
+      .getByRole('main')
+      .getByRole('link', { name: /E2E Course/ })
       .click();
-
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: 'E2E Course' })).toBeVisible();
-
-    await page.getByRole('heading', { name: 'E2E Course' }).click();
-    await expect(page).toHaveURL(new RegExp(`/courses/${fixtures.courseSlug}$`));
     await expect(page.getByRole('heading', { name: 'E2E Course', level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'People' })).toHaveCount(0);
   });
 
-  await test.step('enrol', async () => {
-    await expect(page.getByRole('button', { name: 'Enrol' })).toBeVisible();
-    await page.getByRole('button', { name: 'Enrol' }).click();
-
-    await expect(page.getByRole('button', { name: 'More for this course' })).toBeVisible();
-  });
-
-  await test.step('read the lesson', async () => {
+  await test.step('read a lesson and mark it complete', async () => {
     await page.getByRole('link', { name: /Getting started/ }).click();
-
-    await expect(page).toHaveURL(
-      new RegExp(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}$`)
-    );
     await expect(page.getByRole('heading', { name: 'Getting started', level: 1 })).toBeVisible();
     await expect(page.getByText('hello, e2e')).toBeVisible();
-    await expect(page.getByText(/closing paragraph/)).toBeVisible();
-  });
-
-  await test.step('mark the lesson complete', async () => {
     await page.getByRole('button', { name: 'Mark complete' }).click();
-
     await expect(page.getByText('Completed')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Mark complete' })).not.toBeVisible();
-  });
-
-  await test.step('see the event in the feed', async () => {
     await page
       .getByRole('navigation', { name: 'Primary' })
       .getByRole('link', { name: 'Home' })
       .click();
-
-    await expect(page).toHaveURL(/\/me$/);
-    await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
     await expect(page.getByText('Getting started, E2E Course')).toBeVisible();
+  });
+
+  await test.step('the owner sees how far they are', async () => {
+    await as(browser, fixtures.ownerUser, coursePath, async (owner) => {
+      const row = owner
+        .getByRole('list', { name: 'Shared with' })
+        .getByRole('listitem')
+        .filter({ hasText: displayName });
+      await expect(row).toContainText('1 of 2 lessons');
+    });
+  });
+
+  await test.step('leave it', async () => {
+    await page.goto(coursePath);
+    await page.getByRole('button', { name: 'More for this course' }).click();
+    await page.getByRole('menuitem', { name: 'Leave course' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Leave course' }).click();
+    await expect(page.getByText('No courses yet')).toBeVisible();
   });
 });

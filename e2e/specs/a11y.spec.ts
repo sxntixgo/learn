@@ -54,7 +54,7 @@ import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
 //     routes' own content does not change shape between 834 and 1194
 //     (Phase 6's own framing). What DOES change by role is which nav
 //     destinations and account-menu items render (`spa/src/lib/nav.ts`:
-//     `restrictedToTeacher`, the admin-only "Manage" section), so the
+//     `adminOnly`), so the
 //     representative sample below is one route per SESSION TYPE, not one
 //     route overall.
 //
@@ -64,12 +64,12 @@ import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
 //      (1440, `WIDTHS.desktop` — an actual artboard width, replacing the
 //      old implicit 1280 default). Full coverage on the axis that can find
 //      something on any given route.
-//   2. WIDTH SWEEP — `WIDTH_SWEEP_ROUTES` (one anon, one teacher, one admin
-//      route — student is covered by group 3) at the three widths group 1
+//   2. WIDTH SWEEP — `WIDTH_SWEEP_ROUTES` (one anon, one owner, one admin
+//      route — the reader is covered by group 3) at the three widths group 1
 //      did not already cover (375/834/1194), one theme (light — width does
 //      not move colour, per above). Representative coverage on the axis
 //      that can find something in shared chrome, sampled by role.
-//   3. FLAGSHIP — `/me` (student, the richest single page: full shell +
+//   3. FLAGSHIP — `/me` (reader, the richest single page: full shell +
 //      heatmap + feed) at all 4 widths × both themes, explicitly. This is
 //      the one place the full 4×2 cross is actually run end to end, so the
 //      phase's literal "4 widths × 2 themes" acceptance has a direct,
@@ -93,13 +93,7 @@ import { E2E_VIEWPORT_HANDLE } from '../fixtures.ts';
 // each other) and, being pinned to one worker, never pile ANOTHER concurrent
 // Argon2id hash on top of whatever core-journeys.spec.ts or
 // viewport.spec.ts are doing in their own workers at the same moment.
-// viewportUser is task 3's existing fixture, reused rather than logged into
-// twice. adminUser and teacherUser are new (api-go/internal/e2eseed) — the
-// issuer account already existed as an admin for task 2's invite and now
-// carries a password too, and the teacher is a fresh fixture that owns
-// E2E_COURSE_SLUG so /grading and the teacher half of /invites are
-// reachable. See e2e-seed.ts's own comments on each for why nothing this
-// file touches invalidates task 2/3's use of the same course/lesson.
+// The sessions are the seeded viewportUser, ownerUser and adminUser.
 const fixturesPath = new URL('../.fixtures.json', import.meta.url);
 const fixtures: E2eFixtures = JSON.parse(readFileSync(fixturesPath, 'utf8'));
 
@@ -135,8 +129,8 @@ async function setTheme(page: Page, theme: Theme): Promise<void> {
   }, theme);
 }
 
-let studentState: Awaited<ReturnType<BrowserContext['storageState']>>;
-let teacherState: Awaited<ReturnType<BrowserContext['storageState']>>;
+let userState: Awaited<ReturnType<BrowserContext['storageState']>>;
+let ownerState: Awaited<ReturnType<BrowserContext['storageState']>>;
 let adminState: Awaited<ReturnType<BrowserContext['storageState']>>;
 
 async function signIn(
@@ -158,17 +152,17 @@ async function signIn(
 }
 
 test.beforeAll(async ({ browser, baseURL }) => {
-  studentState = await signIn(
+  userState = await signIn(
     browser,
     baseURL,
     fixtures.viewportUser.email,
     fixtures.viewportUser.password
   );
-  teacherState = await signIn(
+  ownerState = await signIn(
     browser,
     baseURL,
-    fixtures.teacherUser.email,
-    fixtures.teacherUser.password
+    fixtures.ownerUser.email,
+    fixtures.ownerUser.password
   );
   adminState = await signIn(
     browser,
@@ -218,7 +212,7 @@ function assertNoViolations(results: AxeResults, label: string): void {
 // The routes are web/app/**/page.tsx (~15 files, plan's Phase 15 task 4).
 // Every one of them is reached below except the single one noted in the
 // "NOT REACHED" comment further down — the rest needed real fixtures
-// (api-go/internal/e2eseed: adminUser, teacherUser, a11yInvite,
+// (api-go/internal/e2eseed: adminUser, ownerUser,
 // exerciseSubmission) rather than being skippable.
 // ---------------------------------------------------------------------------
 
@@ -227,80 +221,49 @@ interface RouteCase {
   name: string;
   path: string;
   /** null = no session (anonymous). */
-  session: 'anon' | 'student' | 'teacher' | 'admin';
+  session: 'anon' | 'user' | 'owner' | 'admin';
   /** The URL this route must actually resolve to — guards against silently axe-scanning a login redirect. */
   expectUrl: RegExp;
-  /**
-   * Text that must be on the page before axe runs.
-   *
-   * `expectUrl` alone stopped being enough for the invite route: an opened
-   * link and a SPENT one both land on /invite, so a consumed fixture would
-   * have axe-scanning the "this invitation is not valid" page while the URL
-   * assertion still passed — a silently weaker test. This makes that loud.
-   */
-  expectVisible?: string;
-  /**
-   * The route SPENDS a fixture just by being navigated to (server-side, on
-   * the GET itself — not on a click), so it cannot be visited a second time
-   * by anything and still show the same page. The theme sweep below visits
-   * every route twice (once per theme); a route flagged here is scanned
-   * ONCE instead, in `THEMES[0]` only. Found the hard way: the accept-
-   * invitation route's second (dark) visit failed with "You are invited"
-   * not found, because the first (light) visit had already exchanged the
-   * URL's token for a claim cookie and redirected to the generic /invite
-   * page.
-   */
-  singleUse?: boolean;
 }
 
 const ROUTES: RouteCase[] = [
   // Anonymous — reachable while signed out by design (§13, §12).
   { name: 'sign in', path: '/login', session: 'anon', expectUrl: /\/login(\?|$)/ },
-  {
-    // The link SPENDS itself on open (db/migrations/0020): its route handler
-    // exchanges the URL token for a claim cookie and redirects to /invite, so
-    // the scanned URL is the clean one, not the token-bearing one.
-    name: 'accept invitation',
-    path: fixtures.a11yInvite.acceptPath,
-    session: 'anon',
-    expectUrl: /\/invite$/,
-    expectVisible: 'You are invited',
-    singleUse: true,
-  },
+  { name: 'register', path: '/register', session: 'anon', expectUrl: /\/register$/ },
   { name: 'kitchen sink', path: '/kitchen-sink', session: 'anon', expectUrl: /\/kitchen-sink$/ },
 
-  // Student (viewportUser) — everything behind plain auth.
-  { name: 'catalog', path: '/', session: 'student', expectUrl: /\/$/ },
+  // Reader (viewportUser) — everything behind plain auth.
+  { name: 'courses', path: '/', session: 'user', expectUrl: /\/$/ },
   // Phase 16: search results grouped by course, axe-scanned with a real
   // query so the results markup (not just the empty form) is covered.
   {
     name: 'search',
     path: `/search?q=seeded`,
-    session: 'student',
+    session: 'user',
     expectUrl: /\/search\?q=seeded$/,
   },
   {
     name: 'course detail',
     path: `/courses/${fixtures.courseSlug}`,
-    session: 'student',
+    session: 'user',
     expectUrl: new RegExp(`/courses/${fixtures.courseSlug}$`),
   },
   {
     name: 'lesson reader (annotatable code block)',
     path: `/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`,
-    session: 'student',
+    session: 'user',
     expectUrl: new RegExp(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}$`),
   },
   {
     name: 'home (resume, activity, up next, your courses)',
     path: '/me',
-    session: 'student',
+    session: 'user',
     expectUrl: /\/me$/,
   },
   {
     name: 'profile settings',
     path: '/settings/profile',
-    session: 'student',
+    session: 'user',
     expectUrl: /\/settings\/profile$/,
   },
   // Plan: "Account deletion and data export". Read-only for this pass — the
@@ -310,30 +273,28 @@ const ROUTES: RouteCase[] = [
   {
     name: 'account export & deletion',
     path: '/settings/profile',
-    session: 'student',
+    session: 'user',
     expectUrl: /\/settings\/profile$/,
   },
   {
     name: 'public profile',
     path: `/u/${E2E_VIEWPORT_HANDLE}`,
-    session: 'student',
+    session: 'user',
     expectUrl: new RegExp(`/u/${E2E_VIEWPORT_HANDLE}$`),
   },
 
-  // Teacher (teacherUser, owns E2E_COURSE_SLUG).
-  { name: 'grading queue', path: '/grading', session: 'teacher', expectUrl: /\/grading$/ },
-  { name: 'invitations (teacher)', path: '/invites', session: 'teacher', expectUrl: /\/invites$/ },
+  // Owner (ownerUser, owns E2E_COURSE_SLUG).
+  { name: 'grading queue', path: '/grading', session: 'owner', expectUrl: /\/grading$/ },
   {
     name: 'grading view (AnnotatableCode grade mode)',
-    path: `/courses/${fixtures.exerciseSubmission.courseSlug}/lessons/${fixtures.exerciseSubmission.lessonSlug}/submissions/${fixtures.exerciseSubmission.studentUserId}`,
-    session: 'teacher',
+    path: `/courses/${fixtures.exerciseSubmission.courseSlug}/lessons/${fixtures.exerciseSubmission.lessonSlug}/submissions/${fixtures.exerciseSubmission.learnerUserId}`,
+    session: 'owner',
     expectUrl: new RegExp(
-      `/courses/${fixtures.exerciseSubmission.courseSlug}/lessons/${fixtures.exerciseSubmission.lessonSlug}/submissions/${fixtures.exerciseSubmission.studentUserId}$`
+      `/courses/${fixtures.exerciseSubmission.courseSlug}/lessons/${fixtures.exerciseSubmission.lessonSlug}/submissions/${fixtures.exerciseSubmission.learnerUserId}$`
     ),
   },
 
-  // Admin (adminUser, task 2's invite issuer with a password added — see
-  // e2e-seed.ts's ensureIssuer).
+  // Admin (adminUser).
   {
     name: 'admin: audit log',
     path: '/admin/audit',
@@ -341,10 +302,16 @@ const ROUTES: RouteCase[] = [
     expectUrl: /\/admin\/audit$/,
   },
   {
-    name: 'admin: import content',
-    path: '/admin/imports',
-    session: 'admin',
-    expectUrl: /\/admin\/imports$/,
+    name: 'import a course',
+    path: '/import',
+    session: 'owner',
+    expectUrl: /\/import$/,
+  },
+  {
+    name: 'course with the people it is shared with',
+    path: `/courses/${fixtures.courseSlug}`,
+    session: 'owner',
+    expectUrl: new RegExp(`/courses/${fixtures.courseSlug}$`),
   },
   {
     name: 'admin: people',
@@ -352,21 +319,11 @@ const ROUTES: RouteCase[] = [
     session: 'admin',
     expectUrl: /\/settings\/users$/,
   },
-  { name: 'invitations (admin)', path: '/invites', session: 'admin', expectUrl: /\/invites$/ },
-  // The admin-only branch of the SAME route above — a plain sentence
-  // instead of the export/delete controls (`me:export`/`me:delete` have no
-  // admin cell), genuinely different markup worth its own scan.
-  {
-    name: 'account export & deletion (admin — not available)',
-    path: '/settings/profile',
-    session: 'admin',
-    expectUrl: /\/settings\/profile$/,
-  },
 ];
 
 // NOT REACHED: none. Every web/app/**/page.tsx is exercised by ROUTES above
 // (the submission grading view — the one route that looked likely to be
-// skipped, since it needs an exercise lesson AND a real student submission
+// skipped, since it needs an exercise lesson AND a real submission
 // to render anything but a 404 — is reached via
 // `fixtures.exerciseSubmission`, seeded for exactly this purpose). If a
 // future route is added under web/app and not added here, it is a silent
@@ -408,13 +365,12 @@ function logViolations(routeName: string, results: AxeResults): void {
 // `light` iteration below is that same baseline made explicit, plus a new
 // `dark` iteration alongside it.
 for (const route of ROUTES) {
-  const themesForRoute = route.singleUse ? [THEMES[0]] : THEMES;
-  for (const theme of themesForRoute) {
+  for (const theme of THEMES) {
     test(`axe: ${route.name} (${route.path}) [${theme}]`, async ({ browser, baseURL }) => {
       const state =
         route.session === 'anon'
           ? null
-          : { student: studentState, teacher: teacherState, admin: adminState }[route.session];
+          : { user: userState, owner: ownerState, admin: adminState }[route.session];
       await withPage(
         browser,
         baseURL,
@@ -422,9 +378,6 @@ for (const route of ROUTES) {
         async (page) => {
           await page.goto(route.path);
           await expect(page).toHaveURL(route.expectUrl);
-          if (route.expectVisible) {
-            await expect(page.getByText(route.expectVisible).first()).toBeVisible();
-          }
           await setTheme(page, theme);
 
           /*
@@ -459,21 +412,21 @@ for (const route of ROUTES) {
 
 // GROUP 2 — WIDTH SWEEP. A representative sample, not all 19 routes (see
 // the MATRIX comment): one route per session type NOT already given the
-// full 4-width treatment by the flagship below (student is the flagship),
+// full 4-width treatment by the flagship below (the reader is the flagship),
 // at the three widths group 1 did not already cover, in light theme only
 // (colour does not move with width — group 1 already proved that axis).
 interface WidthSweepCase {
   name: string;
   path: string;
-  session: 'anon' | 'teacher' | 'admin';
+  session: 'anon' | 'owner' | 'admin';
   expectUrl: RegExp;
 }
 
 const WIDTH_SWEEP_ROUTES: WidthSweepCase[] = [
   // Anon: no rail/drawer chrome at all — the "chrome absent" case.
   { name: 'sign in', path: '/login', session: 'anon', expectUrl: /\/login(\?|$)/ },
-  // Teacher: nav destinations and grading-queue content differ from a student's.
-  { name: 'grading queue', path: '/grading', session: 'teacher', expectUrl: /\/grading$/ },
+  // Owner: the queue has something in it.
+  { name: 'grading queue', path: '/grading', session: 'owner', expectUrl: /\/grading$/ },
   // Admin: the account menu grows its "Manage" section (spa/src/lib/nav.ts).
   {
     name: 'admin: people',
@@ -492,9 +445,7 @@ for (const route of WIDTH_SWEEP_ROUTES) {
       baseURL,
     }) => {
       const state =
-        route.session === 'anon'
-          ? null
-          : { teacher: teacherState, admin: adminState }[route.session];
+        route.session === 'anon' ? null : { owner: ownerState, admin: adminState }[route.session];
       await withPage(
         browser,
         baseURL,
@@ -515,7 +466,7 @@ for (const route of WIDTH_SWEEP_ROUTES) {
 
 // GROUP 3 — FLAGSHIP: the one place the literal "4 widths × 2 themes" cross
 // is run in full, end to end, rather than assembled from two 1-D sweeps.
-// `/me` (student home) is the richest single page — full shell, heatmap,
+// `/me` is the richest single page — full shell, heatmap,
 // activity feed — so it is the route most likely to show a width/theme
 // interaction if one exists. `desktop` is skipped in both themes: group 1
 // already scans `/me` there (it is one of the 19 `ROUTES`), so re-running
@@ -530,7 +481,7 @@ for (const widthName of Object.keys(WIDTHS) as WidthName[]) {
       await withPage(
         browser,
         baseURL,
-        studentState,
+        userState,
         async (page) => {
           await page.goto('/me');
           await expect(page).toHaveURL(/\/me$/);
@@ -555,7 +506,7 @@ test.describe('axe: the sidebar over the page', () => {
     test(`no violations with the sidebar open at 834 [${theme}]`, async ({ browser, baseURL }) => {
       const context = await browser.newContext({
         baseURL,
-        storageState: studentState,
+        storageState: userState,
         viewport: { width: 834, height: 1194 },
       });
       try {
@@ -602,7 +553,7 @@ async function tabUntilFocused(
 
 test.describe('keyboard-only traversal (plan, Phase 15 task 4: "the grid is reachable and escapable by keyboard")', () => {
   test('the heatmap grid is reachable and escapable by keyboard', async ({ browser, baseURL }) => {
-    await withPage(browser, baseURL, studentState, async (page) => {
+    await withPage(browser, baseURL, userState, async (page) => {
       // The grid is on the profile now — /me became the activity feed, and
       // the two pages had been rendering the same heatmap from the same data.
       await page.goto(`/u/${E2E_VIEWPORT_HANDLE}`);
@@ -641,7 +592,7 @@ test.describe('keyboard-only traversal (plan, Phase 15 task 4: "the grid is reac
     browser,
     baseURL,
   }) => {
-    await withPage(browser, baseURL, studentState, async (page) => {
+    await withPage(browser, baseURL, userState, async (page) => {
       await page.goto(`/courses/${fixtures.courseSlug}/lessons/${fixtures.lessonSlug}`);
 
       // The seeded lesson's first code line carries one author annotation

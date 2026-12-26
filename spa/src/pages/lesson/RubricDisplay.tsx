@@ -2,13 +2,13 @@
  * A rubric block, read-only (design §9.4). Two states of the same list:
  *
  *   - Before a submission is returned: just the declared criteria and their
- *     max — "students read the criteria before submitting" (design §9.4,
+ *     max — "learners read the criteria before submitting" (design §9.4,
  *     RubricCriterion's own doc comment: unlike a quiz choice's `correct`,
  *     nothing here is secret).
  *   - Once returned: the same list, plus each criterion's earned score and
- *     a total — the student's score breakdown.
+ *     a total — the learner's score breakdown.
  *
- * The teacher's OWN rubric UI (the scoring form on the grading view) is a
+ * The grader's OWN rubric UI (the scoring form on the grading view) is a
  * separate, interactive component — this one only ever reads.
  */
 
@@ -34,7 +34,7 @@ export default function RubricDisplay({ criteria, scores }: RubricDisplayProps) 
         Rubric{totals ? `, ${totals.earned} of ${totals.possible} points` : ''}
       </h2>
       {!graded ? (
-        <p className="dl-muted small">Your teacher scores this after you submit.</p>
+        <p className="dl-muted small">The owner of the course scores this after you submit.</p>
       ) : null}
       <ul className="plain">
         {criteria.map((criterion) => {

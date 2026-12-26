@@ -7,7 +7,7 @@
  * THE RULE THIS SERVES: api-go/internal/submissions's POST .../grade
  * refuses a `rubricScores` array that does not cover every declared
  * criterion exactly once (400) — there is no partial-score write. Losing a
- * teacher's typed-in scores to that refusal is the bug design review called
+ * grader's typed-in scores to that refusal is the bug design review called
  * out by name, so `parseRubricInputs` validates client-side BEFORE any
  * network call, and its caller (GradingForm) never clears form state on a
  * rejection either way — the server's own message is the backstop, not the
@@ -27,7 +27,7 @@ export function findRubricCriteria(blocks: readonly Block[]): RubricCriterion[] 
   return block ? block.criteria : [];
 }
 
-/** Earned/possible totals for the score breakdown a returned submission shows the student. */
+/** Earned/possible totals for the score breakdown a returned submission shows the learner. */
 export function rubricTotals(
   criteria: readonly RubricCriterion[],
   scores: readonly RubricScore[]

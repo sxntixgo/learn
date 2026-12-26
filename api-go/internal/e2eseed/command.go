@@ -120,8 +120,7 @@ func Command(args []string, getenv func(string) string, stdout, stderr io.Writer
 		outFile = abs
 	}
 
-	fmt.Fprintf(stdout, "Seeded e2e fixtures: course=%s lesson=%s invite=%s\n",
-		manifest.CourseSlug, manifest.LessonSlug, manifest.Invite.Email)
+	fmt.Fprintf(stdout, "Seeded e2e fixtures: course=%s lesson=%s\n", manifest.CourseSlug, manifest.LessonSlug)
 	fmt.Fprintf(stdout, "Fixture manifest written to %s\n", outFile)
 	return 0
 }

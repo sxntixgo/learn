@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sxntixgo/learn/api-go/internal/auth"
@@ -53,20 +54,16 @@ func bodyObject(r *http.Request) map[string]any {
 // POST /api/v1/admin/imports
 // ---------------------------------------------------------------------------
 
+// importing holds the ids of the people whose import runs right now.
+var importing sync.Map
+
 func importRepo(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	body := bodyObject(r)
 
-	// Resolved per request from the access-token cookie — anonymous when
-	// there is none — and then re-roled from user_roles because this is a
-	// privileged mutation (design §13). The token's own role claim is
-	// discarded here; can() sees only what the database says right now.
-	// Authorization runs BEFORE any body validation: like every other
-	// admin route, an unauthorized caller learns only that they are
-	// refused, never what a valid body would have looked like.
-	actor, err := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
-	if err != nil {
-		return err
-	}
+	// Authorization runs BEFORE any body validation: an unauthorized caller
+	// learns only that they are refused, never what a valid body would have
+	// looked like.
+	actor := auth.ResolveActor(r, pool)
 	if !policy.Can(actor, "repo:import", policy.Resource{}) {
 		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
@@ -86,6 +83,12 @@ func importRepo(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 		ref = &refStr
 	}
 
+	// A clone may take minutes and a lot of disk: one at a time for each person.
+	if _, busy := importing.LoadOrStore(actor.ID, true); busy {
+		return httpx.Refuse(http.StatusConflict, "Another import of yours is still running. Wait for it to finish.")
+	}
+	defer importing.Delete(actor.ID)
+
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK) // Fastify's reply.send(stream): 200 even for imports that fail
@@ -99,7 +102,7 @@ func importRepo(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 
 	// allowFileUrl is NEVER passed through — `url` is attacker-influenced
 	// input straight from the request body (see content.CloneOptions).
-	_, _ = content.RunImportPipeline(r.Context(), conn.Conn(), urlStr, ref, func(ev content.ImportProgressEvent) {
+	_, _ = content.RunImportPipeline(r.Context(), conn.Conn(), urlStr, ref, &actor, func(ev content.ImportProgressEvent) {
 		writeEvent(w, flusher, ev)
 	})
 	return nil
@@ -185,8 +188,8 @@ type importRunLog struct {
 }
 
 func listImportRuns(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
-	// Reads trust the JWT's roles; only writes re-read them (adminbadges'
-	// rule, same here: admin.ts does NOT call actorWithFreshRoles on GET).
+	// Everybody sees their own runs. Whoever may hand on a course nobody owns
+	// also sees the runs nobody started here: those of the command line.
 	actor := auth.ResolveActor(r, pool)
 	if !policy.Can(actor, "import:history:read", policy.Resource{}) {
 		return httpx.Refuse(http.StatusForbidden, "Forbidden")
@@ -197,8 +200,9 @@ func listImportRuns(pool *db.Pool, w http.ResponseWriter, r *http.Request) error
               ir.started_at, ir.finished_at, ir.log
          from import_runs ir
          left join content_repos cr on cr.id = ir.repo_id
+        where ir.started_by = $2 or (ir.started_by is null and $3)
         order by ir.started_at desc
-        limit $1`, clampHistoryLimit(r.URL.Query()))
+        limit $1`, clampHistoryLimit(r.URL.Query()), actor.ID, policy.Can(actor, "course:unowned:list", policy.Resource{}))
 	if err != nil {
 		return err
 	}

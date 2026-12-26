@@ -45,15 +45,11 @@ func registerSSOAdminRoutes(rt *httpx.Router, d *loginDeps) {
 	// resolve defaults to deny: routes mounted without wiring get no admin.
 	resolve := d.ssoActor
 	if resolve == nil {
-		resolve = func(*http.Request) (policy.Actor, error) { return policy.Actor{Anonymous: true}, nil }
+		resolve = func(*http.Request) policy.Actor { return policy.Actor{Anonymous: true} }
 	}
 
 	guard := func(w http.ResponseWriter, r *http.Request, action string) (policy.Actor, bool) {
-		actor, err := resolve(r) // fresh roles, same rule as every admin route (§13)
-		if err != nil {          // never decide from a half-read identity
-			httpx.WriteError(w, httpx.NewFrameworkError(http.StatusInternalServerError, "Failed to resolve the actor."))
-			return policy.Actor{}, false
-		}
+		actor := resolve(r)
 		if !policy.Can(actor, action, policy.Resource{}) {
 			httpx.WriteMessage(w, http.StatusForbidden, "Forbidden")
 			return policy.Actor{}, false

@@ -4,10 +4,12 @@ A self-hosted place to take courses that live in git.
 
 - **Courses are folders of Markdown** with quizzes, exercises, charts, diagrams and annotated code. Import them from a
   repository; `npm run validate` checks one and `npm run scaffold` starts one.
-- **Learn:** enrol, read, answer, and pick up where you stopped. Search covers every lesson you can see.
-- **Get reviewed:** open answers wait for a grader; attempts and feedback stay with the lesson.
+- **Everybody creates and takes courses.** Whoever imports a course owns it. It is theirs alone until they share it
+  with somebody's username; then it is in that person's courses at once, and they can leave it again.
+- **Learn:** read, answer, and pick up where you stopped. Search covers every lesson you can see.
+- **Get reviewed:** submitted exercises wait for the owner of the course; attempts and feedback stay with the lesson.
 - **Badges and degrees**, a profile with an activity map, and settings for who sees it.
-- **People:** invitations, roles, course owners, single sign-on, and an audit log.
+- **Two roles:** users, and admins, who also run the server: accounts, registration, single sign-on, audit log.
 - **Backups** that are checked, and that can be restored with one command.
 
 A Go server with Postgres serves the API and the React app. Design and plans: [docs/](docs/).
@@ -99,6 +101,27 @@ To run the full stack with Docker Compose:
    cat docker/Caddyfile.example
    ```
 
+## Accounts
+
+On its first start the server prints a one-time setup token in its log. It makes the first account, an admin:
+
+```bash
+curl -X POST http://localhost:3001/api/v1/setup -H 'Content-Type: application/json' -d '{
+  "setupToken": "the token from the log",
+  "admin": { "email": "you@example.test", "handle": "you", "password": "at least 12 characters" }
+}'
+```
+
+**Without single sign-on** anybody can register on the sign-in page. The account waits until an admin accepts it in
+**Settings → Users**, where an admin also changes roles, turns accounts off, deletes them, and can close registration.
+
+**With single sign-on** the provider decides: `learn-admins` are admins, `learn-users` are users, and somebody in
+neither group is refused. Nobody can register, and passwords that already work keep working. Change the groups with
+`LEARN_SSO_GROUPS` (see `.env.example`).
+
+Admins do not see other people's courses. They do see the ones nobody owns, in **Admin → Courses without an owner**,
+and give them to somebody.
+
 ## Single sign-on
 
 Two ways to configure OIDC (authorization code + PKCE): environment variables are
@@ -110,7 +133,7 @@ are matched on the provider's verified e-mail.
 first four are set. The admin screen shows those values, and saving there replaces
 them.
 
-*By admin* (`/settings/sso`, admin-only, `instance:settings:*` in the §5 matrix):
+*By admin* (`/settings/sso`, admins only):
 issuer, client ID, client secret, button label, enable switch, a Test button that
 runs discovery without saving, and the redirect URI to paste into the provider —
 `https://<this instance>/api/v1/auth/oidc/callback`. Saving takes effect on the
@@ -178,12 +201,11 @@ The Go backup/restore tests (`api-go/internal/backup`, `internal/restore`) are
 the proof this loop actually works, not just that the commands run without
 error: they populate a scratch database across `users`,
 `courses`, `modules`, `lessons`, `lesson_progress`, `activity_events`,
-`enrollments`, and `user_roles`, backs it up, restores the dump into a second
+and `enrollments`, backs it up, restores the dump into a second
 fresh database, and asserts row counts *and* a content checksum match per table.
 It also confirms the restore doesn't just copy rows but preserves real schema
-behavior — `activity_events`'s append-only trigger and `user_roles`'s
-admin-exclusivity constraint both still reject the operations they're supposed to
-reject after a round trip through backup and restore.
+behavior — `activity_events`'s append-only trigger and the check on `users.role` both still
+reject the operations they're supposed to reject after a round trip through backup and restore.
 
 An untested restore is not a backup, it's a hope — restore this into a scratch
 database occasionally and confirm the app actually comes up against it, not just

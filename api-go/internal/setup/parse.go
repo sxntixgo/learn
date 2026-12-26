@@ -46,7 +46,6 @@ type Account struct {
 type Request struct {
 	SetupToken string
 	Admin      Account
-	Student    Account
 	Timezone   *string
 }
 
@@ -65,22 +64,14 @@ func Parse(body httpx.Body) (Request, string) {
 		return Request{}, "setupToken is required."
 	}
 
-	admin, msg := parseAccount(obj["admin"], "admin")
+	raw, ok := obj["admin"].(map[string]any)
+	if !ok {
+		return Request{}, "admin is required and must be an object with email, handle and password."
+	}
+	admin, msg := ParseAccount(raw, "admin.")
 	if msg != "" {
 		return Request{}, msg
 	}
-	student, msg := parseAccount(obj["student"], "student")
-	if msg != "" {
-		return Request{}, msg
-	}
-
-	if admin.Email == student.Email {
-		return Request{}, "The operator and student accounts must use different email addresses."
-	}
-	if admin.Handle == student.Handle {
-		return Request{}, "The operator and student accounts must use different handles."
-	}
-
 	var timezone *string
 	if raw, present := obj["timezone"]; present && raw != nil {
 		tz, isStr := raw.(string)
@@ -91,48 +82,43 @@ func Parse(body httpx.Body) (Request, string) {
 	}
 
 	setupToken = strings.TrimSpace(setupToken)
-	return Request{SetupToken: setupToken, Admin: admin, Student: student, Timezone: timezone}, ""
+	return Request{SetupToken: setupToken, Admin: admin, Timezone: timezone}, ""
 }
 
-// parseAccount is bootstrap.ts's parseAccount over account-fields.ts helpers,
-// including the order of checks — messages are asserted per field.
-func parseAccount(raw any, label string) (Account, string) {
-	account, ok := raw.(map[string]any)
-	if !ok {
-		return Account{}, label + " is required and must be an object with email, handle and password."
-	}
-
+// ParseAccount reads the account somebody makes for themselves, at the first
+// setup and when registering. prefix goes before a field's name in the message.
+func ParseAccount(account map[string]any, prefix string) (Account, string) {
 	rawEmail, isStr := account["email"].(string)
 	if !isStr {
-		return Account{}, label + ".email is required."
+		return Account{}, prefix + "email is required."
 	}
 	email := strings.ToLower(strings.TrimSpace(rawEmail))
 	if httpx.UTF16Len(email) > maxEmailLength || !emailPattern.MatchString(email) {
-		return Account{}, label + ".email is not a valid email address."
+		return Account{}, prefix + "email is not a valid email address."
 	}
 
-	handle, msg := parseHandle(account["handle"], label)
+	handle, msg := parseHandle(account["handle"], prefix)
 	if msg != "" {
 		return Account{}, msg
 	}
 
 	password, ok := account["password"].(string)
 	if !ok || httpx.UTF16Len(password) < minPasswordLength {
-		return Account{}, label + ".password must be at least 12 characters."
+		return Account{}, prefix + "password must be at least 12 characters."
 	}
 	if httpx.UTF16Len(password) > maxPasswordLength {
-		return Account{}, label + ".password must be at most 200 characters."
+		return Account{}, prefix + "password must be at most 200 characters."
 	}
 
 	var displayName *string
 	if rawName, present := account["displayName"]; present && rawName != nil {
 		name, isStr := rawName.(string)
 		if !isStr {
-			return Account{}, label + ".displayName must be a string when provided."
+			return Account{}, prefix + "displayName must be a string when provided."
 		}
 		name = strings.TrimSpace(name)
 		if httpx.UTF16Len(name) > maxDisplayNameLen {
-			return Account{}, label + ".displayName must be at most 80 characters."
+			return Account{}, prefix + "displayName must be at most 80 characters."
 		}
 		if name != "" {
 			displayName = &name
@@ -144,17 +130,17 @@ func parseAccount(raw any, label string) (Account, string) {
 
 // parseField is parseHandle: normalize (trim + lowercase), then the database's
 // own pattern, then the reserved list.
-func parseHandle(raw any, label string) (string, string) {
+func parseHandle(raw any, prefix string) (string, string) {
 	value, isStr := raw.(string)
 	if !isStr {
-		return "", label + ".handle is required."
+		return "", prefix + "handle is required."
 	}
 	handle := strings.ToLower(strings.TrimSpace(value))
 	if !handlePattern.MatchString(handle) {
-		return "", label + ".handle must be 2-31 characters of a-z, 0-9, hyphen or underscore, starting with a letter or digit."
+		return "", prefix + "handle must be 2-31 characters of a-z, 0-9, hyphen or underscore, starting with a letter or digit."
 	}
 	if reservedHandles[handle] {
-		return "", label + `.handle "` + handle + `" is reserved.`
+		return "", prefix + `handle "` + handle + `" is reserved.`
 	}
 	return handle, ""
 }

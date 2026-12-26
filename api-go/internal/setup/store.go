@@ -33,25 +33,12 @@ const unauthorizedMessage = "Invalid setup token."
 
 const noRowMessage = "instance_state has no row — run migrations before serving requests"
 
-type insertedUser struct {
-	id          string
-	email       string
-	handle      string
-	displayName *string
-}
-
-// Outcome is a successful claim: the two accounts, each with its single role.
-type Outcome struct {
-	Admin   User
-	Student User
-}
-
 type User struct {
-	ID          string   `json:"id"`
-	Email       string   `json:"email"`
-	Handle      string   `json:"handle"`
-	DisplayName *string  `json:"displayName"`
-	Roles       []string `json:"roles"`
+	ID          string  `json:"id"`
+	Email       string  `json:"email"`
+	Handle      string  `json:"handle"`
+	DisplayName *string `json:"displayName"`
+	Role        string  `json:"role"`
 }
 
 // Status is GET /api/v1/setup: does a row say the instance is claimed? A
@@ -73,7 +60,7 @@ func Status(ctx context.Context, pool *db.Pool) (bool, error) {
 // The database decides who wins; this function only reads its verdict. A
 // non-nil error is an infrastructure fault (500), never a refused request —
 // refusals arrive as (reason, message).
-func Claim(ctx context.Context, pool *db.Pool, req Request) (Outcome, FailureReason, string, error) {
+func Claim(ctx context.Context, pool *db.Pool, req Request) (User, FailureReason, string, error) {
 	// Cheap read first: bootstrapped? token right? No password hashing for a
 	// caller who cannot possibly win — this route is unauthenticated and
 	// unthrottled by design (bootstrap.ts's CPU-exhaustion note).
@@ -88,13 +75,13 @@ func Claim(ctx context.Context, pool *db.Pool, req Request) (Outcome, FailureRea
 		   from instance_state
 		  where id = 1`, tokenHash).Scan(&preBootstrapped, &tokenMatches)
 	if err != nil {
-		return Outcome{}, "", "", claimRowErr(err)
+		return User{}, "", "", claimRowErr(err)
 	}
 	if preBootstrapped != nil {
-		return Outcome{}, ReasonGone, "This instance has already been set up.", nil
+		return User{}, ReasonGone, "This instance has already been set up.", nil
 	}
 	if !tokenMatches {
-		return Outcome{}, ReasonUnauthorized, unauthorizedMessage, nil
+		return User{}, ReasonUnauthorized, unauthorizedMessage, nil
 	}
 
 	// Hashing happens before the transaction opens: it is by far the slowest
@@ -103,16 +90,11 @@ func Claim(ctx context.Context, pool *db.Pool, req Request) (Outcome, FailureRea
 	// hashing. Two hashes, both real — this is where accounts get credentials.
 	adminHash, err := password.Hash(req.Admin.Password)
 	if err != nil {
-		return Outcome{}, "", "", err
+		return User{}, "", "", err
 	}
-	studentHash, err := password.Hash(req.Student.Password)
-	if err != nil {
-		return Outcome{}, "", "", err
-	}
-
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return Outcome{}, "", "", err
+		return User{}, "", "", err
 	}
 	defer tx.Rollback(ctx) // no-op once committed
 
@@ -121,10 +103,10 @@ func Claim(ctx context.Context, pool *db.Pool, req Request) (Outcome, FailureRea
 	// indistinguishable in the database afterwards.
 	var beforeBootstrapped *time.Time
 	if err := tx.QueryRow(ctx, `select bootstrapped_at from instance_state where id = 1`).Scan(&beforeBootstrapped); err != nil {
-		return Outcome{}, "", "", claimRowErr(err)
+		return User{}, "", "", claimRowErr(err)
 	}
 	if beforeBootstrapped != nil {
-		return Outcome{}, ReasonGone, "This instance has already been set up.", nil
+		return User{}, ReasonGone, "This instance has already been set up.", nil
 	}
 
 	// THE CLAIM. The token hash is part of the predicate, so there is no gap
@@ -142,71 +124,47 @@ func Claim(ctx context.Context, pool *db.Pool, req Request) (Outcome, FailureRea
 	if errors.Is(err, pgx.ErrNoRows) {
 		var after *time.Time
 		if err := tx.QueryRow(ctx, `select bootstrapped_at from instance_state where id = 1`).Scan(&after); err != nil {
-			return Outcome{}, "", "", claimRowErr(err)
+			return User{}, "", "", claimRowErr(err)
 		}
 		if after != nil {
-			return Outcome{}, ReasonConflict, "Another request claimed this instance first.", nil
+			return User{}, ReasonConflict, "Another request claimed this instance first.", nil
 		}
-		return Outcome{}, ReasonUnauthorized, unauthorizedMessage, nil
+		return User{}, ReasonUnauthorized, unauthorizedMessage, nil
 	}
 	if err != nil {
-		return Outcome{}, "", "", err
+		return User{}, "", "", err
 	}
 
-	// Student account first: the operator points at it (design §5.1), not the
-	// other way round. Real Argon2id hashes ride along — no NULL seam here.
-	student, err := insertUser(ctx, tx, req.Student, studentHash, req.Timezone, nil)
+	admin, err := insertAdmin(ctx, tx, req.Admin, adminHash, req.Timezone)
 	if err != nil {
 		reason, msg, infra := insertFailure(err)
-		return Outcome{}, reason, msg, infra
-	}
-	admin, err := insertUser(ctx, tx, req.Admin, adminHash, req.Timezone, &student.id)
-	if err != nil {
-		reason, msg, infra := insertFailure(err)
-		return Outcome{}, reason, msg, infra
+		return User{}, reason, msg, infra
 	}
 
-	// admin is exclusive (design §5): the operator gets only "admin", the
-	// student only "student". The database enforces exclusivity; this is the
-	// shape that satisfies it.
-	if _, err := tx.Exec(ctx,
-		`insert into user_roles (user_id, role) values ($1, $2), ($3, $4)`,
-		admin.id, "admin", student.id, "student"); err != nil {
-		reason, msg, infra := insertFailure(err)
-		return Outcome{}, reason, msg, infra
-	}
-
-	meta, _ := json.Marshal(map[string]any{
-		"adminHandle":   admin.handle,
-		"studentId":     student.id,
-		"studentHandle": student.handle,
-	})
+	meta, _ := json.Marshal(map[string]string{"adminHandle": admin.Handle})
 	if _, err := tx.Exec(ctx,
 		`insert into audit_log (actor_id, action, target, meta)
 		 values ($1, 'instance.bootstrapped', 'instance', $2::jsonb)`,
-		admin.id, string(meta)); err != nil {
+		admin.ID, string(meta)); err != nil {
 		reason, msg, infra := insertFailure(err)
-		return Outcome{}, reason, msg, infra
+		return User{}, reason, msg, infra
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return Outcome{}, "", "", err
+		return User{}, "", "", err
 	}
 
-	return Outcome{
-		Admin:   User{ID: admin.id, Email: admin.email, Handle: admin.handle, DisplayName: admin.displayName, Roles: []string{"admin"}},
-		Student: User{ID: student.id, Email: student.email, Handle: student.handle, DisplayName: student.displayName, Roles: []string{"student"}},
-	}, "", "", nil
+	return admin, "", "", nil
 }
 
-func insertUser(ctx context.Context, tx pgx.Tx, a Account, hash string, timezone, operatorFor *string) (insertedUser, error) {
-	var u insertedUser
+func insertAdmin(ctx context.Context, tx pgx.Tx, a Account, hash string, timezone *string) (User, error) {
+	var u User
 	err := tx.QueryRow(ctx,
-		`insert into users (email, handle, password_hash, display_name, timezone, operator_for)
-		 values ($1, $2, $3, $4, $5, $6)
-		 returning id, email, handle, display_name`,
-		a.Email, a.Handle, hash, a.DisplayName, timezone, operatorFor).
-		Scan(&u.id, &u.email, &u.handle, &u.displayName)
+		`insert into users (email, handle, password_hash, display_name, timezone, role)
+		 values ($1, $2, $3, $4, $5, 'admin')
+		 returning id, email, handle, display_name, role`,
+		a.Email, a.Handle, hash, a.DisplayName, timezone).
+		Scan(&u.ID, &u.Email, &u.Handle, &u.DisplayName, &u.Role)
 	return u, err
 }
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppIcon } from '../daylight/ui';
 
-/** The card shared by sign in and accepting an invitation. */
+/** The card shared by sign in and registering. */
 export default function AuthCard({
   title,
   sub,

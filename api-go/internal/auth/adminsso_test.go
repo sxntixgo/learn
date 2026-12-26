@@ -4,7 +4,7 @@ package auth
 // the real ssoconfig.Manager over an in-memory Store double and a fake IdP —
 // no database: policy.Can's matrix is tested exhaustively in internal/policy,
 // so these inject the resolved actor through d.ssoActor (the production
-// Register wires it to ResolveActor + ActorWithFreshRoles) and pin what the
+// Register wires it to ResolveActor) and pin what the
 // routes do with the decision. The point these tests exist for: saving new
 // settings swaps the live provider IN THIS PROCESS — the login config endpoint
 // answers differently without a restart, because nothing cached a provider at
@@ -67,7 +67,7 @@ func ssoAdminDeps(mgr *ssoconfig.Manager, actor policy.Actor) *loginDeps {
 	return &loginDeps{
 		ssoMgr:    mgr,
 		appSecret: appSecret,
-		ssoActor:  func(*http.Request) (policy.Actor, error) { return actor, nil },
+		ssoActor:  func(*http.Request) policy.Actor { return actor },
 	}
 }
 
@@ -89,14 +89,14 @@ func ssoRequest(t *testing.T, rt *httpx.Router, method, path string, body any) (
 	return rec.Code, rec.Body.String()
 }
 
-var adminActor = policy.Actor{ID: "admin-1", Roles: []string{"admin"}}
+var adminActor = policy.Actor{ID: "admin-1", Role: policy.RoleAdmin}
 
 func TestAdminSSORefusesNonAdmins(t *testing.T) {
 	mgr := newManager(t, &memorySSOStore{}, ssoconfig.Settings{})
 	for name, actor := range map[string]policy.Actor{
-		"anonymous":  {Anonymous: true},
-		"learner":    {ID: "u-2", Roles: []string{"learner"}},
-		"instructor": {ID: "u-3", Roles: []string{"instructor"}},
+		"anonymous": {Anonymous: true},
+		"a user":    {ID: "u-2", Role: policy.RoleUser},
+		"no role":   {ID: "u-3"},
 	} {
 		rt := httpx.NewRouter()
 		registerSSOAdminRoutes(rt, ssoAdminDeps(mgr, actor))

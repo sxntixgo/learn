@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/sxntixgo/learn/api-go/internal/access"
 	"github.com/sxntixgo/learn/api-go/internal/db"
 )
 
@@ -39,10 +40,11 @@ type BadgeView struct {
 	Progress    CriterionProgress `json:"progress"`
 }
 
-const qBadgeViewRows = `select b.slug, b.title, b.description, c.slug as course_slug, b.criteria, ub.awarded_at
+var qBadgeViewRows = `select b.slug, b.title, b.description, c.slug as course_slug, b.criteria, ub.awarded_at
    from badges b
    left join courses c on c.id = b.course_id
    left join user_badges ub on ub.badge_id = b.id and ub.user_id = $1
+  where ub.awarded_at is not null or (` + access.AvailableBadge("b") + `)
   order by b.title`
 
 // ListBadgeProgress is views.ts's listBadgeProgress. A badge whose criteria
@@ -139,10 +141,11 @@ func isoOf(v any) string {
 	return s
 }
 
-const qDegreeViewRows = `select d.slug, d.title, d.description, d.required_slugs, d.electives_choose, d.electives_from,
+var qDegreeViewRows = `select d.slug, d.title, d.description, d.required_slugs, d.electives_choose, d.electives_from,
         ud.awarded_at
    from degrees d
    left join user_degrees ud on ud.degree_id = d.id and ud.user_id = $1
+  where ud.awarded_at is not null or ` + access.Available("d") + `
   order by d.title`
 
 // ListDegreeProgress is views.ts's listDegreeProgress.
@@ -184,7 +187,7 @@ func ListDegreeProgress(ctx context.Context, q db.Querier, userId string) ([]Deg
 	completed := CompletedCoursesOf(facts)
 
 	imported := map[string]string{}
-	irows, err := q.Query(ctx, `select slug, title from courses`)
+	irows, err := q.Query(ctx, `select c.slug, c.title from readable_courses rc join courses c on c.id = rc.course_id where rc.user_id = $1`, userId)
 	if err != nil {
 		return nil, err
 	}

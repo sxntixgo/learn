@@ -1,18 +1,6 @@
 /*
- * Catalog (M2/P3, docs/design/2026-09-02-artboard-spec.md §2, §4) —
- * "browsing only... filters, all five courses, no progress banner, no
- * stats." The extracted spec says "filters" and stops there; no artboard
- * CSS or brief in the source project names which field. `tags` is the one
- * piece of course metadata the catalog card already shows (page.tsx's
- * `.cardMeta`) and the only one `CourseSummary` (openapi.yaml) carries that
- * is meaningfully a *category* rather than free text — visibility is
- * already a badge, not a filter, and title/description search already has
- * a home at `/search`. So the filter set is derived from the tags actually
- * present on the returned courses, not a hardcoded list that could drift
- * from what a course declares.
- *
- * Kept out of page.tsx so it is testable without a server component or a
- * browser — the same split as src/lib/home.ts.
+ * Filtering the list of courses by tag. The filters are the tags the courses
+ * really have, not a fixed list that could drift from them.
  */
 
 /** The minimal shape either function needs — anything with a `tags` array. */

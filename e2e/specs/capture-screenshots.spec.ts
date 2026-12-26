@@ -11,8 +11,7 @@
  *
  * Routes:
  * - With artboards (full 4×2): /, /login, /search, /settings/profile, /u/[handle]
- * - Without artboards (sample only): /me, /grading, /admin/imports
- * - Explicitly excluded: /invite/[token] (burns token on first visit), others noted below
+ * - Without artboards (sample only): /me, /grading, /import
  */
 
 import { test, type Page } from '@playwright/test';
@@ -47,7 +46,7 @@ const ARTBOARD_ROUTES = [
 const SAMPLE_ROUTES = [
   { name: 'me', path: '/me' },
   { name: 'grading', path: '/grading' },
-  { name: 'admin-imports', path: '/admin/imports' },
+  { name: 'import', path: '/import' },
 ];
 
 /**

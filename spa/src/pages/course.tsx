@@ -1,18 +1,24 @@
 import type { LoaderFunctionArgs } from 'react-router';
 import { Link, useLoaderData, useNavigate } from 'react-router';
-import type { CourseDetail, CourseProgressSummary } from '../lib/api';
-import { fetchCourse, fetchCourseProgress } from '../lib/api';
+import type { CourseDetail, CoursePerson, CourseProgressSummary } from '../lib/api';
+import { fetchCourse, fetchCoursePeople, fetchCourseProgress } from '../lib/api';
 import { lessonHref, lessonMeta } from '../lib/home';
 import { withAuthRedirect } from '../lib/require-auth';
 import Progress from '../components/Progress';
 import { PageHead } from '../daylight/Shell';
 import { Empty, Icon } from '../daylight/ui';
-import EnrolButton from './EnrolButton';
-import PublishControl from './PublishControl';
+import LeaveMenu from './LeaveMenu';
 import NotFoundPage from './not-found';
+import SharePanel from './SharePanel';
 
 export type CourseData =
-  { course: CourseDetail; progress: CourseProgressSummary | null } | { notFound: true };
+  | {
+      course: CourseDetail;
+      progress: CourseProgressSummary | null;
+      /** Whom the course is shared with; its owner only. */
+      people: CoursePerson[] | null;
+    }
+  | { notFound: true };
 
 export async function courseLoader({ params }: LoaderFunctionArgs): Promise<CourseData> {
   const courseSlug = params.courseSlug ?? '';
@@ -23,7 +29,10 @@ export async function courseLoader({ params }: LoaderFunctionArgs): Promise<Cour
   if (!course) {
     return { notFound: true };
   }
-  return { course, progress };
+  const people = course.owned
+    ? await withAuthRedirect(`/courses/${courseSlug}`, () => fetchCoursePeople(courseSlug))
+    : null;
+  return { course, progress, people };
 }
 
 export default function CoursePage() {
@@ -33,37 +42,31 @@ export default function CoursePage() {
   if ('notFound' in data) {
     return <NotFoundPage />;
   }
-  const { course, progress } = data;
+  const { course, progress, people } = data;
 
-  // Absent progress (anonymous or not enrolled) means no lesson is marked, never "not started".
   const states = new Map((progress?.lessons ?? []).map((l) => [l.slug, l.state]));
   const tracks = new Map(course.tracks.map((t) => [t.key, t.name]));
   const lessons = course.modules.flatMap((mod) => mod.lessons);
   const next = lessons.find((l) => states.get(l.slug) !== 'complete') ?? null;
-  const enrol = (
-    <EnrolButton
-      key={String(course.enrolled)}
-      courseSlug={course.slug}
-      courseTitle={course.title}
-      enrolled={course.enrolled}
-    />
-  );
   const started = (progress?.completedLessons ?? 0) > 0;
 
   return (
     <>
       <PageHead
         title={course.title}
-        sub={course.subtitle ?? undefined}
-        back={{ label: 'Back to catalog', onClick: () => void navigate('/') }}
-        aside={course.enrolled ? enrol : null}
+        sub={
+          course.owned || !course.ownerHandle
+            ? (course.subtitle ?? undefined)
+            : [course.subtitle, `From @${course.ownerHandle}`].filter(Boolean).join(' · ')
+        }
+        back={{ label: 'Back to courses', onClick: () => void navigate('/') }}
+        aside={course.owned ? null : <LeaveMenu courseSlug={course.slug} title={course.title} />}
       >
-        {course.enrolled && next ? (
+        {next ? (
           <Link className="dl-btn is-primary" to={lessonHref(course.slug, next.slug)}>
             {started ? 'Resume' : 'Start course'}
           </Link>
         ) : null}
-        {course.enrolled ? null : enrol}
       </PageHead>
 
       {course.description || course.tracks.length > 0 || (progress && progress.totalLessons > 0) ? (
@@ -87,12 +90,6 @@ export default function CoursePage() {
               ))}
             </ul>
           ) : null}
-        </section>
-      ) : null}
-
-      {course.canPublish ? (
-        <section className="dl-card" aria-label="Who can see this course">
-          <PublishControl courseSlug={course.slug} visibility={course.visibility} />
         </section>
       ) : null}
 
@@ -136,7 +133,7 @@ export default function CoursePage() {
                               </small>
                             </span>
                             {complete ? <span className="dl-muted">Done</span> : null}
-                            {course.enrolled && lesson === next ? (
+                            {lesson === next ? (
                               <span className="dl-tag is-accent">Next</span>
                             ) : null}
                             <Icon name="right" size={20} />
@@ -151,6 +148,8 @@ export default function CoursePage() {
           ))}
         </ol>
       )}
+
+      {people ? <SharePanel key={course.slug} course={course} people={people} /> : null}
     </>
   );
 }

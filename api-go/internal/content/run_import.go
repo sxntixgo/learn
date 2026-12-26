@@ -17,6 +17,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/sxntixgo/learn/api-go/internal/policy"
 )
 
 type ImportStage string
@@ -85,17 +87,17 @@ func preImportFailureLog(problems []string) ([]byte, error) {
 // so this is never called once it has started (that would double the row for
 // one attempt). The log keeps both shapes: error.message for generic readers
 // and problems[] for the admin history list.
-func recordPreImportFailure(ctx context.Context, conn *pgx.Conn, repoID, slug, commit *string, problems []string) (string, error) {
+func recordPreImportFailure(ctx context.Context, conn *pgx.Conn, by *policy.Actor, repoID, slug, commit *string, problems []string) (string, error) {
 	logJSON, err := preImportFailureLog(problems)
 	if err != nil {
 		return "", err
 	}
 	var id string
 	err = conn.QueryRow(ctx,
-		`insert into import_runs (repo_id, course_slug, commit_sha, status, finished_at, log)
-     values ($1, $2, $3, 'failed', now(), $4::jsonb)
+		`insert into import_runs (repo_id, course_slug, commit_sha, status, finished_at, log, started_by)
+     values ($1, $2, $3, 'failed', now(), $4::jsonb, $5)
      returning id`,
-		repoID, slug, commit, string(logJSON),
+		repoID, slug, commit, string(logJSON), actorID(by),
 	).Scan(&id)
 	return id, err
 }
@@ -104,8 +106,9 @@ func recordPreImportFailure(ctx context.Context, conn *pgx.Conn, repoID, slug, c
 // one pooled connection (TypeScript's PoolClient), reporting each stage to
 // emit as it starts and the terminal 'done'/'failed' once known. It always
 // removes the temp clone directory before returning, success or failure
-// (design §4: no content left on disk after an import).
-func RunImportPipeline(ctx context.Context, conn *pgx.Conn, url string, ref *string, emit func(ImportProgressEvent)) (RunImportOutcome, error) {
+// (design §4: no content left on disk after an import). by is who imports: they
+// own a course that is new, and may only update one that is theirs.
+func RunImportPipeline(ctx context.Context, conn *pgx.Conn, url string, ref *string, by *policy.Actor, emit func(ImportProgressEvent)) (RunImportOutcome, error) {
 	refSuffix := ""
 	if ref != nil && *ref != "" { // TS truthiness: an empty ref behaves like none
 		refSuffix = fmt.Sprintf(" (ref: %s)", *ref)
@@ -114,13 +117,13 @@ func RunImportPipeline(ctx context.Context, conn *pgx.Conn, url string, ref *str
 
 	var notOK = RunImportOutcome{}
 
-	repo, err := CloneCourseRepo(url, CloneOptions{Ref: ref}) // allowFileUrl is NEVER set here — see clone.ts
+	repo, err := CloneCourseRepo(url, CloneOptions{Ref: ref, PublicOnly: by != nil && by.Role != policy.RoleAdmin}) // allowFileUrl is NEVER set here — see clone.ts
 	if err != nil {
 		problems := problemsFromError(err)
 		// Not wrapped in the swallow-the-recording-error handling below:
 		// run-import.ts does not catch it either, and a failure this early
 		// with nowhere to record it is worth surfacing.
-		runID, recErr := recordPreImportFailure(ctx, conn, nil, nil, nil, problems)
+		runID, recErr := recordPreImportFailure(ctx, conn, by, nil, nil, nil, problems)
 		if recErr != nil {
 			return RunImportOutcome{}, recErr
 		}
@@ -139,7 +142,7 @@ func RunImportPipeline(ctx context.Context, conn *pgx.Conn, url string, ref *str
 	// run id rather than mask them with a second failure.
 	failBeforeWrite := func(repoID, slug *string, problems []string) RunImportOutcome {
 		var importRunID *string
-		if runID, recErr := recordPreImportFailure(ctx, conn, repoID, slug, &commit, problems); recErr == nil {
+		if runID, recErr := recordPreImportFailure(ctx, conn, by, repoID, slug, &commit, problems); recErr == nil {
 			importRunID = &runID
 		}
 		emit(ImportProgressEvent{Stage: StageFailed, Problems: problems, ImportRunID: importRunID})
@@ -162,7 +165,7 @@ func RunImportPipeline(ctx context.Context, conn *pgx.Conn, url string, ref *str
 	emit(ImportProgressEvent{Stage: StageValidating, Message: "Validating manifest and lessons..."})
 	validation := ValidateCourseDir(repo.Dir)
 	if !validation.OK {
-		runID, recErr := recordPreImportFailure(ctx, conn, &repoID, validation.Slug, &commit, validation.Problems)
+		runID, recErr := recordPreImportFailure(ctx, conn, by, &repoID, validation.Slug, &commit, validation.Problems)
 		if recErr != nil { // TS: this throw lands in the catch-all below
 			return failBeforeWrite(&repoID, validation.Slug, problemsFromError(recErr)), nil
 		}
@@ -178,7 +181,7 @@ func RunImportPipeline(ctx context.Context, conn *pgx.Conn, url string, ref *str
 	}
 
 	emit(ImportProgressEvent{Stage: StageWriting, Message: "Writing to the database..."})
-	result, err := ImportCourse(ctx, conn, course, ImportOptions{Commit: &commit, RepoID: &repoID})
+	result, err := ImportCourse(ctx, conn, course, ImportOptions{Commit: &commit, RepoID: &repoID, By: by})
 	if err != nil {
 		// ImportCourse already wrote its own failed import_runs row (see
 		// import.go's startImportRun/finishImportRun) — writing a second one
