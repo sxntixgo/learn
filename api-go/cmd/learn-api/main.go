@@ -166,6 +166,7 @@ func main() {
 
 	setup.Register(rt, pool)
 	auth.Register(rt, pool, sessions, sessStore, auditSink, ssoMgr, cfg.AppSecret)
+	auth.RegisterActivity(rt, pool, trail)
 	courses.Register(rt, pool)
 	progress.Register(rt, pool)
 	quiz.Register(rt, pool)

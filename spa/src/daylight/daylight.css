@@ -1175,3 +1175,75 @@ a.dl-card:hover,
 .dl-account .dl-select {
   width: 112px;
 }
+
+/* Settings, Activity (assets/Code/activity.js) */
+.dl-activity {
+  max-width: 760px;
+}
+.dl-activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.dl-activity-head > h2 {
+  flex: 1;
+  margin: 0;
+}
+.dl-activity-head > .dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.dl-activity-head .dl-select {
+  width: auto;
+  min-width: 150px;
+}
+.dl-activity-about {
+  margin: 6px 0 8px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.dl-activity-day {
+  margin: 20px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: none;
+}
+.dl-activity-row {
+  align-items: flex-start;
+}
+.dl-activity-row:hover {
+  background: none;
+}
+.dl-activity-row > time {
+  flex: 0 0 72px;
+  white-space: nowrap;
+  padding-top: 2px;
+  font-size: 14px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dl-activity-row > .grow {
+  overflow-wrap: anywhere;
+}
+.dl-activity-row .dl-tag.is-failed {
+  background: var(--error-soft);
+  color: var(--error);
+}
+.dl-activity-empty {
+  padding: 24px 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+.dl-activity-foot {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  margin-top: 16px;
+}
+.dl-activity-foot:empty {
+  display: none;
+}

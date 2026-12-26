@@ -30,6 +30,7 @@ const PAGES: TabPage[] = [
   { value: '/settings/view', label: 'View', icon: 'eye' },
   { value: '/settings/users', label: 'Users', icon: 'share', adminOnly: true },
   { value: '/settings/sso', label: 'Single sign-on', icon: 'link', adminOnly: true },
+  { value: '/settings/activity', label: 'Activity', icon: 'clock', adminOnly: true },
 ];
 
 /** Settings: tabs, or a list of pages on phones, where the pages of the sidebar's Manage group join the list. */

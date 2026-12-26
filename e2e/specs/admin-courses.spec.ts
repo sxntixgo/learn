@@ -42,7 +42,7 @@ test('nobody else gets the page, or a way to it', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Primary' });
   await expect(nav.getByRole('link', { name: 'Grading queue' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Admin' })).toHaveCount(0);
-  for (const path of ['/admin/courses', '/admin/audit', '/settings/users', '/settings/sso']) {
+  for (const path of ['/admin/courses', '/admin/audit', '/settings/users', '/settings/sso', '/settings/activity']) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/no-access/);
   }

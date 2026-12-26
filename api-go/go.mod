@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/gen2brain/webp v0.6.4
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/sxntixgo/gokit v0.4.1-0.20261226122438-a15d6f25057c
+	github.com/sxntixgo/gokit v0.4.1-0.20261226224534-b3822e805d83
 	github.com/yuin/goldmark v1.8.8
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.61.0

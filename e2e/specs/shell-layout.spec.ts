@@ -205,6 +205,7 @@ test.describe('settings hold what the account menu used to', () => {
           'View',
           'Users',
           'Single sign-on',
+          'Activity',
         ]);
         await expect(page.getByRole('link', { name: 'View your profile' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();

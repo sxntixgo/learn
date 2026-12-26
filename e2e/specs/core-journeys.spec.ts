@@ -88,6 +88,13 @@ test('register, be accepted, get a course, take it, and leave it', async ({ page
     });
   });
 
+  await test.step('the admin reads it in Activity, with the sign-ins', async () => {
+    await as(browser, fixtures.adminUser, '/settings/activity', async (admin) => {
+      await expect(admin.getByText(/course shared/i).first()).toBeVisible();
+      await expect(admin.getByText('Signed in with a password').first()).toBeVisible();
+    });
+  });
+
   await test.step('it is in their courses at once', async () => {
     await page.goto('/');
     await page
