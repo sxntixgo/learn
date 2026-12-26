@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/sxntixgo/gokit/audit"
+	"github.com/sxntixgo/gokit/session"
 
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
@@ -20,7 +21,7 @@ import (
 // GET + PATCH /api/v1/me — routes/me.ts's first two routes. The response
 // shape is contractual: web reads it field-by-field, so this struct's
 // declaration order IS the JSON key order (id, displayName, handle,
-// hasProfile, timezone, timezoneSource, inviteBudget).
+// hasProfile, timezone, timezoneSource, inviteBudget, canChangePassword).
 
 const defaultTimezone = "UTC" // time/timezone.ts DEFAULT_TIMEZONE
 
@@ -60,6 +61,9 @@ type meResponse struct {
 	// Design §12's platform-invite budget, 0 for everyone it was never
 	// granted to.
 	InviteBudget int `json:"inviteBudget"`
+	// Whether to offer the password form: this session began with the
+	// account's own password, not at the identity provider.
+	CanChangePassword bool `json:"canChangePassword"`
 }
 
 type meUserRow struct {
@@ -67,6 +71,7 @@ type meUserRow struct {
 	DisplayName *string
 	Handle      *string
 	Timezone    *string
+	HasPassword bool
 }
 
 func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
@@ -98,7 +103,7 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 			d.fail(w, err)
 			return
 		}
-		httpx.WriteJSON(w, http.StatusOK, row.toMe(budget, hasStudentRole(actor.Roles)))
+		httpx.WriteJSON(w, http.StatusOK, row.toMe(r.Context(), budget, hasStudentRole(actor.Roles)))
 	})
 
 	rt.PATCH("/api/v1/me", func(w http.ResponseWriter, r *http.Request) {
@@ -150,7 +155,7 @@ func registerMeRoutes(rt *httpx.Router, d *loginDeps) {
 			d.fail(w, err)
 			return
 		}
-		httpx.WriteJSON(w, http.StatusOK, row.toMe(budget, hasStudentRole(actor.Roles)))
+		httpx.WriteJSON(w, http.StatusOK, row.toMe(r.Context(), budget, hasStudentRole(actor.Roles)))
 	})
 
 	// GET /api/v1/me/courses — the nav rail's one-request rollup. The policy
@@ -316,7 +321,8 @@ func enrolledCourses(ctx context.Context, pool *db.Pool, userID string) ([]meCou
 // enrollments nor a public page). Note `??` vs truthiness kept apart exactly
 // as TS has them: an empty-string column would show as "" but still source
 // "default".
-func (u *meUserRow) toMe(budget int, isStudent bool) meResponse {
+func (u *meUserRow) toMe(ctx context.Context, budget int, isStudent bool) meResponse {
+	s, _ := session.FromContext(ctx)
 	tz := defaultTimezone
 	if u.Timezone != nil {
 		tz = *u.Timezone
@@ -333,6 +339,8 @@ func (u *meUserRow) toMe(budget int, isStudent bool) meResponse {
 		Timezone:       tz,
 		TimezoneSource: source,
 		InviteBudget:   budget,
+
+		CanChangePassword: u.HasPassword && string(s.Data) != ssoSession,
 	}
 }
 
@@ -348,8 +356,8 @@ func hasStudentRole(roles []string) bool {
 func findMeUser(ctx context.Context, pool *db.Pool, id string) (*meUserRow, error) {
 	var u meUserRow
 	err := pool.QueryRow(ctx,
-		`select id, display_name, handle, timezone from users where id = $1`, id).
-		Scan(&u.ID, &u.DisplayName, &u.Handle, &u.Timezone)
+		`select id, display_name, handle, timezone, password_hash is not null from users where id = $1`, id).
+		Scan(&u.ID, &u.DisplayName, &u.Handle, &u.Timezone, &u.HasPassword)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -363,8 +371,8 @@ func updateMeTimezone(ctx context.Context, pool *db.Pool, id, timezone string) (
 	var u meUserRow
 	err := pool.QueryRow(ctx,
 		`update users set timezone = $2 where id = $1
-   returning id, display_name, handle, timezone`, id, timezone).
-		Scan(&u.ID, &u.DisplayName, &u.Handle, &u.Timezone)
+   returning id, display_name, handle, timezone, password_hash is not null`, id, timezone).
+		Scan(&u.ID, &u.DisplayName, &u.Handle, &u.Timezone, &u.HasPassword)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

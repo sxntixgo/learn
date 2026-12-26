@@ -16,11 +16,10 @@ import { ErrorText, Icon, Note } from '../daylight/ui';
  *
  * THREE STATES THE PAGE HAS TO SHOW, because the backend has three:
  *
- *  - loader data is null → GET answered 404, which happens exactly when
- *    APP_SECRET is unset. There is no key to seal a client secret under, so
- *    in-app settings do not exist here; password login and any SSO configured
- *    by environment variables keep working untouched. The screen says so
- *    rather than offering a form that could only fail.
+ *  - loader data is null → GET answered 404, which happens when
+ *    APP_SECRET is unset and the environment sets no SSO either. There is no
+ *    key to seal a client secret under, so in-app settings do not exist here.
+ *    The screen says so rather than offering a form that could only fail.
  *  - source "env" → OIDC_ISSUER wins (design: env config is the operator's,
  *    and an admin editing it away mid-incident would lock everyone out). The
  *    values are shown read-only; saving is refused with 409 by the API, which
@@ -34,18 +33,18 @@ import { ErrorText, Icon, Note } from '../daylight/ui';
  * off means unchecking Enable.
  */
 
-export async function adminSsoLoader(): Promise<SsoSettings | null> {
-  return withAuthRedirect('/admin/sso', () => fetchSsoSettings());
+export async function ssoLoader(): Promise<SsoSettings | null> {
+  return withAuthRedirect('/settings/sso', () => fetchSsoSettings());
 }
 
-export default function AdminSsoPage() {
+export default function SettingsSsoPage() {
   const settings = useLoaderData() as SsoSettings | null;
   return settings === null ? (
     <Note tone="warn" role="status">
       <b>These settings are off on this server</b>
       Saving a client secret needs APP_SECRET, and it is not set. Create one with{' '}
       <code>openssl rand -base64 48</code>, add it to the environment and restart. Signing in with a
-      password keeps working, and so does single sign-on set through the environment.
+      password keeps working.
     </Note>
   ) : (
     <SsoForm initial={settings} />

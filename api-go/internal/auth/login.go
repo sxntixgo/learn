@@ -38,13 +38,13 @@ type loginDeps struct {
 	auditSink   audit.Sink
 	rateLimiter *LoginRateLimiter
 	// ssoMgr is the live SSO settings (gokit ssoconfig), nil when APP_SECRET
-	// is unset — then env config is the only source and /admin/sso 404s.
+	// is unset — then env config is the only source and /settings/sso is read-only.
 	ssoMgr *ssoconfig.Manager
 	// appSecret seals the OIDC flow cookie while a manager exists, so saving
 	// settings (which rotates the CLIENT secret) cannot invalidate an
 	// in-flight login. Empty falls back to the env client secret, as before.
 	appSecret string
-	// ssoActor resolves the admin actor for /admin/sso; Register wires it to
+	// ssoActor resolves the admin actor for /settings/sso; Register wires it to
 	// ResolveActor + ActorWithFreshRoles, tests inject a decided actor.
 	ssoActor func(*http.Request) (policy.Actor, error)
 	// roles maps the IdP's groups claim to a learn role (ssoaccount.go).

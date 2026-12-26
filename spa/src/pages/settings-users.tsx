@@ -6,7 +6,7 @@ import PersonCard from './PersonCard';
 
 /*
  * The admin roster (design §5's "Assign roles, grant invite budgets", §12's
- * budgets). Ported from web/app/admin/people/page.tsx.
+ * budgets). A section of Settings, like in every app.
  *
  * Admin-restricted the same way /admin/imports and /grading are: the API
  * gates `GET /api/v1/admin/users` on `user:list`, an admin-only cell of the
@@ -16,11 +16,11 @@ import PersonCard from './PersonCard';
  * that decision lives in one tested policy module, not scattered across
  * pages (CLAUDE.md rule 2).
  */
-export async function peopleLoader(): Promise<AdminUser[]> {
-  return withAuthRedirect('/admin/people', () => fetchAdminUsers(200));
+export async function usersLoader(): Promise<AdminUser[]> {
+  return withAuthRedirect('/settings/users', () => fetchAdminUsers(200));
 }
 
-export default function AdminPeoplePage() {
+export default function SettingsUsersPage() {
   const people = useLoaderData() as AdminUser[];
 
   return (

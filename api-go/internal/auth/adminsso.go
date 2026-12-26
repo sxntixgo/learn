@@ -14,9 +14,9 @@ package auth
 // ssoconfig as a 400 — clearing a secret means disabling SSO, not blanking a
 // form field. When OIDC_ISSUER configures SSO from the environment, env wins:
 // View reports source=env and PUT answers 409 rather than write a row nobody
-// reads. Without APP_SECRET there is no Manager to construct at boot, so all
-// three routes answer 404 saying so — while env-configured SSO keeps working
-// through the env path untouched.
+// reads. Without APP_SECRET there is no Manager to construct at boot: with SSO set
+// through the environment the routes answer as they would under a Manager (the
+// view, and 409 for changes), and without it all three answer 404 saying so.
 
 import (
 	"encoding/json"
@@ -60,7 +60,15 @@ func registerSSOAdminRoutes(rt *httpx.Router, d *loginDeps) {
 			return
 		}
 		if d.ssoMgr == nil {
-			httpx.WriteMessage(w, http.StatusNotFound, ssoSettingsUnavailable)
+			env := SSOEnvSettings()
+			if !env.Enabled {
+				httpx.WriteMessage(w, http.StatusNotFound, ssoSettingsUnavailable)
+				return
+			}
+			httpx.WriteJSON(w, http.StatusOK, ssoconfig.View{
+				Source: ssoconfig.SourceEnv, Enabled: true, Issuer: env.Issuer, ClientID: env.ClientID,
+				ButtonLabel: env.ButtonLabel, Scopes: env.Scopes, HasSecret: true, RedirectURL: SSORedirectURL(),
+			})
 			return
 		}
 		httpx.WriteJSON(w, http.StatusOK, d.ssoMgr.View()) // has_secret; never the secret
@@ -72,7 +80,7 @@ func registerSSOAdminRoutes(rt *httpx.Router, d *loginDeps) {
 			return
 		}
 		if d.ssoMgr == nil {
-			httpx.WriteMessage(w, http.StatusNotFound, ssoSettingsUnavailable)
+			writeNoSSOManager(w)
 			return
 		}
 		var patch ssoconfig.Patch
@@ -99,7 +107,7 @@ func registerSSOAdminRoutes(rt *httpx.Router, d *loginDeps) {
 			return
 		}
 		if d.ssoMgr == nil {
-			httpx.WriteMessage(w, http.StatusNotFound, ssoSettingsUnavailable)
+			writeNoSSOManager(w)
 			return
 		}
 		issuer, _ := bodyFields(httpx.BodyOf(r))["issuer"].(string)
@@ -117,6 +125,16 @@ func registerSSOAdminRoutes(rt *httpx.Router, d *loginDeps) {
 			AuthorizationEndpoint string `json:"authorization_endpoint"`
 		}{true, meta.AuthorizationEndpoint})
 	})
+}
+
+// writeNoSSOManager refuses a change where nothing can be saved: the
+// environment decides (409), or there is no APP_SECRET to save under (404).
+func writeNoSSOManager(w http.ResponseWriter) {
+	if SSOEnvSettings().Enabled {
+		writeSSOUpdateError(w, ssoconfig.ErrManagedByEnv)
+		return
+	}
+	httpx.WriteMessage(w, http.StatusNotFound, ssoSettingsUnavailable)
 }
 
 // fieldError is the contract's SsoFieldError: names the refused field without

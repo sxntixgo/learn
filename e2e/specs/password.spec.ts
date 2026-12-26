@@ -22,7 +22,7 @@ const fixtures: E2eFixtures = JSON.parse(
 
 test.describe.configure({ mode: 'serial' });
 
-async function signIn(page: Page, email: string, password: string, next = '/settings/account') {
+async function signIn(page: Page, email: string, password: string, next = '/settings/profile') {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
   await page.getByLabel('Username').fill(email);
   await page.getByLabel('Password').fill(password);
@@ -33,7 +33,7 @@ async function signIn(page: Page, email: string, password: string, next = '/sett
 async function fillForm(page: Page, current: string, next: string, confirm = next) {
   await page.getByLabel('Current password').fill(current);
   await page.getByLabel('New password', { exact: true }).fill(next);
-  await page.getByLabel('Confirm new password').fill(confirm);
+  await page.getByLabel('Repeat the new password').fill(confirm);
   await page.getByRole('button', { name: 'Change password' }).click();
 }
 
@@ -66,7 +66,7 @@ test('an admin can reach the form and change their password', async ({ browser }
 
   // And the new password is the one that works now.
   await withPage(browser, async (page) => {
-    await signIn(page, fixtures.passwordAdmin.email, changed, '/admin/people');
+    await signIn(page, fixtures.passwordAdmin.email, changed, '/settings/users');
     await expect(page).not.toHaveURL(/login/);
   });
 });
@@ -82,7 +82,7 @@ test('a student can change their password, and the old one stops working', async
     // Still signed in here: the API issues a fresh pair for this device, and
     // the web client relays them. Forgetting that relay is how a password
     // change signs you out a quarter of an hour later.
-    await page.goto('/settings/account');
+    await page.goto('/settings/profile');
     await expect(page).not.toHaveURL(/login/);
   });
 
@@ -130,7 +130,7 @@ test('a mismatched confirmation is caught without touching the API', async ({ br
     await signIn(page, fixtures.passwordUser.email, 'student-changed-password-1');
     await fillForm(page, 'student-changed-password-1', 'a-valid-new-password', 'a-different-one');
 
-    await expect(page.getByText(/do not match/i)).toBeVisible();
+    await expect(page.getByText("The passwords don't match.")).toBeVisible();
   });
 });
 
@@ -143,9 +143,7 @@ test('the sidebar leads here, so the entry point is not a promise the page break
       .getByRole('navigation', { name: 'Primary' })
       .getByRole('link', { name: 'Settings' })
       .click();
-    await page.getByText('Account', { exact: true }).click();
-
-    await expect(page).toHaveURL(/\/settings\/account$/);
+    await expect(page).toHaveURL(/\/settings\/profile$/);
     await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
   });
 });

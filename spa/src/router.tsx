@@ -1,4 +1,5 @@
 import {
+  Navigate,
   createBrowserRouter,
   Outlet,
   ScrollRestoration,
@@ -31,16 +32,15 @@ import NotFoundPage from './pages/not-found';
 import ProfilePage, { profileLoader } from './pages/profile';
 import ProfileSettingsPage, { profileSettingsLoader } from './pages/settings-profile';
 import SettingsPage from './pages/SettingsPage';
-import SettingsAppearancePage from './pages/settings-appearance';
+import SettingsViewPage from './pages/settings-view';
 import AdminPage from './pages/AdminPage';
-import SettingsAccountPage, { accountSettingsLoader } from './pages/settings-account';
 import InvitesPage, { invitesLoader } from './pages/invites';
 import InvitePage, { inviteLoader } from './pages/invite';
 import AdminImportsPage, { adminImportsLoader } from './pages/admin-imports';
 import AdminCoursesPage, { adminCoursesLoader } from './pages/admin-courses';
-import AdminPeoplePage, { peopleLoader } from './pages/admin-people';
+import SettingsUsersPage, { usersLoader } from './pages/settings-users';
 import AdminAuditPage, { adminAuditLoader } from './pages/admin-audit';
-import AdminSsoPage, { adminSsoLoader } from './pages/admin-sso';
+import SettingsSsoPage, { ssoLoader } from './pages/settings-sso';
 import GradingQueuePage, { gradingLoader } from './pages/grading';
 
 /*
@@ -152,8 +152,9 @@ export const router = createBrowserRouter([
             element: <SettingsPage />,
             children: [
               { path: 'profile', element: <ProfileSettingsPage />, loader: profileSettingsLoader },
-              { path: 'account', element: <SettingsAccountPage />, loader: accountSettingsLoader },
-              { path: 'appearance', element: <SettingsAppearancePage /> },
+              { path: 'view', element: <SettingsViewPage /> },
+              { path: 'users', element: <SettingsUsersPage />, loader: usersLoader },
+              { path: 'sso', element: <SettingsSsoPage />, loader: ssoLoader },
             ],
           },
           { path: 'invites', element: <InvitesPage />, loader: invitesLoader },
@@ -162,15 +163,18 @@ export const router = createBrowserRouter([
           // Each page's own guard is withAuthRedirect over its loader; no route-
           // level role checks here (CLAUDE.md rule 2). /kitchen-sink is the token
           // proof sheet (Gate 1), open like web served it.
+          // Addresses from before every app got the same settings.
+          { path: 'settings/account', element: <Navigate to="/settings/profile" replace /> },
+          { path: 'settings/appearance', element: <Navigate to="/settings/view" replace /> },
+          { path: 'admin/people', element: <Navigate to="/settings/users" replace /> },
+          { path: 'admin/sso', element: <Navigate to="/settings/sso" replace /> },
           {
             path: 'admin',
             element: <AdminPage />,
             children: [
               { path: 'imports', element: <AdminImportsPage />, loader: adminImportsLoader },
               { path: 'courses', element: <AdminCoursesPage />, loader: adminCoursesLoader },
-              { path: 'people', element: <AdminPeoplePage />, loader: peopleLoader },
               { path: 'audit', element: <AdminAuditPage />, loader: adminAuditLoader },
-              { path: 'sso', element: <AdminSsoPage />, loader: adminSsoLoader },
             ],
           },
           { path: 'grading', element: <GradingQueuePage />, loader: gradingLoader },

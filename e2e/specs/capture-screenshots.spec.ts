@@ -10,7 +10,7 @@
  * Use: npx playwright test --project=chromium capture-screenshots
  *
  * Routes:
- * - With artboards (full 4×2): /, /login, /search, /settings/profile, /settings/account, /u/[handle]
+ * - With artboards (full 4×2): /, /login, /search, /settings/profile, /u/[handle]
  * - Without artboards (sample only): /me, /grading, /admin/imports
  * - Explicitly excluded: /invite/[token] (burns token on first visit), others noted below
  */
@@ -40,7 +40,6 @@ const ARTBOARD_ROUTES = [
   { name: 'login', path: '/login' },
   { name: 'search', path: '/search' },
   { name: 'settings-profile', path: '/settings/profile' },
-  { name: 'settings-account', path: '/settings/account' },
   { name: 'profile', path: `/u/${E2E_VIEWPORT_HANDLE}` },
 ];
 

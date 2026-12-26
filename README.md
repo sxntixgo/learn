@@ -111,7 +111,7 @@ account here, nobody is created by it.
 first four are set, and while `OIDC_ISSUER` is set the admin screen shows those
 values read-only and refuses every save with 409.
 
-*By admin* (`/admin/sso`, admin-only, `instance:settings:*` in the §5 matrix):
+*By admin* (`/settings/sso`, admin-only, `instance:settings:*` in the §5 matrix):
 issuer, client ID, client secret, button label, enable switch, a Test button that
 runs discovery without saving, and the redirect URI to paste into the provider —
 `https://<this instance>/api/v1/auth/oidc/callback`. Saving takes effect on the
@@ -127,11 +127,11 @@ sealed under:
 openssl rand -base64 48    # generate one; at least 32 bytes or the API refuses to boot
 ```
 
-Without it `/admin/sso` says in-app settings are unavailable and every
-`/api/v1/admin/sso` route answers 404. Env-configured SSO needs no `APP_SECRET`
+Without it `/settings/sso` shows the environment's settings read-only, or says
+in-app settings are unavailable. Env-configured SSO needs no `APP_SECRET`
 and is untouched either way, as is password sign-in. Changing `APP_SECRET` does
 not rotate anything: the old client secret can no longer be opened, so the API
-starts with SSO off and says so on `/admin/sso` until you re-enter it.
+starts with SSO off and says so on `/settings/sso` until you re-enter it.
 
 The secret itself never leaves the API — the settings endpoint reports
 `has_secret`, never a value — and audit entries record changed field *names* only.

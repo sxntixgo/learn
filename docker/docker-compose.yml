@@ -68,9 +68,9 @@ services:
       OIDC_NAME: ${OIDC_NAME:-}
       # The two variables the ADMIN-managed side of SSO needs
       # (api-go/internal/auth/adminsso.go): the client secret an admin saves is
-      # sealed under APP_SECRET, so without it /admin/sso says in-app settings are
+      # sealed under APP_SECRET, so without it /settings/sso says in-app settings are
       # unavailable; PUBLIC_URL is where this instance is seen from outside, and
-      # with OIDC_REDIRECT_URI empty /admin/sso derives the callback address from
+      # with OIDC_REDIRECT_URI empty /settings/sso derives the callback address from
       # it. Neither is needed for password sign-in or for the env SSO above.
       APP_SECRET: ${APP_SECRET:-}
       PUBLIC_URL: ${PUBLIC_URL:-}

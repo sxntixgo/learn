@@ -3,7 +3,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { APPS } from './icons';
 import type { AppId, IconName } from './icons';
-import { AppIcon, cx, DESKTOP_QUERY, Icon, Menu, Overlay, TABLET_QUERY, useMedia } from './ui';
+import { AppIcon, cx, DESKTOP_QUERY, Icon, Overlay, TABLET_QUERY, useMedia } from './ui';
 
 export type ShellMode = 'phone' | 'tablet' | 'desktop';
 
@@ -32,81 +32,6 @@ export function useShellMode(): ShellMode {
   const tablet = useMedia(TABLET_QUERY);
   const desktop = useMedia(DESKTOP_QUERY);
   return desktop ? 'desktop' : tablet ? 'tablet' : 'phone';
-}
-
-/** Each app lives at `<sub>.<rest>`, so the address of this one gives the others. */
-export function appUrl(
-  sub: string,
-  location: Pick<Location, 'protocol' | 'host'> = window.location
-): string {
-  const rest = location.host.split('.').slice(1).join('.');
-  return `${location.protocol}//${sub}${rest ? `.${rest}` : ''}/`;
-}
-
-/** Desktop: the app name in the sidebar opens a menu. Phone: the app icon opens a sheet. */
-export function AppSwitcher({ app, phone }: { app: AppId; phone?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const name = APPS.find((a) => a.id === app)!.name;
-  const links = (role?: 'menuitem') =>
-    APPS.map((a) => (
-      <a
-        key={a.id}
-        href={a.id === app ? '/' : appUrl(a.sub)}
-        role={role}
-        tabIndex={role ? -1 : undefined}
-        aria-current={a.id === app ? 'true' : undefined}
-      >
-        <AppIcon app={a.id} size={32} />
-        {a.name}
-        {a.id === app && (
-          <Icon
-            name="check"
-            className="end"
-            size={20}
-            style={{ width: 20, height: 20, marginLeft: 'auto' }}
-          />
-        )}
-      </a>
-    ));
-  if (!phone) {
-    return (
-      <Menu
-        label={`${name}, switch app`}
-        className="dl-appbtn"
-        align="start"
-        menuClassName="dl-apps"
-        items={links('menuitem')}
-      >
-        <AppIcon app={app} />
-        <span>{name}</span>
-        <Icon name="updown" size={20} />
-      </Menu>
-    );
-  }
-  return (
-    <>
-      <button
-        type="button"
-        className="dl-iconbtn"
-        aria-label={`${name}, switch app`}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        <AppIcon app={app} />
-      </button>
-      {open && (
-        <Overlay kind="sheet" label="Switch app" onClose={() => setOpen(false)}>
-          <nav
-            className="dl-menu dl-apps"
-            aria-label="Apps"
-            style={{ padding: 0, boxShadow: 'none', background: 'none' }}
-          >
-            {links()}
-          </nav>
-        </Overlay>
-      )}
-    </>
-  );
 }
 
 export interface ShellProps {
@@ -176,7 +101,10 @@ export function Shell(props: ShellProps) {
   );
   const sidebar = (
     <>
-      <AppSwitcher app={app} />
+      <div className="dl-appname">
+        <AppIcon app={app} />
+        <span>{APPS.find((a) => a.id === app)!.name}</span>
+      </div>
       {nav.map((item) =>
         'node' in item ? <Fragment key={item.key}>{item.node}</Fragment> : row(item)
       )}
@@ -283,7 +211,7 @@ export interface PageHeadProps {
   children?: ReactNode;
 }
 
-/** Page title. On phones the app icon at its left opens the switcher; on tablets a button opens the sidebar. */
+/** Page title, after the app icon on phones; on tablets a button opens the sidebar. */
 export function PageHead({ title, sub, back, aside, children }: PageHeadProps) {
   const { app, mode, openSidebar } = useShell();
   return (
@@ -299,7 +227,7 @@ export function PageHead({ title, sub, back, aside, children }: PageHeadProps) {
             <Icon name="contents" />
           </button>
         )}
-        {mode === 'phone' && !back && <AppSwitcher app={app} phone />}
+        {mode === 'phone' && !back && <AppIcon app={app} />}
         {back && (
           <button
             type="button"

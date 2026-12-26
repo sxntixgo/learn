@@ -10,9 +10,6 @@
   outline: none;
   max-width: 100%;
 }
-.dl-sidebar .dl-appbtn {
-  width: 100%;
-}
 .dl-navhead {
   padding: 20px 12px 6px;
   font-size: 14px;
@@ -217,15 +214,9 @@
 .dl-menu [aria-current='true'] .dl-icon {
   color: currentColor;
 }
-.dl-menu .dl-appicon {
-  flex: none;
-}
 .dl-appicon {
   display: block;
   flex: none;
-}
-.dl-apps > a {
-  min-height: 52px;
 }
 .dl-toasts {
   position: fixed;

@@ -25,7 +25,7 @@ async function changePasswordAction(formData: FormData): Promise<ChangePasswordA
   const newPassword = String(formData.get('newPassword') ?? '');
   const confirmPassword = String(formData.get('confirmPassword') ?? '');
   if (newPassword !== confirmPassword) {
-    return { ok: false, message: 'The new passwords do not match.' };
+    return { ok: false, message: "The passwords don't match." };
   }
   const result = await changePassword(currentPassword, newPassword);
   if (result.ok) return { ok: true };
@@ -84,7 +84,7 @@ export default function ChangePasswordForm() {
         hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
       />
       <Field
-        label="Confirm new password"
+        label="Repeat the new password"
         name="confirmPassword"
         type="password"
         autoComplete="new-password"

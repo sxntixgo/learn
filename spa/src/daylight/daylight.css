@@ -989,28 +989,15 @@ a.dl-card:hover,
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-card);
 }
-.dl-appbtn {
+.dl-appname {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 52px;
   margin-bottom: 12px;
   padding: 4px 8px;
-  border: 0;
-  border-radius: var(--radius-tabs);
-  background: none;
   font-size: 19px;
   font-weight: 700;
-  text-align: left;
-}
-.dl-appbtn:hover {
-  background: var(--hover);
-}
-.dl-appbtn > span {
-  flex: 1;
-}
-.dl-appbtn > .dl-icon {
-  color: var(--text-muted);
 }
 .dl-nav {
   display: flex;

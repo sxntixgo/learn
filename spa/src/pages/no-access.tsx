@@ -85,12 +85,12 @@ export default function NoAccessPage() {
             </Link>
           ) : null}
           {isAdmin ? (
-            <Link className="dl-btn" to="/admin/people">
-              Admin
+            <Link className="dl-btn" to="/settings/users">
+              Users
             </Link>
           ) : null}
-          <Link className="dl-btn" to="/settings/account">
-            Account settings
+          <Link className="dl-btn" to="/settings">
+            Settings
           </Link>
         </div>
       </div>
