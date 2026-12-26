@@ -1,9 +1,9 @@
 /*
  * The interactive half of the grading view (design §9.4, Phase 9): renders
  * the submission's snapshot through AnnotatableCode in its new `grade` mode
- * (reply to a student annotation, or flag a line they missed — both always-
+ * (reply to a learner annotation, or flag a line they missed — both always-
  * visible controls, never one hidden behind the other), the rubric form, and
- * the deliberate "return to student" action.
+ * the deliberate "return to learner" action.
  *
  * EVERYTHING IS STAGED LOCALLY UNTIL "RETURN". The grade API has no partial
  * save — every POST .../grade call moves the submission to `returned`
@@ -20,7 +20,7 @@
  * criterion client-side BEFORE any network call — the API's own 400 for an
  * incomplete score set is a backstop, not the primary defence — and on
  * EITHER kind of failure (client-side or the API's own) the form's state is
- * left exactly as the teacher left it. Nothing is ever cleared on failure.
+ * left exactly as the grader left it. Nothing is ever cleared on failure.
  */
 
 import { useRef, useState } from 'react';
@@ -43,9 +43,9 @@ type AnnotatedCodeBlock = CodeBlock & { annotations?: AuthorAnnotationInput[] };
 export interface GradingFormProps {
   courseSlug: string;
   lessonSlug: string;
-  /** The student's user id — the submission's owner. */
+  /** The learner's user id — the submission's owner. */
   userId: string;
-  studentLabel: string;
+  learnerLabel: string;
   /** The submission's frozen snapshot (design §9.4) — never the live lesson. */
   blocks: Block[];
   highlighted: Record<number, string>;
@@ -54,11 +54,11 @@ export interface GradingFormProps {
 
 type ReturnStatus = 'idle' | 'saving' | 'error';
 
-function originLabelFor(studentLabel: string) {
+function originLabelFor(learnerLabel: string) {
   return (annotation: Annotation): string => {
     if (annotation.origin === 'author') return 'Author';
-    if (annotation.origin === 'teacher') return 'You';
-    return studentLabel;
+    if (annotation.origin === 'grader') return 'You';
+    return learnerLabel;
   };
 }
 
@@ -66,7 +66,7 @@ export default function GradingForm({
   courseSlug,
   lessonSlug,
   userId,
-  studentLabel,
+  learnerLabel,
   blocks,
   highlighted,
   initialSubmission,
@@ -88,7 +88,7 @@ export default function GradingForm({
   // reads all of them synchronously rather than trusting stale closures.
   const pendingRef = useRef<Record<number, Annotation[]>>({});
 
-  const originLabel = originLabelFor(studentLabel);
+  const originLabel = originLabelFor(learnerLabel);
 
   function handleBlockChange(blockIndex: number, next: Annotation[]) {
     pendingRef.current = { ...pendingRef.current, [blockIndex]: next };
@@ -232,8 +232,8 @@ export default function GradingForm({
             {returnStatus === 'saving'
               ? 'Returning…'
               : submission.status === 'returned'
-                ? 'Returned to the student.'
-                : 'Not returned yet. The student sees none of this until you return it.'}
+                ? 'Returned to the learner.'
+                : 'Not returned yet. The learner sees none of this until you return it.'}
           </p>
           {returnStatus === 'error' && errorMessage ? <ErrorText>{errorMessage}</ErrorText> : null}
           <button
@@ -243,7 +243,7 @@ export default function GradingForm({
             disabled={returnStatus === 'saving'}
             aria-busy={returnStatus === 'saving'}
           >
-            {returnStatus === 'saving' ? 'Returning…' : 'Return to student'}
+            {returnStatus === 'saving' ? 'Returning…' : 'Return to learner'}
           </button>
         </div>
       </div>

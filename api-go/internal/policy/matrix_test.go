@@ -3,20 +3,14 @@ package policy
 import (
 	"encoding/json"
 	"os"
-	"sort"
+	"slices"
 	"testing"
 )
 
-// matrix_test.go is the contract between internal/policy and this port.
-// testdata/matrix.json was extracted from the retired TypeScript can.ts by its
-// generator; it is now fixed data. If a cell here disagrees, one side drifted —
-// edit the JSON in the same commit that changes can.go's row it touches.
-
 type matrixFile struct {
 	Actions map[string]struct {
-		Student *string `json:"student"`
-		Teacher *string `json:"teacher"`
-		Admin   *string `json:"admin"`
+		User  string `json:"user"`
+		Admin string `json:"admin"`
 	} `json:"actions"`
 	Public []string `json:"public"`
 }
@@ -25,153 +19,111 @@ func loadMatrix(t *testing.T) matrixFile {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/matrix.json")
 	if err != nil {
-		t.Fatalf("testdata/matrix.json missing: %v", err)
+		t.Fatal(err)
 	}
 	var f matrixFile
 	if err := json.Unmarshal(raw, &f); err != nil {
-		t.Fatalf("testdata/matrix.json: %v", err)
+		t.Fatal(err)
 	}
 	return f
 }
 
-func cellName(d decision) *string {
-	if d == dNone {
-		return nil
-	}
-	n := d.name()
-	return &n
-}
-
-// TestMatrixMatchesTypeScriptSource compares the Go table to the extracted TS
-// matrix action for action, role for role, in both directions.
-func TestMatrixMatchesTypeScriptSource(t *testing.T) {
+// The table exists twice so that a cell can't change by accident.
+func TestMatrixMatchesItsData(t *testing.T) {
 	f := loadMatrix(t)
-
-	if len(f.Actions) != len(matrix) {
-		t.Errorf("matrix has %d actions, can.ts has %d", len(matrix), len(f.Actions))
-	}
-
-	cells := [3]*string{} // student, teacher, admin — same order as row
 	for action, want := range f.Actions {
-		gotRow, ok := matrix[action]
+		got, ok := matrix[action]
 		if !ok {
-			t.Errorf("action %q is in can.ts but not in the Go matrix", action)
+			t.Errorf("%q is in matrix.json but not in can.go", action)
 			continue
 		}
-		cells[0], cells[1], cells[2] = cellName(gotRow.student), cellName(gotRow.teacher), cellName(gotRow.admin)
-		for i, want := range []*string{want.Student, want.Teacher, want.Admin} {
-			got := cells[i]
-			if (got == nil) != (want == nil) || (got != nil && *got != *want) {
-				t.Errorf("%s role %d: Go=%v can.ts=%v", action, i, strOf(got), strOf(want))
-			}
+		if got.user.name() != want.User || got.admin.name() != want.Admin {
+			t.Errorf("%s: can.go says {%q, %q}, matrix.json {%q, %q}", action, got.user.name(), got.admin.name(), want.User, want.Admin)
 		}
 	}
 	for action := range matrix {
 		if _, ok := f.Actions[action]; !ok {
-			t.Errorf("action %q is in the Go matrix but not in can.ts", action)
+			t.Errorf("%q is in can.go but not in matrix.json", action)
 		}
 	}
-}
-
-func strOf(p *string) string {
-	if p == nil {
-		return "—"
-	}
-	return *p
-}
-
-// TestPublicActionsMatchTypeScriptSource pins PUBLIC_ACTIONS as a set.
-func TestPublicActionsMatchTypeScriptSource(t *testing.T) {
-	f := loadMatrix(t)
-	sort.Strings(f.Public)
-
-	var got []string
+	var public []string
 	for a := range publicActions {
-		got = append(got, a)
+		public = append(public, a)
 	}
-	sort.Strings(got)
-
-	if len(got) != len(f.Public) {
-		t.Fatalf("public set has %d actions, can.ts has %d: %v vs %v", len(got), len(f.Public), got, f.Public)
-	}
-	for i := range got {
-		if got[i] != f.Public[i] {
-			t.Errorf("public[%d]: Go=%s can.ts=%s", i, got[i], f.Public[i])
-		}
+	slices.Sort(public)
+	if !slices.Equal(public, f.Public) {
+		t.Errorf("public actions: can.go %v, matrix.json %v", public, f.Public)
 	}
 }
-
-// The behavior side of the same contract — the properties can.ts's header
-// claims and its test file pins.
 
 var (
-	student = Actor{ID: "11111111-1111-4111-8111-111111111111", Roles: []string{"student"}}
-	teacher = Actor{ID: "22222222-2222-4222-8222-222222222222", Roles: []string{"teacher"}}
-	admin   = Actor{ID: "33333333-3333-4333-8333-333333333333", Roles: []string{"admin"}}
-	anon    = Actor{ID: AnonymousID, Anonymous: true}
+	user  = Actor{ID: "11111111-1111-4111-8111-111111111111", Role: RoleUser}
+	other = Actor{ID: "22222222-2222-4222-8222-222222222222", Role: RoleUser}
+	admin = Actor{ID: "33333333-3333-4333-8333-333333333333", Role: RoleAdmin}
+	anon  = Actor{ID: AnonymousID, Anonymous: true}
 )
 
-func course(owner *Course) Resource { return Resource{Course: owner} }
+func course(c Course) Resource { return Resource{Course: &c} }
 
-func TestCanProperties(t *testing.T) {
-	open := &Course{OwnerID: Str(teacher.ID), Visibility: "open"}
-	hiddenOwn := &Course{OwnerID: Str(student.ID), Visibility: "hidden"}
-	unowned := &Course{OwnerID: nil, Visibility: "restricted"}
-
-	cases := []struct {
-		name   string
-		actor  Actor
-		action string
-		res    Resource
-		want   bool
-	}{
-		{"unknown action denies for an admin", admin, "course:nope", course(open), false},
-		{"anonymous gets public actions", anon, "instance:setup:status", Resource{}, true},
-		{"anonymous is denied everything else", anon, "me:read", SelfContext(AnonymousID), false},
-		{"anonymous cannot reach a role action via its own id", anon, "user:list", Resource{}, false},
-		// Property 2: omitting the context denies — it never defaults to yes.
-		{"self without userId denies", student, "me:read", Resource{}, false},
-		{"self about someone else denies", student, "me:read", SelfContext(teacher.ID), false},
-		{"course action without course context denies", admin, "course:manage:read", Resource{}, false},
-		// §5.1: admin absorbs the learner roles rather than combining.
-		{"admin is not a student for catalog reads", Actor{ID: student.ID, Roles: []string{"student", "admin"}}, "course:list", course(open), false},
-		{"admin keeps admin powers", Actor{ID: student.ID, Roles: []string{"student", "admin"}}, "user:list", Resource{}, true},
-		// Unknown role strings are dropped, not trusted and not fatal.
-		{"unknown roles drop to the known ones", Actor{ID: student.ID, Roles: []string{"wizard", "student"}}, "course:list", course(open), true},
-		{"unknown roles alone deny", Actor{ID: student.ID, Roles: []string{"wizard"}}, "course:list", course(open), false},
-		// Ownership beats visibility (§5's hidden-course self-enroll).
-		{"owner reads own hidden course", student, "course:read", course(hiddenOwn), true},
-		{"non-owner cannot read a hidden course", student, "course:read", course(&Course{OwnerID: Str(teacher.ID), Visibility: "hidden"}), false},
-		{"restricted is listed but not enrollable", student, "course:read", course(unowned), true},
-		{"restricted is not enrollable", teacher, "course:enrol", course(unowned), false},
-		{"open is enrollable by a student", student, "course:enrol", course(open), true},
-		// Leaving is its own action and NOT visibility-gated — joining and
-		// leaving are different acts (a member must be able to leave a
-		// restricted course; hidden ones 404 at the route before this runs).
-		{"a student may leave any named course", student, "course:leave", course(unowned), true},
-		{"leaving a hidden course passes policy — the route hides it first", student, "course:leave", course(&Course{OwnerID: Str(teacher.ID), Visibility: "hidden"}), true},
-		{"leaving without a course context denies", student, "course:leave", Resource{}, false},
-		{"a teacher cannot leave", teacher, "course:leave", course(open), false},
-		{"an admin cannot leave", admin, "course:leave", course(open), false},
-		// Admin override needs a NAMED course; unowned is its own scope.
-		{"admin manages any named course", admin, "course:manage:read", course(open), true},
-		{"admin creates a course invite for any named course", admin, "invite:course:create", course(open), true},
-		{"admin without course context cannot create a course invite", admin, "invite:course:create", Resource{}, false},
-		{"admin does not sync a teacher's course", admin, "course:sync", course(open), false},
-		{"admin syncs the instance's unowned content", admin, "course:sync", course(unowned), true},
-		// §12 budget cell.
-		{"teacher with no budget cannot invite to the platform", teacher, "invite:platform:create", Resource{}, false},
-		{"teacher with zero budget cannot invite to the platform", teacher, "invite:platform:create", Resource{BudgetRemaining: f64(0)}, false},
-		{"teacher with budget can invite to the platform", teacher, "invite:platform:create", Resource{BudgetRemaining: f64(1)}, true},
+// Every action against every kind of course and person, for everybody: what a
+// cell promises is what Can answers, and an admin never has less than a user.
+func TestCanFollowsTheCells(t *testing.T) {
+	resources := map[string]Resource{
+		"nothing":        {},
+		"self":           SelfContext(user.ID),
+		"somebody else":  SelfContext(other.ID),
+		"own":            course(Course{OwnerID: &user.ID}),
+		"own and shared": course(Course{OwnerID: &user.ID, Shared: true}),
+		"shared":         course(Course{OwnerID: &other.ID, Shared: true}),
+		"not shared":     course(Course{OwnerID: &other.ID}),
+		"unowned":        course(Course{}),
+		"unowned shared": course(Course{Shared: true}),
 	}
-
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := Can(c.actor, c.action, c.res); got != c.want {
-				t.Errorf("Can(%v, %q) = %v, want %v", c.actor.ID[:8], c.action, got, c.want)
+	yes := map[string][]string{
+		"":              {},
+		"Allow":         {"nothing", "self", "somebody else", "own", "own and shared", "shared", "not shared", "unowned", "unowned shared"},
+		"Self":          {"self"},
+		"OwnCourse":     {"own", "own and shared"},
+		"UnownedCourse": {"unowned", "unowned shared"},
+		"SharedCourse":  {"shared", "unowned shared"},
+		"Readable":      {"own", "own and shared", "shared", "unowned shared"},
+	}
+	asAdmin := Actor{ID: user.ID, Role: RoleAdmin}
+	for action, cells := range loadMatrix(t).Actions {
+		for name, res := range resources {
+			wantUser := slices.Contains(yes[cells.User], name)
+			wantAdmin := wantUser || slices.Contains(yes[cells.Admin], name)
+			if got := Can(user, action, res); got != wantUser {
+				t.Errorf("a user, %s on %s: %v, want %v", action, name, got, wantUser)
 			}
-		})
+			if got := Can(asAdmin, action, res); got != wantAdmin {
+				t.Errorf("an admin, %s on %s: %v, want %v", action, name, got, wantAdmin)
+			}
+			for _, nobody := range []Actor{{ID: user.ID}, {ID: user.ID, Role: "teacher"}} {
+				if Can(nobody, action, res) {
+					t.Errorf("the role %q may %s on %s", nobody.Role, action, name)
+				}
+			}
+			// Either signal makes somebody anonymous, whatever their role says.
+			for _, a := range []Actor{anon, {ID: AnonymousID, Role: RoleAdmin}, {ID: user.ID, Role: RoleAdmin, Anonymous: true}} {
+				if got := Can(a, action, res); got != publicActions[action] {
+					t.Errorf("anonymous, %s on %s: %v", action, name, got)
+				}
+			}
+		}
+	}
+	if Can(admin, "course:nope", course(Course{})) {
+		t.Error("an unknown action was allowed")
 	}
 }
 
-func f64(v float64) *float64 { return &v }
+// The rule people rely on: an admin does not see a course that wasn't shared
+// with them.
+func TestAnAdminDoesNotSeeOtherPeoplesCourses(t *testing.T) {
+	theirs := course(Course{OwnerID: &user.ID})
+	for _, action := range []string{"course:read", "lesson:read", "course:share", "course:people:read", "course:sync", "submission:grade"} {
+		if Can(admin, action, theirs) {
+			t.Errorf("an admin may %s on somebody else's course", action)
+		}
+	}
+}

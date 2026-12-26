@@ -22,50 +22,30 @@ async function signIn(page: Page, email: string, password: string, next: string)
   await page.waitForURL(/^(?!.*\/login\?).*$/);
 }
 
-test('an admin landing on the catalog is told why, not bounced between two pages', async ({
+test('a page for admins says why it refuses, without going back and forth to sign in', async ({
   page,
 }) => {
-  // THE BUG: `course:list` is student-only (§5.1 — operator accounts have no
-  // learner surface), so the catalog 403s for an admin. The web client mapped
-  // 401 and 403 to the same outcome, so it redirected to /login; /login found
-  // a valid session and redirected back. Firefox reported "the page isn't
-  // redirecting properly".
-  const redirects: string[] = [];
+  // The web client once mapped 401 and 403 to the same outcome: a refusal
+  // redirected to /login, which found a valid session and redirected back.
+  const visited: string[] = [];
   page.on('framenavigated', (frame) => {
-    if (frame === page.mainFrame()) redirects.push(new URL(frame.url()).pathname);
+    if (frame === page.mainFrame()) visited.push(new URL(frame.url()).pathname);
   });
 
-  await signIn(page, fixtures.adminUser.email, fixtures.adminUser.password, '/');
+  await signIn(page, fixtures.viewportUser.email, fixtures.viewportUser.password, '/admin/audit');
 
   await expect(page).toHaveURL(/\/no-access/);
   await expect(page.getByRole('heading', { name: 'Not available to this account' })).toBeVisible();
-  // It must say the thing the loop could not: you are already signed in.
   await expect(page.getByText(/Signing in again will not change that/)).toBeVisible();
+  expect(visited.filter((p) => p === '/login').length, visited.join(' -> ')).toBeLessThan(3);
 
-  // And it must actually terminate. Anything above a handful of navigations
-  // is the loop coming back in a new form.
-  expect(redirects.filter((p) => p === '/login').length, redirects.join(' -> ')).toBeLessThan(3);
+  await page.getByRole('main').getByRole('link', { name: 'Courses' }).click();
+  await expect(page.getByRole('heading', { name: 'Courses', level: 1 })).toBeVisible();
 });
 
-test('the no-access page offers somewhere the account can actually go', async ({ page }) => {
+test('an admin takes courses like everybody else', async ({ page }) => {
   await signIn(page, fixtures.adminUser.email, fixtures.adminUser.password, '/');
-  await expect(page).toHaveURL(/\/no-access/);
-
-  // Derived from capability probes, not roles — /api/v1/me carries none, and
-  // the endpoint that does is itself student-only.
-  const users = page.locator('main').getByRole('link', { name: 'Users' });
-  await expect(users).toBeVisible();
-  await users.click();
-  await expect(page).toHaveURL(/\/settings\/users$/);
-  // The link has to lead somewhere that works, not back here.
-  await expect(page).not.toHaveURL(/no-access/);
-});
-
-test('a student is unaffected — the catalog still opens', async ({ page }) => {
-  // The split must not turn a working page into a refusal.
-  await signIn(page, fixtures.viewportUser.email, fixtures.viewportUser.password, '/');
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page).not.toHaveURL(/no-access|login/);
+  await expect(page.getByRole('heading', { name: 'Courses', level: 1 })).toBeVisible();
 });
 
 test('the session survives navigation — one cookie covering the whole site', async ({

@@ -1,6 +1,6 @@
 /*
  * Joins the annotatable `code` block to the submissions API (Phase 8, design
- * §9.1/§9.4). AnnotatableCode.tsx only ever surfaced student annotations
+ * §9.1/§9.4). AnnotatableCode.tsx only ever surfaced learner annotations
  * through `onChange`; this is the thing that persists them, aggregated
  * across every annotatable block in the lesson into ONE submission (a
  * submission belongs to the lesson, not to a single block — `blockIndex`
@@ -11,10 +11,10 @@
  * behind its own explicit action (Save annotation / Edit / Delete), so
  * `onChange` here fires once per COMMITTED annotation, never per keystroke.
  * A second manual save step on top of that would not buy legibility — it
- * would just be a second click for something the student already clicked
+ * would just be a second click for something the learner already clicked
  * once — and it is strictly worse for not losing work: closing the tab
  * right after "Save annotation" must not lose the note. Autosave with a
- * visible, honest status line is how neither student is left guessing:
+ * visible, honest status line is how neither learner is left guessing:
  *
  *   - "Nothing saved yet" / "Draft saved." / "Saving…" is always rendered
  *     (a `role="status"` region — announced, not hover-only), never blank.
@@ -28,7 +28,7 @@
  * READ-ONLY ON SUBMIT — once `submission.status !== 'draft'`, every code
  * block renders from `submission.snapshot`, not from the live lesson (design
  * §9.4's central rule), and AnnotatableCode's own `readOnly` prop suppresses
- * the composer and the student's Edit/Delete controls — the UI does not
+ * the composer and the learner's Edit/Delete controls — the UI does not
  * invite an action the API would refuse (409) anyway.
  */
 
@@ -62,7 +62,7 @@ export interface ExercisePanelProps {
   /**
    * The blocks to render: the SNAPSHOT when a submission exists (any status
    * — design §9.4 anchors are only ever valid against the stored snapshot,
-   * not the live lesson), or the live lesson's own blocks when the student
+   * not the live lesson), or the live lesson's own blocks when the learner
    * has not started yet and there is no snapshot to defer to.
    */
   blocks: Block[];
@@ -72,12 +72,12 @@ export interface ExercisePanelProps {
   progress: Lesson['progress'];
   /**
    * The actor's own user id (design §9.4: a submission's annotations may
-   * carry the student's OWN notes and a teacher's replies/flags once
-   * returned; `authorId === studentUserId` is what tells the two apart —
+   * carry the learner's OWN notes and a grader's replies/flags once
+   * returned; `authorId === learnerUserId` is what tells the two apart —
    * see `fromGradedAnnotations`). This route only ever renders the actor's
    * own submission, so this is always "self".
    */
-  studentUserId: string;
+  learnerUserId: string;
 }
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -85,13 +85,13 @@ type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 function initialAnnotationsByBlock(
   blocks: Block[],
   submission: Submission | null,
-  studentUserId: string
+  learnerUserId: string
 ): Record<number, Annotation[]> {
   const map: Record<number, Annotation[]> = {};
   if (!submission) return map;
   blocks.forEach((block, index) => {
     if (block.type !== 'code') return;
-    const forBlock = fromGradedAnnotations(submission.annotations, index, studentUserId);
+    const forBlock = fromGradedAnnotations(submission.annotations, index, learnerUserId);
     if (forBlock.length > 0) map[index] = forBlock;
   });
   return map;
@@ -104,13 +104,13 @@ export default function ExercisePanel({
   highlighted,
   initialSubmission,
   progress,
-  studentUserId,
+  learnerUserId,
 }: ExercisePanelProps) {
   const revalidator = useRevalidator();
   const [submission, setSubmission] = useState<Submission | null>(initialSubmission);
   // A submission that already exists and is a draft IS saved — seeded from
   // that, not from 'idle', or a revisited draft would falsely claim to be
-  // unsaved until the student touches it again.
+  // unsaved until the learner touches it again.
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(initialSubmission ? 'saved' : 'idle');
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
   const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(null);
@@ -123,7 +123,7 @@ export default function ExercisePanel({
   // state) is what keeps two saves fired in quick succession from racing
   // each other's payload.
   const annotationsRef = useRef<Record<number, Annotation[]>>(
-    initialAnnotationsByBlock(blocks, initialSubmission, studentUserId)
+    initialAnnotationsByBlock(blocks, initialSubmission, learnerUserId)
   );
   const saveSeqRef = useRef(0);
 
@@ -206,7 +206,7 @@ export default function ExercisePanel({
                   // Remounts only when the submission's STATUS changes (a
                   // draft going read-only on submit) — never on an
                   // in-between autosave, which would blow away whatever the
-                  // student is mid-typing in another block's composer.
+                  // learner is mid-typing in another block's composer.
                   key={`${index}-${submission?.status ?? 'new'}`}
                   html={highlighted[String(index)] ?? ''}
                   lang={codeBlock.lang ?? undefined}
@@ -215,7 +215,7 @@ export default function ExercisePanel({
                   authorAnnotations={codeBlock.annotations}
                   initialAnnotations={
                     submission
-                      ? fromGradedAnnotations(submission.annotations, index, studentUserId)
+                      ? fromGradedAnnotations(submission.annotations, index, learnerUserId)
                       : []
                   }
                   onChange={readOnly ? undefined : (next) => handleBlockChange(index, next)}
@@ -232,9 +232,9 @@ export default function ExercisePanel({
             return <Figure key={index} svg={block.svg} caption={block.caption} />;
           }
           if (block.type === 'rubric') {
-            // Design §9.4: "students read the criteria before submitting" —
+            // Design §9.4: "learners read the criteria before submitting" —
             // rendered read-only, in place, exactly where the author put it
-            // among the exercise's other blocks. The teacher's own scoring
+            // among the exercise's other blocks. The grader's own scoring
             // UI is a separate, interactive component on the grading view.
             return (
               <RubricDisplay

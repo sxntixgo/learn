@@ -107,7 +107,7 @@ test('Home is the merged dashboard, and what moved to the profile stayed there',
   await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Up next' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your courses' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Browse catalog/ }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /All courses/ }).first()).toBeVisible();
 
   /*
    * DEGREE PROGRESS IS NOT ASSERTED HERE, and it is the one M1 block this

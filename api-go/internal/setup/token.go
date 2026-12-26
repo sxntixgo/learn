@@ -1,6 +1,6 @@
 // Package setup is the first-run bootstrap (design §5.2): the one-time token
 // printed to stdout at boot, the wizard's request validation, and the atomic
-// claim that creates the operator+student pair. Every message here is a wire
+// claim that creates the first admin. Every message here is a wire
 // contract — e2e-api/setup.test.ts compares them verbatim against what the
 // Fastify routes sent for nine phases.
 package setup
@@ -43,7 +43,7 @@ func Banner(token string) string {
 		"  THIS INSTANCE HAS NOT BEEN CLAIMED YET.",
 		"",
 		"  Open /setup and paste this one-time token to create the first",
-		"  account (an operator account and its linked student account):",
+		"  account, an admin:",
 		"",
 		"  SETUP TOKEN: " + token,
 		"",

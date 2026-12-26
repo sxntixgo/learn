@@ -47,9 +47,6 @@ async function withPage<T>(browser: Browser, run: (page: Page) => Promise<T>): P
 }
 
 test('an admin can reach the form and change their password', async ({ browser }) => {
-  // The reported bug, end to end. `me:password:update` grants to every role,
-  // unlike me:export/me:delete — an admin cannot leave the instance but can
-  // certainly be compromised, and there is no reset flow to fall back on.
   const changed = 'admin-changed-password-1';
 
   await withPage(browser, async (page) => {
@@ -58,10 +55,6 @@ test('an admin can reach the form and change their password', async ({ browser }
 
     await fillForm(page, fixtures.passwordAdmin.password, changed);
     await expect(page.getByText(/Your password has been changed/)).toBeVisible();
-
-    // The rest of the screen still refuses, correctly — an admin account is
-    // instance infrastructure and cannot export or delete itself.
-    await expect(page.getByText(/An admin account has no learning data to download/)).toBeVisible();
   });
 
   // And the new password is the one that works now.
@@ -71,8 +64,8 @@ test('an admin can reach the form and change their password', async ({ browser }
   });
 });
 
-test('a student can change their password, and the old one stops working', async ({ browser }) => {
-  const changed = 'student-changed-password-1';
+test('a user can change their password, and the old one stops working', async ({ browser }) => {
+  const changed = 'user-changed-password-1';
 
   await withPage(browser, async (page) => {
     await signIn(page, fixtures.passwordUser.email, fixtures.passwordUser.password);
@@ -105,7 +98,7 @@ test('a student can change their password, and the old one stops working', async
 });
 
 test('a wrong current password is refused, and nothing changes', async ({ browser }) => {
-  const current = 'student-changed-password-1';
+  const current = 'user-changed-password-1';
 
   await withPage(browser, async (page) => {
     await signIn(page, fixtures.passwordUser.email, current);
@@ -127,8 +120,8 @@ test('a mismatched confirmation is caught without touching the API', async ({ br
   // is a typing aid, not something the API needs, and every extra field is
   // another place a secret could be logged.
   await withPage(browser, async (page) => {
-    await signIn(page, fixtures.passwordUser.email, 'student-changed-password-1');
-    await fillForm(page, 'student-changed-password-1', 'a-valid-new-password', 'a-different-one');
+    await signIn(page, fixtures.passwordUser.email, 'user-changed-password-1');
+    await fillForm(page, 'user-changed-password-1', 'a-valid-new-password', 'a-different-one');
 
     await expect(page.getByText("The passwords don't match.")).toBeVisible();
   });
@@ -138,7 +131,7 @@ test('the sidebar leads here, so the entry point is not a promise the page break
   browser,
 }) => {
   await withPage(browser, async (page) => {
-    await signIn(page, fixtures.passwordUser.email, 'student-changed-password-1', '/');
+    await signIn(page, fixtures.passwordUser.email, 'user-changed-password-1', '/');
     await page
       .getByRole('navigation', { name: 'Primary' })
       .getByRole('link', { name: 'Settings' })

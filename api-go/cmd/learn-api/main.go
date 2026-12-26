@@ -43,7 +43,6 @@ import (
 	"github.com/sxntixgo/learn/api-go/internal/e2eseed"
 	"github.com/sxntixgo/learn/api-go/internal/healthcheck"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
-	"github.com/sxntixgo/learn/api-go/internal/invites"
 	"github.com/sxntixgo/learn/api-go/internal/medata"
 	"github.com/sxntixgo/learn/api-go/internal/migrate"
 	"github.com/sxntixgo/learn/api-go/internal/profiles"
@@ -174,7 +173,6 @@ func main() {
 	search.Register(rt, pool)
 	profiles.Register(rt, pool, profileLimiter)
 	medata.Register(rt, pool)
-	invites.Register(rt, pool)
 	adminpeople.Register(rt, pool)
 	adminbadges.Register(rt, pool, auditSink)
 	adminimports.Register(rt, pool)

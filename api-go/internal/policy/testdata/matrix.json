@@ -1,311 +1,202 @@
 {
   "actions": {
+    "account:manage": {
+      "user": null,
+      "admin": "Allow"
+    },
+    "account:register": {
+      "user": "Allow",
+      "admin": null
+    },
     "audit:read": {
-      "student": null,
-      "teacher": null,
+      "user": null,
       "admin": "Allow"
     },
     "badge:delete": {
-      "student": null,
-      "teacher": null,
+      "user": null,
       "admin": "Allow"
     },
     "badge:export": {
-      "student": null,
-      "teacher": null,
+      "user": null,
       "admin": "Allow"
     },
     "badge:global:define": {
-      "student": null,
-      "teacher": null,
+      "user": null,
       "admin": "Allow"
     },
     "badge:list": {
-      "student": null,
-      "teacher": null,
+      "user": null,
       "admin": "Allow"
     },
     "badge:update": {
-      "student": null,
-      "teacher": null,
+      "user": null,
       "admin": "Allow"
     },
-    "course:badge:create": {
-      "student": null,
-      "teacher": "OwnCourse",
-      "admin": null
-    },
-    "course:enrol": {
-      "student": "StudentEnrollable",
-      "teacher": null,
-      "admin": null
-    },
     "course:leave": {
-      "student": "AnyCourse",
-      "teacher": null,
+      "user": "SharedCourse",
       "admin": null
     },
     "course:list": {
-      "student": "Allow",
-      "teacher": null,
+      "user": "Allow",
       "admin": null
     },
-    "course:manage:list": {
-      "student": null,
-      "teacher": "Allow",
-      "admin": "Allow"
-    },
-    "course:manage:read": {
-      "student": null,
-      "teacher": "OwnCourse",
-      "admin": "AnyCourse"
-    },
     "course:ownership:transfer": {
-      "student": null,
-      "teacher": null,
-      "admin": "AnyCourse"
+      "user": "OwnCourse",
+      "admin": "UnownedCourse"
+    },
+    "course:people:read": {
+      "user": "OwnCourse",
+      "admin": null
     },
     "course:progress:read": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "course:read": {
-      "student": "StudentVisibleOrOwn",
-      "teacher": null,
+      "user": "Readable",
       "admin": null
     },
-    "course:students:progress:read": {
-      "student": null,
-      "teacher": "OwnCourse",
+    "course:share": {
+      "user": "OwnCourse",
       "admin": null
     },
     "course:sync": {
-      "student": null,
-      "teacher": "OwnCourse",
+      "user": "OwnCourse",
       "admin": "UnownedCourse"
     },
-    "course:visibility:set": {
-      "student": null,
-      "teacher": "OwnCourse",
-      "admin": "AnyCourse"
-    },
-    "degree:define": {
-      "student": null,
-      "teacher": null,
+    "course:unowned:list": {
+      "user": null,
       "admin": "Allow"
     },
     "degree:list": {
-      "student": null,
-      "teacher": null,
+      "user": null,
       "admin": "Allow"
     },
     "import:history:read": {
-      "student": null,
-      "teacher": "Allow",
-      "admin": "Allow"
+      "user": "Allow",
+      "admin": null
     },
     "instance:bootstrap": {
-      "student": "Allow",
-      "teacher": "Allow",
-      "admin": "Allow"
+      "user": "Allow",
+      "admin": null
     },
     "instance:settings:read": {
-      "student": null,
-      "teacher": null,
+      "user": null,
       "admin": "Allow"
     },
     "instance:settings:update": {
-      "student": null,
-      "teacher": null,
+      "user": null,
       "admin": "Allow"
     },
     "instance:setup:status": {
-      "student": "Allow",
-      "teacher": "Allow",
-      "admin": "Allow"
-    },
-    "invite:accept": {
-      "student": "Allow",
-      "teacher": "Allow",
-      "admin": "Allow"
-    },
-    "invite:budget:grant": {
-      "student": null,
-      "teacher": null,
-      "admin": "Allow"
-    },
-    "invite:course:create": {
-      "student": null,
-      "teacher": "OwnCourse",
-      "admin": "AnyCourse"
-    },
-    "invite:list": {
-      "student": null,
-      "teacher": "Allow",
-      "admin": "Allow"
-    },
-    "invite:platform:create": {
-      "student": null,
-      "teacher": "FromBudget",
-      "admin": "Allow"
-    },
-    "invite:preview": {
-      "student": "Allow",
-      "teacher": "Allow",
-      "admin": "Allow"
-    },
-    "invite:revoke": {
-      "student": null,
-      "teacher": "Allow",
-      "admin": "Allow"
+      "user": "Allow",
+      "admin": null
     },
     "lesson:exercise:read": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "lesson:exercise:save": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "lesson:exercise:submit": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "lesson:progress:write": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "lesson:quiz:submit": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "lesson:read": {
-      "student": "StudentVisibleOrOwn",
-      "teacher": null,
+      "user": "Readable",
       "admin": null
     },
     "me:activity:read": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "me:badges:read": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "me:degrees:read": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "me:delete": {
-      "student": "Self",
-      "teacher": "Self",
+      "user": "Self",
       "admin": null
     },
     "me:export": {
-      "student": "Self",
-      "teacher": "Self",
+      "user": "Self",
       "admin": null
     },
     "me:heatmap:read": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "me:password:update": {
-      "student": "Self",
-      "teacher": "Self",
-      "admin": "Self"
+      "user": "Self",
+      "admin": null
     },
     "me:read": {
-      "student": "Self",
-      "teacher": "Self",
-      "admin": "Self"
+      "user": "Self",
+      "admin": null
     },
     "me:update": {
-      "student": "Self",
-      "teacher": "Self",
-      "admin": "Self"
+      "user": "Self",
+      "admin": null
     },
     "profile:avatar:public:read": {
-      "student": "Allow",
-      "teacher": "Allow",
-      "admin": "Allow"
+      "user": "Allow",
+      "admin": null
     },
     "profile:avatar:write": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "profile:public:read": {
-      "student": "Allow",
-      "teacher": "Allow",
-      "admin": "Allow"
+      "user": "Allow",
+      "admin": null
     },
     "profile:read": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "profile:update": {
-      "student": "Self",
-      "teacher": null,
+      "user": "Self",
       "admin": null
     },
     "repo:import": {
-      "student": null,
-      "teacher": "Allow",
-      "admin": "Allow"
-    },
-    "role:assign": {
-      "student": null,
-      "teacher": null,
-      "admin": "Allow"
-    },
-    "rubric:score": {
-      "student": null,
-      "teacher": "OwnCourse",
-      "admin": "AnyCourse"
+      "user": "Allow",
+      "admin": null
     },
     "search:query": {
-      "student": "Allow",
-      "teacher": null,
+      "user": "Allow",
       "admin": null
     },
     "session:revoke:all": {
-      "student": "Self",
-      "teacher": "Self",
-      "admin": "Self"
-    },
-    "submission:grade": {
-      "student": null,
-      "teacher": "OwnCourse",
-      "admin": "AnyCourse"
-    },
-    "submission:queue:read": {
-      "student": null,
-      "teacher": "Allow",
+      "user": "Self",
       "admin": null
     },
-    "user:list": {
-      "student": null,
-      "teacher": null,
-      "admin": "Allow"
+    "submission:grade": {
+      "user": "OwnCourse",
+      "admin": null
+    },
+    "submission:queue:read": {
+      "user": "Allow",
+      "admin": null
     }
   },
   "public": [
+    "account:register",
     "instance:bootstrap",
     "instance:setup:status",
-    "invite:accept",
-    "invite:preview",
     "profile:avatar:public:read",
     "profile:public:read"
   ]

@@ -13,7 +13,7 @@ export default function NotFoundPage() {
         title="This page could not be found"
         action={
           <Link className="dl-btn on-ground" to="/">
-            Go to the catalog
+            Go to your courses
           </Link>
         }
       >

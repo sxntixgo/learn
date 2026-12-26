@@ -4,7 +4,7 @@ import './lib/context.ts';
 
 import { createClient } from './lib/client.ts';
 import { createDb } from './lib/db.ts';
-import { createCourse, createUser, enrolUser, login, loggedInUser, type FixtureCourse, type FixtureLessonOptions, type FixtureUser } from './lib/fixtures.ts';
+import { createCourse, loggedInUser, type FixtureCourse, type FixtureLessonOptions } from './lib/fixtures.ts';
 
 // Quiz scoring contracts (design §9.1). The load-bearing lines a Go port has
 // to reproduce:
@@ -49,18 +49,9 @@ const QUIZ_BLOCKS = [
   },
 ];
 
-/** Log an existing fixture user in with a fresh cookie jar. */
-async function loginOf(user: FixtureUser) {
-  const client = createClient(url());
-  const res = await login(client, user.email, user.password);
-  if (res.status !== 200) throw new Error(`loginOf failed with ${res.status}: ${res.text}`);
-  return client;
-}
-
 /** A course holding one lesson of each kind plus a quiz with no quiz block. */
 async function quizCourse(overrides: Partial<FixtureLessonOptions> = {}): Promise<FixtureCourse> {
   return createCourse(db, {
-    visibility: 'open',
     lessons: [
       { slug: 'q', kind: 'quiz', blocks: QUIZ_BLOCKS, track: { key: 'foundations' }, ...overrides },
       { slug: 'reading', kind: 'lesson' },
@@ -89,7 +80,7 @@ async function progressState(userId: string, lessonId: string): Promise<string |
   return res.rows[0]?.state as string | undefined;
 }
 
-/** The id of the single student who has attempted a lesson. */
+/** The id of the single person who has attempted a lesson. */
 async function onlyAttempter(lessonId: string): Promise<string> {
   const res = await db.query(`select distinct user_id from quiz_attempts where lesson_id = $1`, [lessonId]);
   expect(res.rows).toHaveLength(1);
@@ -99,61 +90,58 @@ async function onlyAttempter(lessonId: string): Promise<string> {
 describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz', () => {
   it('orders lookups, policy and kind checks before body validation', async () => {
     const course = await quizCourse();
-    const student = await loggedInUser(db, url(), { roles: ['student'] });
+    const archived = await createCourse(db, { lessons: [{ slug: 'q', kind: 'quiz', blocks: QUIZ_BLOCKS, archived: true }] });
+    const learner = await loggedInUser(db, url(), { taking: [course, archived] });
 
     // Unknown course first, then unknown lesson. Archived lessons are as
     // invisible here as on the GET lesson route.
-    const noCourse = await student.post('/api/v1/courses/no-such/lessons/q/quiz', { answers: [] });
+    const noCourse = await learner.post('/api/v1/courses/no-such/lessons/q/quiz', { answers: [] });
     expect(noCourse.status).toBe(404);
     expect(noCourse.json).toEqual({ message: 'Course not found: no-such' });
 
-    const archived = await createCourse(db, { visibility: 'open', lessons: [{ slug: 'q', kind: 'quiz', blocks: QUIZ_BLOCKS, archived: true }] });
     for (const [slug, target] of [['nope', course], ['q', archived]] as [string, FixtureCourse][]) {
-      const res = await student.post(`/api/v1/courses/${target.slug}/lessons/${slug}/quiz`, { answers: [] });
+      const res = await learner.post(`/api/v1/courses/${target.slug}/lessons/${slug}/quiz`, { answers: [] });
       expect(res.status).toBe(404);
       expect(res.json).toEqual({ message: `Lesson not found: ${slug}` });
     }
 
-    // Policy after the lookups: anonymous on a real open quiz lesson 403s.
     const anon = await createClient(url()).post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, { answers: [] });
     expect(anon.status).toBe(403);
     expect(anon.json).toEqual({ message: 'Forbidden' });
 
-    // lesson:quiz:submit is a student SELF cell — operators have none, not
-    // even on their own accounts.
-    for (const roles of [['teacher'], ['admin']]) {
-      const actor = await loggedInUser(db, url(), { roles });
-      const res = await actor.post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, { answers: [] });
-      expect(res.status).toBe(403);
-      expect(res.json).toEqual({ message: 'Forbidden' });
+    // A course that is not shared with them does not exist for them, admins included.
+    for (const role of ['user', 'admin'] as const) {
+      const res = await (await loggedInUser(db, url(), { role })).post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, { answers: [] });
+      expect(res.status).toBe(404);
+      expect(res.json).toEqual({ message: `Course not found: ${course.slug}` });
     }
 
     // Wrong kind is 409 and names the actual kind; a quiz-kind lesson with no
     // quiz block is the defensive 422. Both are decided BEFORE the body is
     // looked at, so garbage answers still produce them.
-    const wrongKind = await student.post(`/api/v1/courses/${course.slug}/lessons/reading/quiz`, { answers: 'nope' });
+    const wrongKind = await learner.post(`/api/v1/courses/${course.slug}/lessons/reading/quiz`, { answers: 'nope' });
     expect(wrongKind.status).toBe(409);
     expect(wrongKind.json).toEqual({
       message: 'Only lessons of kind "quiz" can be scored through this endpoint; this lesson is kind "lesson".',
     });
 
-    const exercise = await student.post(`/api/v1/courses/${course.slug}/lessons/exercise/quiz`, { answers: [] });
+    const exercise = await learner.post(`/api/v1/courses/${course.slug}/lessons/exercise/quiz`, { answers: [] });
     expect(exercise.status).toBe(409);
     expect(exercise.json).toEqual({
       message: 'Only lessons of kind "quiz" can be scored through this endpoint; this lesson is kind "exercise".',
     });
 
-    const noBlock = await student.post(`/api/v1/courses/${course.slug}/lessons/empty-quiz/quiz`, { answers: [{}] });
+    const noBlock = await learner.post(`/api/v1/courses/${course.slug}/lessons/empty-quiz/quiz`, { answers: [{}] });
     expect(noBlock.status).toBe(422);
     expect(noBlock.json).toEqual({ message: `Lesson "empty-quiz" has no quiz block to score against.` });
 
     // Only now does the body get checked.
-    const badBody = await student.post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, { answers: [{}] });
+    const badBody = await learner.post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, { answers: [{}] });
     expect(badBody.status).toBe(400);
     expect(badBody.json).toEqual({ message: 'answers must be an array of { questionIndex: number, choiceIndex: number }.' });
 
     // Nothing was attempted anywhere by all of the above — not even a row for
-    // the student who made every call.
+    // the person who made every call.
     const attempts = await db.query(`select count(*)::int as n from quiz_attempts where lesson_id = any($1::uuid[])`, [
       course.lessons.map((l) => l.id),
     ]);
@@ -162,7 +150,7 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz', () => {
 
   it('scores a partial attempt with the exact response shape, and no completion', async () => {
     const course = await quizCourse();
-    const client = await loggedInUser(db, url(), { roles: ['student'] });
+    const client = await loggedInUser(db, url(), { taking: [course] });
 
     const res = await client.post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, {
       answers: [
@@ -207,7 +195,7 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz', () => {
 
   it('records completion once across retakes', async () => {
     const course = await quizCourse();
-    const client = await loggedInUser(db, url(), { roles: ['student'] });
+    const client = await loggedInUser(db, url(), { taking: [course] });
     const lessonId = course.lessons[0]!.id;
     const post = (answers: unknown[]) => client.post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, { answers });
 
@@ -261,7 +249,7 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz', () => {
 
   it('rejects out-of-range and duplicated answers, and non-integer indices', async () => {
     const course = await quizCourse();
-    const client = await loggedInUser(db, url(), { roles: ['student'] });
+    const client = await loggedInUser(db, url(), { taking: [course] });
     const lessonId = course.lessons[0]!.id;
 
     // questionIndex 9 / -1 match no question of the block's three, and two
@@ -311,10 +299,9 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz', () => {
     // Boundary a port must not "fix": score is 0 when there are no questions,
     // and `passed` is `score >= pass`, so an empty quiz with pass: 0 completes.
     const course = await createCourse(db, {
-      visibility: 'open',
       lessons: [{ slug: 'zero', kind: 'quiz', blocks: [{ type: 'quiz', pass: 0, questions: [] }] }],
     });
-    const client = await loggedInUser(db, url(), { roles: ['student'] });
+    const client = await loggedInUser(db, url(), { taking: [course] });
 
     const res = await client.post(`/api/v1/courses/${course.slug}/lessons/zero/quiz`, { answers: [] });
     expect(res.status).toBe(200);
@@ -326,21 +313,5 @@ describe('POST /api/v1/courses/:courseSlug/lessons/:lessonSlug/quiz', () => {
 
     const userId = await onlyAttempter(course.lessons[0]!.id);
     expect(await progressState(userId, course.lessons[0]!.id)).toBe('complete');
-  });
-
-  it('ignores course visibility and enrolment: any student may attempt', async () => {
-    // The route checks only the SELF-student cell (can.ts's `lesson:quiz:submit`) —
-    // never enrollment, never visibility. Asserted as-is, not as an aspiration;
-    // see RESULT.md.
-    const course = await quizCourse();
-    await db.query(`update courses set visibility = 'restricted' where id = $1`, [course.id]);
-
-    const member = await createUser(db, { roles: ['student'] });
-    await enrolUser(db, member.id, course.id);
-
-    for (const client of [await loggedInUser(db, url(), { roles: ['student'] }), await loginOf(member)]) {
-      const res = await client.post(`/api/v1/courses/${course.slug}/lessons/q/quiz`, { answers: [] });
-      expect(res.status).toBe(200);
-    }
   });
 });

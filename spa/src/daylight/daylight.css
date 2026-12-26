@@ -1142,3 +1142,36 @@ a.dl-card:hover,
     grid-template-columns: 1fr;
   }
 }
+
+/* Settings, Users (assets/Code/accounts.js) */
+.dl-accounts {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+}
+.dl-accounts-say {
+  max-width: 760px;
+}
+.dl-accounts-say > .dl-note {
+  margin-bottom: 16px;
+}
+.dl-account {
+  flex-wrap: wrap;
+}
+.dl-account:hover {
+  background: none;
+}
+.dl-account > .grow {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+.dl-account > .dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.dl-account .dl-select {
+  width: 112px;
+}

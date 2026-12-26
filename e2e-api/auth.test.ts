@@ -75,14 +75,14 @@ describe('POST /api/v1/auth/login', () => {
   });
 
   it('starts a session and sets the session cookie with its exact attributes', async () => {
-    const user = await createUser(db, { displayName: 'Contract Student' });
+    const user = await createUser(db, { displayName: 'Contract Person' });
 
     // Uppercase in, lowercase back out: the identity is normalized.
     const res = await login(createClient(url()), user.email.toUpperCase(), user.password);
 
     expect(res.status).toBe(200);
     expect(res.json).toEqual({
-      user: { id: user.id, email: user.email, handle: user.handle, displayName: 'Contract Student', roles: ['student'] },
+      user: { id: user.id, email: user.email, handle: user.handle, displayName: 'Contract Person', role: 'user' },
     });
 
     const at = cookieNamed(res, 'session');

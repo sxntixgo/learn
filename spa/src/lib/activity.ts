@@ -46,7 +46,7 @@ const ACTIONS: Record<string, string> = {
   exercise_submitted: 'Submitted',
   exercise_returned: 'Feedback returned',
   quiz_passed: 'Passed the quiz',
-  course_enrolled: 'Enrolled',
+  course_enrolled: 'New course',
   course_completed: 'Completed the course',
   degree_earned: 'Earned a degree',
   badge_awarded: 'Earned a badge',

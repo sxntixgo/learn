@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/sxntixgo/learn/api-go/internal/access"
 	"github.com/sxntixgo/learn/api-go/internal/db"
 )
 
@@ -29,23 +30,21 @@ type Subject struct {
 	Noindex     bool
 	JoinedAt    string
 	Timezone    *string
-	IsStudent   bool
 	AvatarSha   *string
 }
 
 const qSubject = `select u.id, u.handle, u.email, u.display_name, u.bio, u.profile_noindex,
           to_char(u.created_at ` + isoText + `) as created_at,
           u.timezone,
-          exists (select 1 from user_roles ur where ur.user_id = u.id and ur.role = 'student') as is_student,
           case when u.avatar_kind = 'upload' then a.sha256 end as avatar_sha
      from users u
      left join user_avatars a on a.user_id = u.id
-    where u.handle = $1`
+    where u.handle = $1 and u.status = 'active'`
 
 func FindSubject(ctx context.Context, pool *db.Pool, handle string) (*Subject, error) {
 	var s Subject
 	err := pool.QueryRow(ctx, qSubject, strings.ToLower(handle)).Scan(
-		&s.ID, &s.Handle, &s.Email, &s.DisplayName, &s.Bio, &s.Noindex, &s.JoinedAt, &s.Timezone, &s.IsStudent, &s.AvatarSha,
+		&s.ID, &s.Handle, &s.Email, &s.DisplayName, &s.Bio, &s.Noindex, &s.JoinedAt, &s.Timezone, &s.AvatarSha,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -103,10 +102,11 @@ func loadBadges(ctx context.Context, pool *db.Pool, userId string) ([]Badge, err
 // qDegrees is listDegreeProgress's base query in progression/views.ts. The
 // percent itself is computed in code (computeDegreeProgress), from the set of
 // completed courses and the imported-catalogue map — both below.
-const qDegrees = `select d.slug, d.title, d.description, d.required_slugs, d.electives_choose, d.electives_from,
+var qDegrees = `select d.slug, d.title, d.description, d.required_slugs, d.electives_choose, d.electives_from,
         to_char(ud.awarded_at ` + isoText + `) as awarded_at, ud.awarded_at is not null as earned
    from degrees d
    left join user_degrees ud on ud.degree_id = d.id and ud.user_id = $1
+  where ud.awarded_at is not null or ` + access.Available("d") + `
   order by d.title`
 
 // qCompletedCourses is facts.ts loadCourseProgress, reduced to what the
@@ -202,12 +202,12 @@ const qCourses = `select c.slug,
         c.title,
         count(l.id)::int                                        as total_lessons,
         count(*) filter (where lp.state = 'complete')::int       as completed_lessons
-   from enrollments e
-   join courses c on c.id = e.course_id
+   from readable_courses rc
+   join courses c on c.id = rc.course_id
    left join modules m on m.course_id = c.id and m.archived_at is null
    left join lessons l on l.module_id = m.id and l.archived_at is null
    left join lesson_progress lp on lp.lesson_id = l.id and lp.user_id = $1
-  where e.user_id = $1 and e.status = 'active'
+  where rc.user_id = $1
   group by c.slug, c.title
   order by c.title`
 
@@ -365,7 +365,7 @@ const qAvatarByHandle = `select a.bytes, a.content_type, a.sha256
    join users u on u.id = a.user_id
   where u.handle = $1
     and u.avatar_kind = 'upload'
-    and exists (select 1 from user_roles ur where ur.user_id = u.id and ur.role = 'student')`
+    and u.status = 'active'`
 
 func LoadAvatarByHandle(ctx context.Context, pool *db.Pool, handle string) (*StoredAvatar, error) {
 	var a StoredAvatar

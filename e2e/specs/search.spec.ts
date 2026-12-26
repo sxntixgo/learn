@@ -12,11 +12,7 @@ import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
 // Phase 16 task 2: search UI specs. Machine-checks the plan's own
 // acceptance line — "usable at 375px; keyboard reachable; empty and
-// no-results states are real sentences" — plus the role-floor decision
-// documented in spa/src/pages/search.tsx and spa/src/lib/nav.ts: a
-// teacher-only or admin account never sees the Search nav destination, and
-// hitting the URL directly anyway gets a plain sentence rather than a
-// redirect loop.
+// no-results states are real sentences".
 //
 // Same AUTH shape as viewport.spec.ts/a11y.spec.ts: `mode: 'serial'`, sign
 // in once per role in `beforeAll`, hand every test a fresh context seeded
@@ -30,7 +26,7 @@ const PHONE = { width: 375, height: 812 };
 // PL7 wide / P8 narrow (docs/design/2026-09-02-artboard-spec.md §4), design-
 // import plan Phase 4's "/search" task — "the result list matches the
 // artboard at four widths." Same four widths and the same
-// NAV_SIDEBAR_FROM_PX-derived tier as home.spec.ts, catalog.spec.ts and
+// NAV_SIDEBAR_FROM_PX-derived tier as home.spec.ts, courses.spec.ts and
 // course.spec.ts, not a typed width literal (artboard-spec §3's own
 // warning: the tier boundary moved once already and a hardcoded 768
 // silently described a page that no longer existed).
@@ -66,8 +62,7 @@ async function expectRendered(
 
 test.describe.configure({ mode: 'serial' });
 
-let studentState: Awaited<ReturnType<BrowserContext['storageState']>>;
-let teacherState: Awaited<ReturnType<BrowserContext['storageState']>>;
+let userState: Awaited<ReturnType<BrowserContext['storageState']>>;
 let adminState: Awaited<ReturnType<BrowserContext['storageState']>>;
 
 async function signIn(
@@ -89,17 +84,11 @@ async function signIn(
 }
 
 test.beforeAll(async ({ browser, baseURL }) => {
-  studentState = await signIn(
+  userState = await signIn(
     browser,
     baseURL,
     fixtures.viewportUser.email,
     fixtures.viewportUser.password
-  );
-  teacherState = await signIn(
-    browser,
-    baseURL,
-    fixtures.teacherUser.email,
-    fixtures.teacherUser.password
   );
   adminState = await signIn(
     browser,
@@ -131,58 +120,25 @@ async function withPage<T>(
 const MATCHING_QUERY = 'seeded';
 const NO_MATCH_QUERY = 'zzzznonexistentxyz123';
 
-test.describe('the entry point is hidden from an account that cannot use it', () => {
-  test('a student sees Search in the nav', async ({ browser, baseURL }) => {
-    await withPage(browser, baseURL, studentState, async (page) => {
-      await page.goto('/me');
-      const nav = page.getByRole('navigation', { name: 'Primary' });
-      await expect(nav.getByRole('link', { name: 'Search' })).toBeVisible();
-    });
+test.describe('reaching search', () => {
+  test('everybody has it in the sidebar', async ({ browser, baseURL }) => {
+    for (const state of [userState, adminState]) {
+      await withPage(browser, baseURL, state, async (page) => {
+        await page.goto('/me');
+        const nav = page.getByRole('navigation', { name: 'Primary' });
+        await expect(nav.getByRole('link', { name: 'Search' })).toBeVisible();
+      });
+    }
   });
 
-  test('a teacher-only account does not see Search in the nav', async ({ browser, baseURL }) => {
-    await withPage(browser, baseURL, teacherState, async (page) => {
-      await page.goto('/grading');
-      const nav = page.getByRole('navigation', { name: 'Primary' });
-      await expect(nav.getByRole('link', { name: 'Search' })).toHaveCount(0);
-    });
-  });
-
-  test('an admin account does not see Search in the nav', async ({ browser, baseURL }) => {
+  test('it finds nothing in courses that are not shared with you', async ({ browser, baseURL }) => {
     await withPage(browser, baseURL, adminState, async (page) => {
-      await page.goto('/admin/imports');
-      const nav = page.getByRole('navigation', { name: 'Primary' });
-      await expect(nav.getByRole('link', { name: 'Search' })).toHaveCount(0);
-    });
-  });
-});
-
-test.describe('reaching /search directly without the grant', () => {
-  test('a teacher-only account gets a plain sentence, not a redirect loop', async ({
-    browser,
-    baseURL,
-  }) => {
-    await withPage(browser, baseURL, teacherState, async (page) => {
-      // If this were still wired through withAuthRedirect (see page.tsx's
-      // module comment), a signed-in-but-forbidden account loops between
-      // /search and /login forever and this goto throws
-      // net::ERR_TOO_MANY_REDIRECTS — the very failure this test exists to
-      // catch a regression of.
-      await page.goto('/search');
-      await expect(page).toHaveURL(/\/search$/);
-      await expect(page.getByText(/search is not available for this account/i)).toBeVisible();
+      await page.goto(`/search?q=${MATCHING_QUERY}`);
+      await expect(page.getByText(/no lessons with/i)).toBeVisible();
     });
   });
 
-  test('an admin account gets the same plain sentence', async ({ browser, baseURL }) => {
-    await withPage(browser, baseURL, adminState, async (page) => {
-      await page.goto('/search');
-      await expect(page).toHaveURL(/\/search$/);
-      await expect(page.getByText(/search is not available for this account/i)).toBeVisible();
-    });
-  });
-
-  test('an anonymous visitor is sent to sign in, exactly like the catalog', async ({
+  test('an anonymous visitor is sent to sign in, exactly like the courses', async ({
     browser,
     baseURL,
   }) => {
@@ -198,7 +154,7 @@ test.describe('the two empty states are real, distinct sentences', () => {
     browser,
     baseURL,
   }) => {
-    await withPage(browser, baseURL, studentState, async (page) => {
+    await withPage(browser, baseURL, userState, async (page) => {
       await page.goto('/search');
       await expect(page.getByText(/type a word or a phrase/i)).toBeVisible();
       // Not the no-matches sentence — the two states never render together.
@@ -210,7 +166,7 @@ test.describe('the two empty states are real, distinct sentences', () => {
     browser,
     baseURL,
   }) => {
-    await withPage(browser, baseURL, studentState, async (page) => {
+    await withPage(browser, baseURL, userState, async (page) => {
       await page.goto(`/search?q=${encodeURIComponent(NO_MATCH_QUERY)}`);
       const message = page.getByText(/no lessons with/i);
       await expect(message).toBeVisible();
@@ -225,7 +181,7 @@ test.describe('real results, grouped by course', () => {
     browser,
     baseURL,
   }) => {
-    await withPage(browser, baseURL, studentState, async (page) => {
+    await withPage(browser, baseURL, userState, async (page) => {
       await page.goto(`/search?q=${encodeURIComponent(MATCHING_QUERY)}`);
 
       const resultLink = page.getByRole('link', { name: /Getting started/ });
@@ -250,7 +206,7 @@ test.describe('keyboard reachability (plan, Phase 16: "keyboard reachable")', ()
     browser,
     baseURL,
   }) => {
-    await withPage(browser, baseURL, studentState, async (page) => {
+    await withPage(browser, baseURL, userState, async (page) => {
       await page.goto('/me');
 
       // Reachable via Tab from the top of the document, through the nav,
@@ -308,7 +264,7 @@ test.describe('usable at 375px (plan, Phase 16: "usable at 375px", not merely no
     await withPage(
       browser,
       baseURL,
-      studentState,
+      userState,
       async (page) => {
         await page.goto(`/search?q=${encodeURIComponent(MATCHING_QUERY)}`);
 
@@ -362,7 +318,7 @@ test.describe('usable at 375px (plan, Phase 16: "usable at 375px", not merely no
     await withPage(
       browser,
       baseURL,
-      studentState,
+      userState,
       async (page) => {
         await page.goto(`/search?q=${encodeURIComponent(NO_MATCH_QUERY)}`);
         const overflows = await page.evaluate(
@@ -383,7 +339,7 @@ test.describe('usable at 375px (plan, Phase 16: "usable at 375px", not merely no
  * row ("Search — results"), so search.module.css's wide-tier block is a
  * judgement call (documented in that file's header): a single, wider
  * column at 1024px+, the same posture as course.module.css, rather than
- * catalog.module.css's card grid — grouped results read top to bottom as
+ * the course list's grid — grouped results read top to bottom as
  * one scanning flow, not independent browsing tiles. This block is the
  * measured half of that acceptance line: `boundingBox()` in a real
  * browser, never `display` read off a stylesheet, for the same reason
@@ -400,7 +356,7 @@ for (const { name, width, height } of WIDTHS) {
     await withPage(
       browser,
       baseURL,
-      studentState,
+      userState,
       async (page) => {
         await page.goto(`/search?q=${encodeURIComponent(MATCHING_QUERY)}`);
 

@@ -51,8 +51,8 @@ func Register(rt *httpx.Router, pool *db.Pool, auditSink audit.Sink) {
 }
 
 // ---------------------------------------------------------------------------
-// shared helpers (package-local by precedent: adminpeople/invites each keep
-// their own copy of this transport vocabulary)
+// shared helpers (package-local by precedent: adminpeople keeps
+// its own copy of this transport vocabulary)
 // ---------------------------------------------------------------------------
 
 // bodyObject returns the parsed JSON body or an empty object (Node's
@@ -227,7 +227,7 @@ func buildBadgeCandidate(body map[string]any) map[string]any {
 
 func createBadge(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	// Design §13: a privileged mutation re-reads its own roles first.
-	actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+	actor := auth.ResolveActor(r, pool)
 	if !policy.Can(actor, "badge:global:define", policy.Resource{}) {
 		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
@@ -303,7 +303,7 @@ func createBadge(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 // ---------------------------------------------------------------------------
 
 func updateBadge(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
-	actor, _ := auth.ActorWithFreshRoles(r.Context(), pool, auth.ResolveActor(r, pool))
+	actor := auth.ResolveActor(r, pool)
 	if !policy.Can(actor, "badge:update", policy.Resource{}) {
 		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
@@ -430,7 +430,7 @@ type deleteDeps struct {
 }
 
 func deleteBadge(d deleteDeps, w http.ResponseWriter, r *http.Request) error {
-	actor, _ := auth.ActorWithFreshRoles(r.Context(), d.pool, auth.ResolveActor(r, d.pool))
+	actor := auth.ResolveActor(r, d.pool)
 	if !policy.Can(actor, "badge:delete", policy.Resource{}) {
 		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}

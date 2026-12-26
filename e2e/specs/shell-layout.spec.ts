@@ -18,7 +18,7 @@ const DESKTOP = { width: 1440, height: 900 };
 test.describe.configure({ mode: 'serial' });
 
 type State = Awaited<ReturnType<BrowserContext['storageState']>>;
-let student: State;
+let user: State;
 let feed: State;
 let admin: State;
 
@@ -35,7 +35,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
     await context.close();
     return state;
   };
-  student = await signIn(fixtures.viewportUser);
+  user = await signIn(fixtures.viewportUser);
   feed = await signIn(fixtures.feedUser);
   admin = await signIn(fixtures.adminUser);
 });
@@ -45,7 +45,7 @@ async function open(
   viewport: { width: number; height: number },
   path: string,
   run: (page: Page) => Promise<void>,
-  state: State = student
+  state: State = user
 ) {
   const context = await browser.newContext({ viewport, storageState: state });
   try {
@@ -146,7 +146,7 @@ test('375: the bar floats at the bottom and never covers the end of the page', a
 }) => {
   await open(browser, PHONE, '/me', async (page) => {
     const bar = primary(page);
-    await expect(bar.getByRole('link')).toHaveText(['Home', 'Catalog', 'Search', 'Settings']);
+    await expect(bar.getByRole('link')).toHaveText(['Home', 'Courses', 'Search', 'Settings']);
     await expect(page.getByRole('button', { name: 'Open sidebar' })).toHaveCount(0);
 
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -193,7 +193,7 @@ test.describe('settings hold what the account menu used to', () => {
     });
   });
 
-  test('an admin account has people and sign-on, and no public profile', async ({ browser }) => {
+  test('an admin has users and sign-on, and a profile like everybody else', async ({ browser }) => {
     await open(
       browser,
       DESKTOP,
@@ -206,7 +206,7 @@ test.describe('settings hold what the account menu used to', () => {
           'Users',
           'Single sign-on',
         ]);
-        await expect(page.getByRole('link', { name: 'View your profile' })).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'View your profile' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
       },
       admin
@@ -223,6 +223,7 @@ test.describe('settings hold what the account menu used to', () => {
           ['/settings/account', '/settings/profile'],
           ['/settings/appearance', '/settings/view'],
           ['/admin/people', '/settings/users'],
+          ['/admin/imports', '/import'],
           ['/admin/sso', '/settings/sso'],
         ] as const) {
           await page.goto(from);
@@ -254,7 +255,7 @@ test.describe('the theme follows the choice, then the system', () => {
     ['dark', null],
   ] as const) {
     test(`system ${system}, chosen ${choice ?? 'nothing'}`, async ({ browser }) => {
-      const context = await browser.newContext({ storageState: student, colorScheme: system });
+      const context = await browser.newContext({ storageState: user, colorScheme: system });
       const page = await context.newPage();
       await page.goto('/me');
       const read = () =>

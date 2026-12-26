@@ -18,14 +18,14 @@ export interface FixtureUser {
 const PASSWORD = 'contract-suite-pw-1';
 
 /**
- * Create an account directly in the database (the API has no registration
- * endpoint — invites and bootstrap are the only doors, neither useful for
- * per-test data). Every test gets unique email/handle values.
+ * Create an account directly in the database (an account that registers
+ * waits for an admin, and most tests need one that can sign in). Every test gets unique email/handle values.
  */
 export async function createUser(
   db: Pool,
   options: {
-    roles?: string[];
+    role?: 'user' | 'admin';
+    status?: 'active' | 'waiting' | 'off';
     password?: string;
     displayName?: string | null;
     /** Bind the account to a chosen address or handle instead of fresh ones. */
@@ -34,9 +34,6 @@ export async function createUser(
   } = {},
 ): Promise<FixtureUser> {
   const suffix = uniqueSuffix();
-  // Invite tests need an account AT A GIVEN ADDRESS (an invite is bound to one)
-  // and occasionally WITH A GIVEN HANDLE (one test needs a known taken handle);
-  // everything else wants fresh values and takes the defaults.
   const email = options.email ?? `contract-${suffix}@example.invalid`;
   const handle = options.handle ?? `c-${suffix}`.slice(0, 31);
   const password = options.password ?? PASSWORD;
@@ -45,16 +42,12 @@ export async function createUser(
   // which reads the cost from the hash string itself.
   const passwordHash = await hash(password);
   const inserted = await db.query(
-    `insert into users (email, handle, password_hash, display_name)
-     values ($1, $2, $3, $4)
+    `insert into users (email, handle, password_hash, display_name, role, status)
+     values ($1, $2, $3, $4, $5, $6)
      returning id`,
-    [email, handle, passwordHash, options.displayName ?? null],
+    [email, handle, passwordHash, options.displayName ?? null, options.role ?? 'user', options.status ?? 'active'],
   );
   const id = inserted.rows[0].id as string;
-
-  for (const role of options.roles ?? ['student']) {
-    await db.query('insert into user_roles (user_id, role) values ($1, $2)', [id, role]);
-  }
   return { id, email, handle, password };
 }
 
@@ -63,13 +56,14 @@ export async function login(client: ApiClient, email: string, password: string):
   return client.post('/api/v1/auth/login', { email, password });
 }
 
-/** createUser + login, returning an authenticated client (throws on failure). */
+/** createUser + login, returning an authenticated client (throws on failure). `taking` shares courses with them. */
 export async function loggedInUser(
   db: Pool,
   baseUrl: string,
-  options: { roles?: string[]; displayName?: string | null } = {},
+  options: { role?: 'user' | 'admin'; displayName?: string | null; taking?: { id: string }[] } = {},
 ): Promise<ApiClient> {
   const user = await createUser(db, options);
+  for (const course of options.taking ?? []) await enrolUser(db, user.id, course.id);
   const client = createClient(baseUrl);
   const res = await login(client, user.email, user.password);
   if (res.status !== 200) {
@@ -78,23 +72,12 @@ export async function loggedInUser(
   return client;
 }
 
-/** Replace a user's roles wholesale (user_roles is the whole story). */
-export async function setRoles(db: Pool, userId: string, roles: string[]): Promise<void> {
-  await db.query('delete from user_roles where user_id = $1', [userId]);
-  for (const role of roles) {
-    await db.query('insert into user_roles (user_id, role) values ($1, $2)', [userId, role]);
-  }
-}
-
 export interface FixtureCourseOptions {
   ownerId?: string;
   slug?: string;
   title?: string;
   subtitle?: string | null;
   description?: string | null;
-  visibility?: 'open' | 'restricted' | 'hidden';
-  /** Convenience for the open/hidden split: true → open, false → hidden. */
-  published?: boolean;
   tags?: string[];
   lessons?: FixtureLessonOptions[];
 }
@@ -138,14 +121,12 @@ export async function createCourse(db: Pool, options: FixtureCourseOptions = {})
   const suffix = uniqueSuffix();
   const slug = options.slug ?? `course-${suffix}`;
   const title = options.title ?? `Contract Course ${suffix}`;
-  const visibility =
-    options.visibility ?? (options.published === false ? 'hidden' : options.published === true ? 'open' : 'hidden');
 
   // The courses id sequence is shared with real rows and the api's own tests
   // reset it freely; nextval keeps every insert distinct regardless.
   const inserted = await db.query(
-    `insert into courses (slug, title, subtitle, description, tags, owner_id, visibility)
-     values ($1, $2, $3, $4, $5::text[], $6, $7)
+    `insert into courses (slug, title, subtitle, description, tags, owner_id)
+     values ($1, $2, $3, $4, $5::text[], $6)
      returning id`,
     [
       slug,
@@ -154,7 +135,6 @@ export async function createCourse(db: Pool, options: FixtureCourseOptions = {})
       options.description ?? null,
       options.tags ?? [],
       options.ownerId ?? null,
-      visibility,
     ],
   );
   const courseId = inserted.rows[0].id as string;
@@ -254,8 +234,8 @@ function titleCase(key: string): string {
     .join(' ');
 }
 
-/** Upsert an enrolment row directly (statuses: active | invited | withdrawn). */
-export async function enrolUser(db: Pool, userId: string, courseId: string, status = 'active'): Promise<void> {
+/** Share a course with somebody, or record that they left it. */
+export async function enrolUser(db: Pool, userId: string, courseId: string, status: 'active' | 'withdrawn' = 'active'): Promise<void> {
   await db.query(
     `insert into enrollments (user_id, course_id, status)
      values ($1, $2, $3)

@@ -340,7 +340,7 @@ func degreesHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error
 // holder downloads. Collections come back AS STORED, under their SQL column
 // names, in query order.
 const exportProfileSQL = `
-  select id, handle, display_name, email, bio, timezone, created_at
+  select id, handle, display_name, email, bio, timezone, created_at, role
     from users
    where id = $1
 `
@@ -382,14 +382,14 @@ const (
 )
 
 type exportProfile struct {
-	ID          string   `json:"id"`
-	Handle      *string  `json:"handle"`
-	DisplayName *string  `json:"displayName"`
-	Email       *string  `json:"email"`
-	Bio         *string  `json:"bio"`
-	Timezone    *string  `json:"timezone"`
-	CreatedAt   string   `json:"createdAt"`
-	Roles       []string `json:"roles"`
+	ID          string  `json:"id"`
+	Handle      *string `json:"handle"`
+	DisplayName *string `json:"displayName"`
+	Email       *string `json:"email"`
+	Bio         *string `json:"bio"`
+	Timezone    *string `json:"timezone"`
+	CreatedAt   string  `json:"createdAt"`
+	Role        string  `json:"role"`
 }
 
 type accountExport struct {
@@ -415,9 +415,10 @@ func exportHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error 
 		handle, displayName, email *string
 		bio, timezone              *string
 		createdAt                  time.Time
+		role                       string
 	)
 	err := pool.QueryRow(r.Context(), exportProfileSQL, actor.ID).
-		Scan(&id, &handle, &displayName, &email, &bio, &timezone, &createdAt)
+		Scan(&id, &handle, &displayName, &email, &bio, &timezone, &createdAt, &role)
 	if errors.Is(err, pgx.ErrNoRows) { // TS: if (!row) return null → the route 403s
 		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
@@ -425,29 +426,11 @@ func exportHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 
-	roleRows, err := pool.Query(r.Context(), `select role from user_roles where user_id = $1 order by role`, actor.ID)
-	if err != nil {
-		return err
-	}
-	roles := []string{}
-	for roleRows.Next() {
-		var role string
-		if err := roleRows.Scan(&role); err != nil {
-			roleRows.Close()
-			return err
-		}
-		roles = append(roles, role)
-	}
-	roleRows.Close()
-	if err := roleRows.Err(); err != nil {
-		return err
-	}
-
 	out := accountExport{
 		ExportedAt: jsISO(time.Now()),
 		Profile: exportProfile{
 			ID: id, Handle: handle, DisplayName: displayName, Email: email,
-			Bio: bio, Timezone: timezone, CreatedAt: jsISO(createdAt), Roles: roles,
+			Bio: bio, Timezone: timezone, CreatedAt: jsISO(createdAt), Role: role,
 		},
 	}
 	targets := []*[]orderedRow{

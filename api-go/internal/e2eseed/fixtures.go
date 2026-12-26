@@ -1,5 +1,5 @@
 // Package e2eseed is the Go port of the retired Node implementation: it creates the
-// fixture data the Playwright suite in e2e/ expects (admin, courses, invites)
+// fixture data the Playwright suite in e2e/ expects (accounts, courses)
 // and writes a manifest with the generated identifiers to e2e/.fixtures.json.
 // It exists so the webServer seed step needs no Node runtime at all — one
 // static binary migrates, seeds and serves.
@@ -21,30 +21,28 @@ import (
 // Unknown JSON keys are ignored on purpose: adding a fixture must never break
 // an older binary. Field usage matches seed.go statement for statement.
 type Fixtures struct {
-	InviteTTLDays      int         `json:"inviteTtlDays"`
-	Course             Course      `json:"course"`
-	UnownedCourse      NamedCourse `json:"unownedCourse"`
-	Degree             Degree      `json:"degree"`
-	Issuer             Account     `json:"issuer"`
-	AdminPassword      string      `json:"adminPassword"`
-	InviteEmail        string      `json:"inviteEmail"`
-	A11yInviteEmail    string      `json:"a11yInviteEmail"`
-	BurnInviteEmail    string      `json:"burnInviteEmail"`
-	ViewportUser       Account     `json:"viewportUser"`
-	TeacherUser        Account     `json:"teacherUser"`
-	ExerciseModule     ModuleRef   `json:"exerciseModule"`
-	ExerciseLessonKey  string      `json:"exerciseLessonKey"`
-	DeletableUser      Account     `json:"deletableUser"`
-	AvatarUser         Account     `json:"avatarUser"`
-	PasswordUser       Account     `json:"passwordUser"`
-	PasswordAdmin      Account     `json:"passwordAdmin"`
-	SessionUser        Account     `json:"sessionUser"`
-	FeedUser           Account     `json:"feedUser"`
-	HomeUser           Account     `json:"homeUser"`
-	LessonMarkdown     string      `json:"lessonMarkdown"`
-	LessonSourcePath   string      `json:"lessonSourcePath"`
-	ExerciseMarkdown   string      `json:"exerciseMarkdown"`
-	ExerciseSourcePath string      `json:"exerciseSourcePath"`
+	Course        Course      `json:"course"`
+	UnownedCourse NamedCourse `json:"unownedCourse"`
+	Degree        Degree      `json:"degree"`
+	Issuer        Account     `json:"issuer"`
+	AdminPassword string      `json:"adminPassword"`
+	// RegisterUser is not seeded: a spec registers it.
+	RegisterUser       Account   `json:"registerUser"`
+	ViewportUser       Account   `json:"viewportUser"`
+	OwnerUser          Account   `json:"ownerUser"`
+	ExerciseModule     ModuleRef `json:"exerciseModule"`
+	ExerciseLessonKey  string    `json:"exerciseLessonKey"`
+	DeletableUser      Account   `json:"deletableUser"`
+	AvatarUser         Account   `json:"avatarUser"`
+	PasswordUser       Account   `json:"passwordUser"`
+	PasswordAdmin      Account   `json:"passwordAdmin"`
+	SessionUser        Account   `json:"sessionUser"`
+	FeedUser           Account   `json:"feedUser"`
+	HomeUser           Account   `json:"homeUser"`
+	LessonMarkdown     string    `json:"lessonMarkdown"`
+	LessonSourcePath   string    `json:"lessonSourcePath"`
+	ExerciseMarkdown   string    `json:"exerciseMarkdown"`
+	ExerciseSourcePath string    `json:"exerciseSourcePath"`
 }
 
 // Account is one fixture person. The issuer has no password of its own (it

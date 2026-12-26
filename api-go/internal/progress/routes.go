@@ -19,10 +19,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/sxntixgo/learn/api-go/internal/access"
 	"github.com/sxntixgo/learn/api-go/internal/auth"
 	"github.com/sxntixgo/learn/api-go/internal/db"
 	"github.com/sxntixgo/learn/api-go/internal/httpx"
-	"github.com/sxntixgo/learn/api-go/internal/policy"
 	"github.com/sxntixgo/learn/api-go/internal/progression"
 )
 
@@ -63,21 +63,9 @@ func writeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 		return httpx.Refuse(http.StatusBadRequest, "secondsSpent must be a non-negative integer")
 	}
 
-	var courseId string
-	var ownerID *string
-	var visibility string
-	err := pool.QueryRow(r.Context(), "select id, owner_id, visibility from courses where slug = $1", courseSlug).
-		Scan(&courseId, &ownerID, &visibility)
-	if err == pgx.ErrNoRows {
-		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
-	}
+	course, err := access.Find(r.Context(), pool, actor, "lesson:progress:write", courseSlug)
 	if err != nil {
 		return err
-	}
-	// §12's two doors apply here too: a hidden course the actor cannot
-	// discover is absent to this route — it takes no writes by slug.
-	if visibility == "hidden" && !policy.Discoverable(actor, ownerID, visibility) {
-		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
 	}
 
 	var lesson struct{ id, slug, kind string }
@@ -86,7 +74,7 @@ func writeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
       from lessons l
       join modules m on m.id = l.module_id
       where l.course_id = $1 and l.slug = $2 and l.archived_at is null and m.archived_at is null`,
-		courseId, lessonSlug).Scan(&lesson.id, &lesson.slug, &lesson.kind)
+		course.ID, lessonSlug).Scan(&lesson.id, &lesson.slug, &lesson.kind)
 	if err == pgx.ErrNoRows {
 		return httpx.Refuse(http.StatusNotFound, "Lesson not found: "+lessonSlug)
 	}
@@ -94,14 +82,7 @@ func writeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	// `userId` is the ownership context for a user-scoped action (§5: a
-	// student tracks OWN progress); every write below keys off actor.id
-	// too, so the two can never disagree.
-	if !policy.Can(actor, "lesson:progress:write", policy.SelfContext(actor.ID)) {
-		return httpx.Refuse(http.StatusForbidden, "Forbidden")
-	}
-
-	// Design §9.1: only kind 'lesson' completes by direct student action;
+	// Design §9.1: only kind 'lesson' completes by direct learner action;
 	// exercises and quizzes complete through their own mechanisms.
 	if state, isString := body["state"].(string); isString && state == "complete" && lesson.kind != "lesson" {
 		return httpx.Refuse(http.StatusConflict,
@@ -184,7 +165,7 @@ func writeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 		if _, err := tx.Exec(r.Context(),
 			`insert into activity_events (user_id, type, course_id, lesson_id, meta)
          values ($1, 'lesson_completed', $2, $3, '{}'::jsonb)`,
-			actor.ID, courseId, lesson.id); err != nil {
+			actor.ID, course.ID, lesson.id); err != nil {
 			return err
 		}
 		// §9.3: same tx, after the event — the evaluation's facts see this
@@ -223,40 +204,18 @@ func readHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	actor := auth.ResolveActor(r, pool)
 	courseSlug := httpx.Param(r, "courseSlug")
 
-	var courseId string
-	var ownerID *string
-	var visibility string
-	err := pool.QueryRow(r.Context(), "select id, owner_id, visibility from courses where slug = $1", courseSlug).
-		Scan(&courseId, &ownerID, &visibility)
-	if err == pgx.ErrNoRows {
-		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
-	}
+	course, err := access.Find(r.Context(), pool, actor, "course:progress:read", courseSlug)
 	if err != nil {
 		return err
 	}
-	// The rollup discloses the course's lesson list — so it hides a hidden
-	// course exactly like the detail route does (§12), before policy.
-	if visibility == "hidden" && !policy.Discoverable(actor, ownerID, visibility) {
-		return httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
-	}
 
-	// This route reports the ACTOR's own progress (the query filters
-	// lp.user_id = actor.id), so the subject is the actor; another
-	// student's progress is reachable only through
-	// course:students:progress:read, a different action.
-	if !policy.Can(actor, "course:progress:read", policy.SelfContext(actor.ID)) {
-		return httpx.Refuse(http.StatusForbidden, "Forbidden")
-	}
-
-	// Archived lessons are excluded by the WHERE clause and archived
-	// modules by the JOIN condition — same visibility rule as courses.ts.
 	rows, err := pool.Query(r.Context(), `
       select l.slug, l.kind, lp.state
       from lessons l
       join modules m on m.id = l.module_id
       left join lesson_progress lp on lp.lesson_id = l.id and lp.user_id = $2
       where l.course_id = $1 and l.archived_at is null and m.archived_at is null
-      order by m.position, l.position`, courseId, actor.ID)
+      order by m.position, l.position`, course.ID, actor.ID)
 	if err != nil {
 		return err
 	}

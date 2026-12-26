@@ -13,8 +13,11 @@ package content
 // ssh URL.
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -60,6 +63,28 @@ type CloneOptions struct {
 	MaxBytes     *int64
 	SizePollMs   *int64
 	AllowFileUrl bool
+	// PublicOnly refuses a host on this machine or its network. An admin may
+	// import from a git server at home; for everybody else a URL typed into the
+	// app must not become a request to a neighbour of the server.
+	PublicOnly bool
+}
+
+// assertPublicHost refuses a URL whose host has an address that is not public.
+func assertPublicHost(ctx context.Context, repoURL string) error {
+	u, err := url.Parse(repoURL)
+	if err != nil {
+		return errors.New("Refusing to clone: the repository URL is not valid.")
+	}
+	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", u.Hostname())
+	if err != nil {
+		return fmt.Errorf("Refusing to clone: the host %s was not found.", u.Hostname())
+	}
+	for _, addr := range addrs {
+		if addr = addr.Unmap(); !addr.IsGlobalUnicast() || addr.IsPrivate() {
+			return fmt.Errorf("Refusing to clone: %s is not on the public internet. An admin can import from there.", u.Hostname())
+		}
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -205,16 +230,23 @@ func jsSpace(r rune) bool {
 // the parent leaves those holding the socket) and size cap (the tree is
 // measured WHILE git runs; an exact ceiling is not promised — the real bound
 // is maxBytes plus whatever fits in one poll interval).
-func CloneCourseRepo(url string, opts CloneOptions) (ClonedRepo, error) {
-	if err := assertAllowedRepoURL(url, opts.AllowFileUrl); err != nil {
+func CloneCourseRepo(repoURL string, opts CloneOptions) (ClonedRepo, error) {
+	if err := assertAllowedRepoURL(repoURL, opts.AllowFileUrl); err != nil {
 		return ClonedRepo{}, err // refuse BEFORE creating anything on disk
+	}
+	if opts.PublicOnly {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := assertPublicHost(ctx, repoURL); err != nil {
+			return ClonedRepo{}, err
+		}
 	}
 
 	limits := cloneLimits{
 		timeoutMs:  derefInt64(opts.TimeoutMs, defaultCloneTimeoutMs),
 		maxBytes:   derefInt64(opts.MaxBytes, defaultMaxCloneBytes),
 		sizePollMs: derefInt64(opts.SizePollMs, defaultSizePollMs),
-		env:        gitEnv(opts.AllowFileUrl),
+		env:        gitEnv(opts.AllowFileUrl, opts.PublicOnly),
 	}
 
 	dir, err := os.MkdirTemp("", tempPrefix)
@@ -223,7 +255,7 @@ func CloneCourseRepo(url string, opts CloneOptions) (ClonedRepo, error) {
 	}
 	cloned, cloneErr := func() (ClonedRepo, error) {
 		firstRef := derefString(opts.Ref, defaultRef)
-		_, err := runGit(cloneArgs(url, dir, &firstRef), limits, &dir)
+		_, err := runGit(cloneArgs(repoURL, dir, &firstRef), limits, &dir)
 		if err != nil {
 			if opts.Ref != nil {
 				return ClonedRepo{}, err // an explicitly requested ref that fails is never silently substituted
@@ -242,7 +274,7 @@ func CloneCourseRepo(url string, opts CloneOptions) (ClonedRepo, error) {
 			if err != nil {
 				return ClonedRepo{}, err
 			}
-			if _, err := runGit(cloneArgs(url, dir, nil), limits, &dir); err != nil {
+			if _, err := runGit(cloneArgs(repoURL, dir, nil), limits, &dir); err != nil {
 				return ClonedRepo{}, err
 			}
 		}
@@ -284,7 +316,7 @@ type cloneLimits struct {
 	env        []string
 }
 
-func gitEnv(allowFileUrl bool) []string {
+func gitEnv(allowFileUrl, publicOnly bool) []string {
 	protocols := "https"
 	if allowFileUrl {
 		protocols += ":file" // the internal switch only — user callers get https:ssh and nothing else
@@ -293,7 +325,11 @@ func gitEnv(allowFileUrl bool) []string {
 	if !hadSSH {
 		sshCommand = defaultSSHCommand
 	}
-	return append(os.Environ(),
+	env := os.Environ()
+	if publicOnly { // a redirect could lead to where the first URL may not
+		env = append(env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=http.followRedirects", "GIT_CONFIG_VALUE_0=false")
+	}
+	return append(env,
 		// Belt to assertAllowedRepoURL's braces, reaching further: this also
 		// governs transports pulled in by an HTTP redirect or a submodule URL.
 		"GIT_ALLOW_PROTOCOL="+protocols,

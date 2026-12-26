@@ -158,7 +158,7 @@ describe('content-type contract on JSON routes', () => {
     // charset parameter must not break parsing — and a well-formed request
     // that the ROUTE refuses gets the APPLICATION envelope ({ message } only),
     // which is how a client tells "the server understood me" from a parser
-    // refusal. Anonymous on POST /invites: validation answers before policy,
+    // refusal. Validation answers before policy here,
     // so this touches no limiter and mutates nothing. (Credential logins are
     // auth.test.ts's job; this file deliberately sends zero failed logins to
     // the shared instance's per-ip bucket.)

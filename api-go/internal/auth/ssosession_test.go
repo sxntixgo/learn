@@ -34,9 +34,6 @@ func TestMeKnowsHowTheSessionBegan(t *testing.T) {
 		`insert into users (email, handle, password_hash) values ('erin@example.com', 'erin', $1) returning id`, hash).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `insert into user_roles (user_id, role) values ($1, 'student')`, id); err != nil {
-		t.Fatal(err)
-	}
 
 	idp := (&fakeIdP{userinfoClaims: map[string]any{"email": "erin@example.com", "email_verified": true, "groups": []string{"learn-users"}}}).serve(t)
 	t.Setenv("OIDC_ISSUER", idp.URL)

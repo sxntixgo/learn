@@ -1,5 +1,4 @@
 {
-  "inviteTtlDays": 14,
   "course": {
     "slug": "e2e-course",
     "title": "E2E Course",
@@ -12,7 +11,7 @@
   "unownedCourse": {
     "slug": "e2e-unowned-course",
     "title": "E2E Unowned Course",
-    "subtitle": "Seeded hidden and ownerless, as a freshly-imported course lands"
+    "subtitle": "Seeded without an owner, as an import on the command line leaves it"
   },
   "degree": {
     "slug": "e2e-degree",
@@ -25,20 +24,23 @@
     "displayName": "E2E Issuer"
   },
   "adminPassword": "a-long-enough-admin-password",
-  "inviteEmail": "e2e-student@example.test",
-  "a11yInviteEmail": "e2e-a11y-invite@example.test",
-  "burnInviteEmail": "e2e-burn-invite@example.test",
+  "registerUser": {
+    "email": "e2e-register@example.test",
+    "handle": "e2e-register",
+    "password": "register-pass-1",
+    "displayName": "E2E Register"
+  },
   "viewportUser": {
     "email": "e2e-viewport@example.test",
     "handle": "e2e-viewport",
     "password": "a-long-enough-password-too",
     "displayName": "E2E Viewport"
   },
-  "teacherUser": {
-    "email": "e2e-a11y-teacher@example.test",
-    "handle": "e2e-a11y-teacher",
-    "password": "a-long-enough-teacher-password",
-    "displayName": "E2E Teacher"
+  "ownerUser": {
+    "email": "e2e-owner@example.test",
+    "handle": "e2e-owner",
+    "password": "owner-password-1",
+    "displayName": "E2E Owner"
   },
   "exerciseModule": {
     "key": "e2e-exercise-module",
@@ -89,6 +91,6 @@
   },
   "lessonMarkdown": "# Getting started\n\nThis lesson is seeded fixture data for the Playwright harness (Phase 15) \u2014 it exists so an\nend-to-end spec has something real to read, not because anyone authored it.\n\n```text\nhello, e2e  # [!note] Seeded so the annotatable code block has something to tab to.\na second line, so the block is taller\na third line\nthe fourth line is annotated  # [!note] A second card, so more than one anchor is measured.\nthe fifth line is not annotated\na sixth line\na seventh line\nan eighth line\na ninth line\na tenth line\nan eleventh line, long enough to scroll sideways at 375  # [!note] Two-digit gutter.\na twelfth line\n```\n\n```mermaid\n%% caption: How a lesson reaches a reader\ngraph LR;\n  Repo[Content repo] --> Import[Import];\n  Import --> Blocks[Typed blocks];\n  Blocks --> Reader[Reader];\n```\n\nA closing paragraph, so the lesson renders more than one block.\n",
   "lessonSourcePath": "e2e/fixtures/getting-started.md",
-  "exerciseMarkdown": "# Add two numbers\n\nAn exercise lesson seeded for the accessibility pass (Phase 15 task 4) \u2014 a real submission for a\nteacher to grade, not a lesson to read.\n\n```python\ndef add(a, b):  # [!note] Confirm this handles negative numbers too.\n    return a + b\n```\n\n```rubric\ncriteria:\n  - name: Correctness\n    max: 5\n```\n",
+  "exerciseMarkdown": "# Add two numbers\n\nAn exercise lesson seeded for the accessibility pass (Phase 15 task 4) \u2014 a real submission for the\nowner to grade, not a lesson to read.\n\n```python\ndef add(a, b):  # [!note] Confirm this handles negative numbers too.\n    return a + b\n```\n\n```rubric\ncriteria:\n  - name: Correctness\n    max: 5\n```\n",
   "exerciseSourcePath": "e2e/fixtures/add-two-numbers.md"
 }

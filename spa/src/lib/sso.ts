@@ -20,6 +20,7 @@ const MESSAGES: Record<string, string> = {
   sso_unverified: 'Your e-mail address is not verified at the sign-in provider.',
   sso_no_group:
     'Your sign-in account is not in a group that may use this site. Ask an administrator to add you.',
+  sso_account_off: 'Your account is turned off. Ask an administrator to turn it on.',
 };
 
 /** The message for an sso_error code, or null for no code or an unknown one. */

@@ -1,60 +1,89 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchCanInvite, fetchIsAdmin, fetchIsTeacher } from './api';
+import {
+  AuthRequiredError,
+  fetchMe,
+  fetchMyCourses,
+  fetchRegistrationOpen,
+  ForbiddenError,
+  leaveCourse,
+  setCourseOwner,
+  shareCourse,
+} from './api';
 
-/*
- * The refused-response contract of `apiFetch`, proven through the three role
- * probes the app shell fires on every page load (a signed-out visitor or a
- * student gets 403 from all three). An e2e defect made this worth pinning:
- * apiFetch threw AuthRequiredError/ForbiddenError without consuming the
- * response body, and Chromium keeps an unread fetch response open — so a
- * plain student's every page load left three requests permanently in flight
- * and Playwright's `waitUntil: 'networkidle'` (diagram.spec.ts) never
- * settled. The probes are the path callers can observe the drain from:
- * they receive no Response, so only `bodyUsed` proves it was read.
- */
+const requests: { url: string; init: RequestInit }[] = [];
+const responses: Response[] = [];
 
-function stubStatus(status: number): Response[] {
-  const responses: Response[] = [];
-  vi.stubGlobal('fetch', () => {
-    const res = new Response('{"message":"Forbidden"}', {
-      status,
-      headers: { 'content-type': 'application/json' },
-    });
+function answer(status: number, body: unknown) {
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    requests.push({ url, init });
+    const res = new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
     responses.push(res);
     return Promise.resolve(res);
   });
-  return responses;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  requests.length = 0;
+  responses.length = 0;
+});
 
-describe('role probes against a refused floor', () => {
-  for (const [name, probe] of [
-    ['fetchIsTeacher', fetchIsTeacher],
-    ['fetchCanInvite', fetchCanInvite],
-    ['fetchIsAdmin', fetchIsAdmin],
-  ] as const) {
-    it(`${name} answers "no" and drains the refused body on 403`, async () => {
-      const responses = stubStatus(403);
-      await expect(probe()).resolves.toBe(false);
-      expect(responses).toHaveLength(1);
-      // The assertion that fails before apiFetch reads the error body: an
-      // unconsumed stream keeps the request open in Chromium forever.
-      expect(responses[0]?.bodyUsed).toBe(true);
-    });
-
-    it(`${name} answers "no" and drains on 401 without a refresh path`, async () => {
-      const responses = stubStatus(401);
-      await expect(probe()).resolves.toBe(false);
-      expect(responses[0]?.bodyUsed).toBe(true);
-    });
-  }
-
-  it("a permitted floor still resolves true through the caller's own read", async () => {
-    const responses = stubStatus(200);
-    await expect(fetchIsTeacher()).resolves.toBe(true);
-    // The fix must drain refusals inside apiFetch only: an ok response is
-    // returned untouched and consumed by fetchGradingQueue's res.json().
+/*
+ * Chromium keeps an unread fetch response open for the life of the page, so
+ * apiFetch has to read a refusal's body before it throws. The thrown error
+ * carries no Response: only `bodyUsed` proves it.
+ */
+describe('a refused request', () => {
+  it.each([
+    [401, AuthRequiredError],
+    [403, ForbiddenError],
+  ])('%i throws, with the body read', async (status, error) => {
+    answer(status, { message: 'Forbidden' });
+    await expect(fetchMe()).rejects.toBeInstanceOf(error);
     expect(responses[0]?.bodyUsed).toBe(true);
+  });
+
+  it('leaves the sidebar without courses instead of breaking the shell', async () => {
+    answer(403, { message: 'Forbidden' });
+    await expect(fetchMyCourses()).resolves.toEqual([]);
+  });
+});
+
+describe('changes to a course', () => {
+  it('share it with a username', async () => {
+    answer(200, []);
+    await expect(shareCourse('a b', 'sam')).resolves.toEqual({ ok: true, value: [] });
+    expect(requests[0]).toMatchObject({
+      url: '/api/v1/courses/a%20b/people',
+      init: { method: 'POST', body: '{"username":"sam"}' },
+    });
+  });
+
+  it('leave it without a body: the API refuses an empty one that claims to be JSON', async () => {
+    answer(200, { enrolled: false });
+    await leaveCourse('a');
+    expect(requests[0]!.init.headers).toBeUndefined();
+  });
+
+  it("answer the API's own words when it refuses, and ours when it has none", async () => {
+    answer(404, { message: 'Nobody here has that username.' });
+    await expect(setCourseOwner('a', 'x')).resolves.toEqual({
+      ok: false,
+      message: 'Nobody here has that username.',
+    });
+    answer(502, '<html>');
+    await expect(setCourseOwner('a', 'x')).resolves.toEqual({
+      ok: false,
+      message: 'Could not change the owner.',
+    });
+  });
+});
+
+describe('fetchRegistrationOpen', () => {
+  it('is what the API says, and no when it cannot say', async () => {
+    answer(200, { open: true });
+    await expect(fetchRegistrationOpen()).resolves.toBe(true);
+    answer(500, {});
+    await expect(fetchRegistrationOpen()).resolves.toBe(false);
   });
 });

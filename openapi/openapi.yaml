@@ -73,6 +73,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '403':
+          description: >-
+            The password is right, but the account waits for an admin to accept
+            it, or an admin turned it off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '429':
           description: >-
             Too many login attempts for this IP or account. `Retry-After`
@@ -82,6 +90,71 @@ paths:
               description: Seconds until the caller may try again.
               schema:
                 type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/register:
+    get:
+      summary: Whether somebody can register
+      description: >-
+        Anonymous by necessity: the sign-in page asks before it offers to
+        register. Closed while an admin has closed registration, while single
+        sign-on is on (the provider decides who has an account), and before
+        the instance is set up.
+      operationId: getRegistration
+      tags:
+        - auth
+      responses:
+        '200':
+          description: Whether registering is possible now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationState'
+    post:
+      summary: Register an account
+      description: >-
+        The account is made with the role `user` and waits: it cannot sign in
+        until an admin accepts it, and no session is started here. Every attempt
+        counts towards a limit per IP address.
+      operationId: register
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountRequest'
+      responses:
+        '201':
+          description: The account waits for an admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResult'
+        '400':
+          description: A missing or malformed field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Nobody can register now, or somebody is signed in already.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The e-mail address or the username is taken.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts from this address.
           content:
             application/json:
               schema:
@@ -125,7 +198,7 @@ paths:
                   type: string
                   minLength: 12
                   maxLength: 200
-                  description: Same bounds the bootstrap and invite flows enforce.
+                  description: Same bounds the first-run page and registering enforce.
       responses:
         '204':
           description: >-
@@ -197,7 +270,7 @@ paths:
       summary: Whether single sign-on is on, and the provider's name for the button
       description: >-
         Anonymous by necessity: the login page asks before anyone is signed
-        in. One bit plus a display name, set either by the operator through
+        in. One bit plus a display name, set either on the server through
         environment variables (OIDC_ISSUER, OIDC_CLIENT_ID,
         OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME) or by an
         admin on /settings/sso when APP_SECRET is configured, which wins; nothing about
@@ -246,18 +319,18 @@ paths:
         /auth/sso/callback, which relays here). Checks `state` against the
         `learn_oidc` cookie, exchanges the code server to server with the
         PKCE verifier and reads the e-mail and groups from userinfo. The
-        groups claim is the invitation: learn-admins → admin,
-        learn-teachers → teacher, learn-users → student (LEARN_SSO_GROUPS
-        overrides). It signs in the account with that e-mail, creating it on
+        groups decide the role: learn-admins → admin, learn-users → user
+        (LEARN_SSO_GROUPS overrides). It signs in the account with that e-mail, creating it on
         the first SSO sign-in; accounts SSO created take their role from the
-        groups at every sign-in, invited accounts keep theirs. Starts exactly the session a password
+        groups at every sign-in, accounts made here keep theirs. Starts exactly the session a password
         login does (the session cookie, an `auth.login` audit row with
         `method: oidc`) and redirects to the saved `next`. Every failure
         redirects to `/login?sso_error=<code>`: sso_disabled, sso_denied
         (refused at the provider), sso_expired (no or unreadable flow
         cookie), sso_state (state mismatch), sso_failed (exchange or
         userinfo failed), sso_unverified (the provider says the e-mail is
-        unverified), sso_no_group (in no group that may use learn).
+        unverified), sso_no_group (in no group that may use learn),
+        sso_account_off (an admin turned the account off).
       operationId: finishOidcLogin
       tags:
         - auth
@@ -289,12 +362,9 @@ paths:
         prose blocks (design §16, plan Phase 16), grouped by course.
 
         Results are filtered to exactly what the actor may read: the same
-        rule `can(actor, 'lesson:read', ...)` applies, which means a course
-        the actor neither owns nor can see never appears, and neither do
-        archived lessons or archived modules. Because §5 gives `lesson:read`
-        only to `student`, a teacher-only or admin account searches
-        successfully and matches nothing — roles are a set, so a teacher who
-        also learns holds `student` too.
+        rule `can(actor, 'lesson:read', ...)` applies: courses the actor owns
+        and courses shared with them. Archived lessons and archived modules
+        never appear.
       operationId: search
       tags:
         - search
@@ -327,10 +397,11 @@ paths:
 
   /api/v1/courses:
     get:
-      summary: List all courses
+      summary: The courses the actor can read
       description: >-
-        Returns a summary of every imported course, for the catalog page.
-        Archived modules/lessons are excluded from moduleCount/lessonCount.
+        Their own courses and the courses shared with them, by title. Nobody
+        sees that any other course exists, admins included. Archived modules and
+        lessons are left out of the counts.
       operationId: listCourses
       tags:
         - courses
@@ -343,37 +414,33 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/CourseSummary'
+        '403':
+          description: Nobody is signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/v1/courses/manage:
     get:
-      summary: List every course this actor may manage
+      summary: The courses the actor looks after
       description: >-
-        Gated by `course:manage:list` — a role floor, like
-        `GET /api/v1/grading/queue`: a teacher gets every course they own,
-        an admin gets every course on the instance, and the scoping is this
-        route's own SQL (keyed off the actor's id), not a per-call
-        `course:manage:read` decision. Exists because an admin has no other
-        way to REACH a course to manage it — `GET /api/v1/courses` is
-        `course:list`, student-only, and a freshly-imported course lands
-        `hidden` (migration 0008) with no owner (migration 0007), so it is
-        in neither a teacher's own-courses set nor the public catalog.
-        Follows `.../manage`'s own precedent: a caller with no manage
-        power at all gets 404, never 403 — this listing has nothing to
-        disclose to an account it is not a management surface for.
+        Their own courses, with how many people each is shared with. An admin
+        also gets the courses nobody owns, to give them an owner.
       operationId: listManageableCourses
       tags:
         - courses
       responses:
         '200':
-          description: Courses this actor may manage, alphabetically by title
+          description: Courses, by title
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/CourseManageSummary'
-        '404':
-          description: This actor holds no manage power over any course
+        '403':
+          description: Nobody is signed in.
           content:
             application/json:
               schema:
@@ -381,11 +448,10 @@ paths:
 
   /api/v1/courses/{courseSlug}:
     get:
-      summary: Get a course's full table of contents
+      summary: A course's full table of contents
       description: >-
-        Returns the course, its tracks, and every non-archived module with
-        its non-archived lessons, in manifest order — enough to render a
-        full table of contents.
+        The course, its tracks, and every non-archived module with its
+        non-archived lessons, in manifest order.
       operationId: getCourse
       tags:
         - courses
@@ -393,40 +459,39 @@ paths:
         - name: courseSlug
           in: path
           required: true
-          description: The course slug
           schema:
             type: string
       responses:
         '200':
-          description: Course found
+          description: The course
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/CourseDetail'
+        '403':
+          description: Nobody is signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
-          description: Course not found
+          description: No such course, or it is not shared with the actor.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
     patch:
-      summary: Publish/set a course's visibility, or transfer its ownership
+      summary: Give a course to somebody else
       description: >-
-        Accepts `visibility` and/or `ownerId`. `visibility` is gated by
-        `course:visibility:set` (design §12: the owning teacher, or an
-        admin override); `ownerId` is gated by `course:ownership:transfer`
-        (admin only). Either field may be omitted, but at least one is
-        required. Neither write happens unless its own permission check
-        passes — a request naming both fields where the actor may only
-        change one is refused entirely, before anything is written.
-      operationId: patchCourse
+        Its owner may do this; an admin may for a course nobody owns. The person
+        who gives it away keeps it as a course shared with them.
+      operationId: transferCourse
       tags:
         - courses
       parameters:
         - name: courseSlug
           in: path
           required: true
-          description: The course slug
           schema:
             type: string
       requestBody:
@@ -434,144 +499,191 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CoursePatchRequest'
+              $ref: '#/components/schemas/CourseTransferRequest'
       responses:
         '200':
-          description: Updated
+          description: The new owner
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CourseManage'
+                $ref: '#/components/schemas/CourseOwner'
         '400':
-          description: Neither field was provided, or a field's value is invalid
+          description: '`owner` is missing.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The actor may not make this change
+          description: The course is not theirs to give.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: >-
-            Course not found — also returned for a hidden course the actor
-            cannot discover, rather than 403 (design §12: a 403 would
-            confirm the course exists).
+          description: No such course for this actor, or no such user.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/courses/{courseSlug}/manage:
+  /api/v1/courses/{courseSlug}/people:
     get:
-      summary: The course's settings view (owner/admin only)
+      summary: Who a course is shared with
       description: >-
-        Gated by `course:manage:read`, unconditional on visibility — this
-        is how a teacher-only owner (no student role) reads their own
-        course, and how an admin reaches any course regardless of
-        visibility. A denial is always reported as 404, never 403: this
-        endpoint has nothing to disclose to anyone it is not the settings
-        screen for.
-      operationId: getCourseManage
+        For the owner: everybody who takes the course, by username, with how far
+        they are.
+      operationId: listCoursePeople
       tags:
         - courses
       parameters:
         - name: courseSlug
           in: path
           required: true
-          description: The course slug
           schema:
             type: string
       responses:
         '200':
-          description: Course settings
+          description: The people
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CourseManage'
+                type: array
+                items:
+                  $ref: '#/components/schemas/CoursePerson'
+        '403':
+          description: Only the owner sees this.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
-          description: Not found, or not visible to this actor as a manager
+          description: No such course, or it is not shared with the actor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Share a course with somebody
+      description: >-
+        By username. The course is in their list at once: they can read it,
+        answer its quizzes and hand in its exercises, and leave it when they
+        want. Sharing with somebody who left, or was taken off, brings their
+        progress back. Sharing twice changes nothing.
+      operationId: shareCourse
+      tags:
+        - courses
+      parameters:
+        - name: courseSlug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseShareRequest'
+      responses:
+        '200':
+          description: The people, with the new one
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CoursePerson'
+        '400':
+          description: '`username` is missing, or is the owner''s own.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Only the owner shares a course.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such course for this actor, or no such user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/courses/{courseSlug}/people/{userId}:
+    delete:
+      summary: Stop sharing a course with somebody
+      description: >-
+        The course leaves their list. What they did in it stays, and comes back
+        if the course is shared with them again.
+      operationId: unshareCourse
+      tags:
+        - courses
+      parameters:
+        - name: courseSlug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The people who are left
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CoursePerson'
+        '403':
+          description: Only the owner decides this.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such course for this actor.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
 
   /api/v1/courses/{courseSlug}/enrolments:
-    post:
-      summary: Self-enrol in a course
-      description: >-
-        Gated by `course:enrol` (design §12): allowed in an `open` course,
-        or in any course the actor owns (the self-enrollment design §5
-        describes for a teacher's own course, published or not).
-        `restricted` refuses self-enrolment for anyone but the owner —
-        Phase 13's course invites are not built yet. Idempotent: enrolling
-        twice leaves exactly one row, `status = 'active'`.
-      operationId: createEnrolment
-      tags:
-        - courses
-      parameters:
-        - name: courseSlug
-          in: path
-          required: true
-          description: The course slug
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Enrolled
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Enrolment'
-        '403':
-          description: Refused — not eligible (wrong visibility, or an admin, who can never enrol)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Course not found, or hidden and undiscoverable to this actor
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
     delete:
-      summary: Un-enrol from a course
+      summary: Leave a course somebody shared
       description: >-
-        Gated by `course:leave`: any student may withdraw their own
-        enrollment whatever the course's visibility — visibility gates
-        joining (`course:enrol`), never leaving. Soft delete: the enrollment
-        row's `status` flips to `withdrawn` rather than being removed (design
-        §7: user tables are source of truth, nothing under `users` is
-        recoverable). Re-enrolling flips it back to `active` on the same row.
-        A harmless no-op if the actor was never enrolled.
-      operationId: deleteEnrolment
+        The course leaves the actor's list; their progress is kept for when it
+        is shared with them again. An owner cannot leave their own course.
+      operationId: leaveCourse
       tags:
         - courses
       parameters:
         - name: courseSlug
           in: path
           required: true
-          description: The course slug
           schema:
             type: string
       responses:
         '200':
-          description: Not enrolled (either just withdrawn, or already wasn't)
+          description: The course is no longer in their list
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Enrolment'
         '403':
-          description: Refused — the actor holds no course:leave cell (anonymous, teacher or admin)
+          description: Nobody is signed in, or the course is the actor's own.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: Course not found, or hidden and undiscoverable to this actor
+          description: No such course, or it is not shared with the actor.
           content:
             application/json:
               schema:
@@ -703,8 +815,7 @@ paths:
         §9.4: "submissions snapshot the block content as presented") and
         the actor's own annotations against it. Scoped to the actor's own
         submission only; there is no way to name another user's through
-        this route (a teacher's view of a student's submission is
-        `submission:grade`, a later phase). 404 when the actor has not
+        this route (the owner's view of it is `submission:grade`). 404 when the actor has not
         started this exercise yet, same as when the course or lesson does
         not exist — "not started" is not an error state, but there is
         nothing to return.
@@ -799,7 +910,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: No session, the policy denied this request, or the student is not actively enrolled in the course
+          description: No session, the policy denied this request, or the actor is not taking the course
           content:
             application/json:
               schema:
@@ -831,7 +942,7 @@ paths:
         or emitting a second event. Submitting an exercise that was never
         opened as a draft is legitimate (an exercise may be answered with
         no annotations at all) and still freezes a snapshot. Design §9.1:
-        the lesson completes on submit, not on teacher return — a private
+        the lesson completes on submit, not when it is returned — a private
         course of one has no grader — and this emits exactly one
         `exercise_submitted` activity event. Only lessons of kind
         "exercise" may be submitted here; any other kind returns 409.
@@ -862,7 +973,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Submission'
         '403':
-          description: No session, the policy denied this request, or the student is not actively enrolled in the course
+          description: No session, the policy denied this request, or the actor is not taking the course
           content:
             application/json:
               schema:
@@ -882,14 +993,12 @@ paths:
 
   /api/v1/courses/{courseSlug}/lessons/{lessonSlug}/submissions/{userId}:
     get:
-      summary: Get one student's exercise submission (teacher grading view)
+      summary: Get one person's exercise submission (for grading)
       description: >-
-        A teacher's view of a specific student's submission — the same
-        payload GET .../submission returns for the student themself,
-        including `rubricScores`. Gated by `submission:grade`: teachers see
-        courses they OWN (design §9.4: "visible to the student who wrote it
-        and to teachers of the owning course"), admins any course — grading
-        must never be unreachable, e.g. once a course loses its owner; a teacher who does
+        The owner's view of a specific person's submission — the same
+        payload GET .../submission returns for the person themself,
+        including `rubricScores`. Gated by `submission:grade`: only
+        the course's owner. Somebody the course is shared with who does
         not own this course gets 403, not a course-shaped 404, so "this
         course exists but isn't yours" is distinguishable from "no such
         course" the same way every other ownership-gated route in this API
@@ -912,24 +1021,24 @@ paths:
         - name: userId
           in: path
           required: true
-          description: The student's user id.
+          description: The person's user id.
           schema:
             type: string
       responses:
         '200':
-          description: The student's submission
+          description: The person's submission
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Submission'
         '403':
-          description: The policy denied this request (no session, or a teacher acting on a course they do not own)
+          description: The policy denied this request (no session, or the course is not the actor's)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: Course not found, lesson not found, or this student has no submission for it
+          description: Course not found, lesson not found, or this person has no submission for it
           content:
             application/json:
               schema:
@@ -943,7 +1052,7 @@ paths:
 
   /api/v1/courses/{courseSlug}/lessons/{lessonSlug}/submissions/{userId}/grade:
     post:
-      summary: Grade a student's exercise submission
+      summary: Grade a person's exercise submission
       description: >-
         Scores rubric criteria and adds annotations in one operation (design
         §9.4, Task C), then returns the submission: sets `status` to
@@ -952,11 +1061,10 @@ paths:
         activity event ever for this submission, however many times it is
         graded. Re-grading is allowed — see
         db/migrations/0012_rubric_scores.sql for why — and never deletes an
-        annotation, so a student cannot silently lose feedback they have
+        annotation, so nobody can silently lose feedback they have
         already read. Refuses a submission that is still `draft` (409):
-        there is nothing to grade until the student hands it in. Gated by
-        `submission:grade` (and `rubric:score` when `rubricScores` is
-        non-empty): teachers may grade courses they own, admins any course.
+        there is nothing to grade until it is handed in. Gated by
+        `submission:grade`: only the course's owner.
       operationId: gradeSubmission
       tags:
         - grading
@@ -974,7 +1082,7 @@ paths:
         - name: userId
           in: path
           required: true
-          description: The student's user id.
+          description: The person's user id.
           schema:
             type: string
       requestBody:
@@ -1002,13 +1110,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The policy denied this request (no session, or a teacher acting on a course they do not own)
+          description: The policy denied this request (no session, or the course is not the actor's)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: Course not found, lesson not found, or this student has no submission for it
+          description: Course not found, lesson not found, or this person has no submission for it
           content:
             application/json:
               schema:
@@ -1024,17 +1132,13 @@ paths:
     get:
       summary: List submissions awaiting review across the courses the actor owns
       description: >-
-        Design §9.4: "Teachers get a queue of submissions awaiting review
-        across the courses they own." Every `submitted` (not yet
+        The owner's work list. Every `submitted` (not yet
         `returned`) exercise submission on a course the actor owns,
         oldest submitted first — the order a queue is worked. Spans
         every course the actor owns, not one course at a time; a
         submission on a course the actor does not own never appears
-        here. Gated by `submission:queue:read`, a role floor for
-        teachers — the actual per-course scoping happens in the query,
-        keyed off the actor's own id, not off a single course's
-        ownership like `submission:grade`. Empty, never an error, for a
-        teacher who owns no courses or none awaiting review, and for an
+        here. Empty, never an error, for somebody
+        who owns no courses or none awaiting review, and for an
         archived lesson's submissions (the same visibility every other
         lesson-scoped route in this API already gives archived content).
       operationId: getGradingQueue
@@ -1050,7 +1154,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/GradingQueueItem'
         '403':
-          description: The policy denied this request (e.g. no session, or not a teacher)
+          description: The policy denied this request (no session)
           content:
             application/json:
               schema:
@@ -1175,8 +1279,7 @@ paths:
 
         What deliberately SURVIVES, de-attributed rather than deleted:
         grades and inline feedback this account left on OTHER people's
-        submissions, courses it owned (which become unowned), invites it
-        issued, and audit-log entries describing what it did. Those are
+        submissions, courses it owned (which become unowned), and audit-log entries describing what it did. Those are
         records about other people or about the instance, and taking them
         with the account would delete somebody else's data.
 
@@ -1205,6 +1308,12 @@ paths:
           description: confirmHandle missing or does not match this account
         '403':
           description: The actor may not delete this account (anonymous callers included)
+        '409':
+          description: The actor is the only admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/v1/me/avatar:
     put:
@@ -1259,8 +1368,7 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: >-
-            The actor may not set an avatar. Anonymous callers, and operator
-            accounts, which have no learner profile (§5.1).
+            Nobody is signed in.
           content:
             application/json:
               schema:
@@ -1436,7 +1544,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/BadgeProgress'
         '403':
-          description: The actor may not read a learner's badges (design §5.1 — admin is exclusive)
+          description: Nobody is signed in.
           content:
             application/json:
               schema:
@@ -1455,7 +1563,7 @@ paths:
         has not imported (design §6.1, §8: "cross-repo references never
         fail an import" — curriculum spans repos, so partial states are
         normal). `missingCourses` names them. An unsatisfiable degree is
-        still listed, because the student's progress toward the courses it
+        still listed, because the learner's progress toward the courses it
         DOES name is real.
       operationId: getMyDegrees
       tags:
@@ -1470,7 +1578,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/DegreeProgress'
         '403':
-          description: The actor may not read a learner's degrees (design §5.1 — admin is exclusive)
+          description: Nobody is signed in.
           content:
             application/json:
               schema:
@@ -1478,34 +1586,20 @@ paths:
 
   /api/v1/me/courses:
     get:
-      summary: The actor's own enrolled courses, with progress
+      summary: The actor's courses, with progress
       description: >-
-        Every course the actor holds an ACTIVE enrollment in, with the
-        course's live lesson count, how many of those lessons the actor has
-        completed, and the rounded percent — the data the app shell's
-        `ENROLLED` rail needs (docs/design/2026-09-02-artboard-spec.md §6).
+        Every course the actor can read, their own and those shared with
+        them, with the number of live lessons, how many of them the actor has
+        completed, and the rounded percent: what the app's sidebar shows.
+        Archived lessons, and lessons in archived modules, count nowhere.
 
-        Same counting rule as everywhere else: archived lessons, and lessons
-        in archived modules, are excluded from both totals, so "3 of 5"
-        means the same thing here as on a profile or a course page.
-
-        Enrollment is the ONLY membership test. Unlike the `courses` array
-        on a profile (design §11), which publishes just the completed and
-        in-progress ones, this lists a freshly-enrolled course with zero
-        completed lessons too — the rail is the learner's own list of where
-        they are, not a public achievement summary.
-
-        Gated by `course:progress:read` on the actor themselves, the same
-        action `/api/v1/courses/{courseSlug}/progress` uses: student-only
-        and self-only. An operator account (design §5.1: "no enrollments, no
-        progress") is refused rather than served an empty array, because
-        "you may not ask" and "you have none" are different answers.
+        Gated by `course:progress:read` on the actor themselves.
       operationId: getMyCourses
       tags:
         - progression
       responses:
         '200':
-          description: The actor's active enrollments, ordered by course title
+          description: The courses, by title
           content:
             application/json:
               schema:
@@ -1513,7 +1607,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/EnrolledCourse'
         '403':
-          description: The actor may not read a learner's own progress (design §5.1 — admin is exclusive)
+          description: Nobody is signed in.
           content:
             application/json:
               schema:
@@ -1561,8 +1655,10 @@ paths:
     post:
       summary: Import a content repo (streamed)
       description: >-
-        UNAUTHENTICATED UNTIL PHASE 6 (see the route source for the full
-        note) — acceptable only because the app is LAN-only until Gate 6.
+        Anybody signed in may import: a new course is theirs, and shared
+        with nobody. Only its owner updates it, or an admin when nobody owns
+        it; a slug taken by somebody else's course is refused. People who are
+        not admins can only import from hosts on the public internet.
         Clones `url` at `ref` (default the repo's default branch),
         validates its manifest and lessons, then writes it in one
         transaction (design §8). Runs synchronously — there is deliberately
@@ -1608,13 +1704,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '409':
+          description: The actor has another import running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/v1/admin/import-runs:
     get:
       summary: Import run history
       description: >-
-        UNAUTHENTICATED UNTIL PHASE 6, same note as POST
-        /api/v1/admin/imports. Every import_runs row, newest first, with
+        The imports the actor started, newest first; admins also get those
+        from before runs were recorded per person and from the command line. With
         the repo URL it came from (if any — a local-directory import has
         none) and, for a finished run, either its per-entity counts or its
         error/problem list.
@@ -1858,7 +1960,7 @@ paths:
       description: >-
         Design §6.1: "a degree whose requirements are not all imported
         shows as UNSATISFIABLE in admin rather than appearing broken to
-        students." This is that screen's data: every degree, its required
+        learners." This is that screen's data: every degree, its required
         and elective course slugs, which of those slugs have no imported
         course, and how many people hold it.
       operationId: listAdminDegrees
@@ -1902,8 +2004,7 @@ paths:
         '403':
           description: >-
             The actor may not read here — an anonymous or stale-cookie caller
-            (refused as if anonymous), or an account with no learner profile,
-            such as an operator or teacher-only one (design §5, §5.1).
+            (refused as if anonymous), or an account without a username.
           content:
             application/json:
               schema:
@@ -1977,7 +2078,7 @@ paths:
         - name: handle
           in: path
           required: true
-          description: The student-chosen handle (never derived from an email, §11).
+          description: The self-chosen handle (never derived from an email, §11).
           schema:
             type: string
       responses:
@@ -1989,8 +2090,7 @@ paths:
                 $ref: '#/components/schemas/Profile'
         '404':
           description: >-
-            No such handle, or the account has no learner profile (§5.1:
-            operator accounts have none).
+            No such handle.
           content:
             application/json:
               schema:
@@ -2022,14 +2122,11 @@ paths:
     post:
       summary: Claim the instance (first-run bootstrap)
       description: >-
-        The single exception to invite-only registration (design §13).
         Gated by the one-time setup token printed to the container logs on
         boot — the plaintext is never stored, only its SHA-256.
 
-        Creates a LINKED PAIR (design §5.2): the operator account, holding
-        `admin` and nothing else because admin is exclusive (design §5.1),
-        and a student account, linked by `users.operator_for`. Both
-        accounts and the claim itself are one transaction.
+        Creates the first account, an admin's; the account and the claim are
+        one transaction.
 
         The claim is atomic: `UPDATE instance_state SET bootstrapped_at =
         now() WHERE bootstrapped_at IS NULL`. Two simultaneous requests
@@ -2047,7 +2144,7 @@ paths:
               $ref: '#/components/schemas/SetupRequest'
       responses:
         '201':
-          description: The instance is claimed; the operator + student pair exists
+          description: The instance is claimed; the first admin exists
           content:
             application/json:
               schema:
@@ -2055,8 +2152,7 @@ paths:
         '400':
           description: >-
             The request body is malformed — bad email, non-URL-safe or
-            reserved handle, short password, invalid timezone, or the two
-            accounts sharing an email or handle. The claim is untouched.
+            reserved handle, short password, or invalid timezone. The claim is untouched.
           content:
             application/json:
               schema:
@@ -2086,265 +2182,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/invites:
-    get:
-      summary: Invitations, newest first
-      description: >-
-        Design §12: "admins get a screen listing every invite with issuer and
-        status". An admin sees every invite on the instance; a teacher sees
-        only the ones they issued. That scoping is the route's SQL, not a
-        parameter — there is no way to ask for someone else's.
-
-        Expired invites that took a unit of budget are refunded before the
-        list is built, so `status` and the issuer's remaining budget are
-        never out of step with each other.
-      operationId: listInvites
-      tags:
-        - invites
-      parameters:
-        - name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 200
-      responses:
-        '200':
-          description: The invitations this actor may see
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Invite'
-        '403':
-          description: The actor may not list invitations
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-    post:
-      summary: Issue an invitation
-      description: >-
-        Design §12. A COURSE invite grants access to one course and may be
-        issued by that course's owner (or an admin). A PLATFORM invite
-        creates an account: unlimited for an admin, and out of a budget for
-        a teacher.
-
-        The budget is charged for ANY invite that would create an account —
-        including a course invite to an address with no account yet, which
-        is the "one link registers AND enrols" case — and it is charged on
-        ISSUE, not on acceptance, so invites cannot be hoarded or spammed. It
-        is refunded on expiry or revocation.
-
-        The response carries the plaintext token EXACTLY ONCE. Only its
-        SHA-256 is stored; a lost link is revoked and re-issued, never
-        recovered.
-      operationId: createInvite
-      tags:
-        - invites
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InviteCreateRequest'
-      responses:
-        '201':
-          description: The invitation was issued
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/IssuedInvite'
-        '400':
-          description: Malformed body — bad email, unknown kind, or a TTL outside 1..90 days
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: >-
-            Refused by the policy: a teacher inviting to a course they do not
-            own, or issuing an account-creating invite with an exhausted
-            budget.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: No such course
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: A platform invite for an address that already has an account
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/v1/invites/{inviteId}/revoke:
-    post:
-      summary: Revoke an invitation
-      description: >-
-        Marks the invitation revoked and returns its unit of budget to the
-        issuer if it took one (design §12). Idempotent in the safe direction:
-        a second revocation is a 409, never a second refund. A teacher may
-        revoke only what they issued; an admin may revoke anything.
-      operationId: revokeInvite
-      tags:
-        - invites
-      parameters:
-        - name: inviteId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: The invitation is revoked
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RevokedInvite'
-        '403':
-          description: The actor may not revoke invitations
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: Already accepted, already revoked, or not this actor's to revoke
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/v1/invites/lookup:
-    get:
-      summary: What an invitation link is for
-      description: >-
-        Unauthenticated, like the setup status endpoint — an invitee has no
-        account yet. It reveals what the link is for to whoever holds the
-        link, which is the invitee by construction: the token is 256 bits of
-        randomness stored only as a SHA-256.
-
-        `needsAccount` tells the accept page which form to render: a
-        registration (handle + password) or a "sign in as this address to
-        accept" prompt.
-      operationId: previewInvite
-      tags:
-        - invites
-      parameters:
-        - name: X-Invite-Token
-          in: header
-          required: false
-          description: >-
-            The token from the invite link. Presenting it SPENDS the link:
-            the invitation is marked consumed and a short-lived `claimToken`
-            comes back in the response body. A second request with the same
-            token answers 410.
-
-            A HEADER and not a query parameter on purpose: Fastify logs
-            `req.url` on every request, so a token in the query string was
-            written to the container log in plaintext — and the reverse
-            proxy's access log records the URI too. Headers are in neither.
-          schema:
-            type: string
-        - name: X-Invite-Claim
-          in: header
-          required: false
-          description: >-
-            The continuation token issued when the link was spent. Reads the
-            same invitation again without consuming anything, which is what
-            makes a page reload — and the "sign in as this address, then come
-            back" path — work. Exactly one of these two headers is required.
-          schema:
-            type: string
-      responses:
-        '200':
-          description: The invitation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InvitePreview'
-        '400':
-          description: No token supplied
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '410':
-          description: Unknown, expired, revoked, or already accepted — one answer for all four
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/v1/invites/accept:
-    post:
-      summary: Accept an invitation — register and enrol in one step
-      description: >-
-        Design §12: "one action issues one link that both registers the
-        person and enrolls them in the course."
-
-        The claim is atomic: `UPDATE invites SET accepted_at = now() WHERE
-        token_hash = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND
-        expires_at > now()` inside the registration transaction. Two
-        simultaneous acceptances of one token yield exactly one account; the
-        loser gets 410. A failure after the claim (a taken handle) rolls it
-        back, so a typo never burns the link.
-
-        When the invited address already has an account the invitation grants
-        course access only, and the caller must be signed in as that account:
-        a link found in a mailbox may not become someone else's enrolment,
-        and may not mint an account the budget never paid for.
-      operationId: acceptInvite
-      tags:
-        - invites
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InviteAcceptRequest'
-      responses:
-        '201':
-          description: The invitation is accepted
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InviteAcceptResult'
-        '400':
-          description: Malformed body, or credentials missing on an invitation that registers an account
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: The handle is taken, or this address already has an account and is not the one signed in
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '410':
-          description: Unknown, expired, revoked, or already accepted
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
   /api/v1/admin/audit:
     get:
       summary: The audit log, newest first
       description: >-
-        Design §12: "all privileged actions — role changes, budget grants,
-        invite issuance, course publishing — are written to `audit_log`."
-        Append-only, enforced by trigger (migration 0005), with no carve-out
-        for admin tooling.
+        What people did that touches others: signing in, account changes,
+        sharing courses, badges, single sign-on settings. Append-only,
+        enforced by trigger (migration 0005), with no carve-out for admin
+        tooling.
       operationId: listAuditLog
       tags:
         - admin
@@ -2359,7 +2204,7 @@ paths:
         - name: action
           in: query
           required: false
-          description: Exact action string to filter by, e.g. `invite.issued`.
+          description: Exact action string to filter by, e.g. `course.shared`.
           schema:
             type: string
       responses:
@@ -2378,158 +2223,148 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/admin/users:
+  /api/v1/admin/accounts:
     get:
-      summary: Every account, with roles and invite budget
+      summary: Everybody with an account, and whether people can register
       description: >-
-        The roster the role-assignment and budget-grant screens act on
-        (design §5, §12). Admin only.
-      operationId: listAdminUsers
+        Admins only. The routes under this path are gokit's `accounts` package.
+      operationId: listAccounts
       tags:
         - admin
-      parameters:
-        - name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 200
       responses:
         '200':
-          description: Accounts, newest first
+          description: The accounts
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AdminUser'
+                $ref: '#/components/schemas/AccountsOverview'
         '403':
-          description: The actor may not list accounts
+          description: Not an admin.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/admin/users/{userId}/roles:
-    post:
-      summary: Grant or revoke one role
+  /api/v1/admin/accounts/registration:
+    put:
+      summary: Open or close registration
       description: >-
-        Design §5: roles are a SET, not a ladder — `student` and `teacher`
-        combine freely, and `admin` combines with neither. The exclusivity is
-        enforced by the database (migration 0005's exclusion constraint), so
-        a grant that would mix the two classes is refused as a 409 rather
-        than papered over here. Revoking `admin` from the last remaining admin
-        is likewise refused — on a self-hosted instance a lockout is final.
-
-        Writes to `audit_log` under `role.granted` / `role.revoked`, named for
-        what was ATTEMPTED, so a refused change (§5.1, last-admin) is audited
-        too; rows written before the split as `role.assigned` remain readable
-        history — `GET /admin/audit` filters on exact action strings and reads
-        them all.
-      operationId: assignRole
+        While single sign-on is on nobody can register, whatever this says.
+      operationId: setRegistration
       tags:
         - admin
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RoleAssignRequest'
+              $ref: '#/components/schemas/RegistrationState'
       responses:
         '200':
-          description: The account's roles after the change
+          description: The accounts and the new state
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminUser'
+                $ref: '#/components/schemas/AccountsOverview'
         '400':
-          description: Unknown role, or a malformed body
+          description: '`open` is missing.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountsError'
+        '403':
+          description: Not an admin.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/accounts/{accountId}:
+    patch:
+      summary: Accept somebody, change a role, or turn an account off or on
+      description: >-
+        Turning an account off or changing its role ends its sessions. The role of
+        an account from single sign-on comes from its groups.
+      operationId: changeAccount
+      tags:
+        - admin
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountChange'
+      responses:
+        '200':
+          description: The account after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          description: An unknown role or status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountsError'
         '403':
-          description: The actor may not assign roles
+          description: Not an admin.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: No such account
+          description: No such account.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/AccountsError'
         '409':
-          description: >-
-            The grant would make an account both an operator and a learner
-            (design §5.1: admin is exclusive), or the revoke would leave no
-            admin at all. Refused either way, audited either way.
+          description: 'Refused: the actor''s own account, or a role that single sign-on decides.'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/v1/admin/users/{userId}/invite-budget:
-    post:
-      summary: Set an account's platform-invite budget
+                $ref: '#/components/schemas/AccountsError'
+    delete:
+      summary: Refuse somebody who waits, or delete an account
       description: >-
-        Design §12: "a teacher's platform-invite budget defaults to 0 —
-        creating accounts is granted deliberately, not assumed." This is the
-        deliberate grant. The value is absolute, not a delta, so two admins
-        acting on the same account cannot compound each other's intent.
-
-        Writes `invite.budget_granted` to `audit_log`, with the previous
-        value alongside the new one.
-      operationId: grantInviteBudget
+        Removes the account and everything personal to it. Its courses stay, without an owner.
+      operationId: deleteAccount
       tags:
         - admin
       parameters:
-        - name: userId
+        - name: accountId
           in: path
           required: true
           schema:
             type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InviteBudgetRequest'
       responses:
-        '200':
-          description: The account, with its new budget
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminUser'
-        '400':
-          description: The budget is not an integer in 0..1000
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+        '204':
+          description: The account is gone.
         '403':
-          description: The actor may not grant invite budgets
+          description: Not an admin.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: No such account
+          description: No such account.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/AccountsError'
+        '409':
+          description: 'Refused: the actor''s own account.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountsError'
 
   /api/v1/admin/sso:
     get:
@@ -2628,7 +2463,7 @@ paths:
       summary: Check an issuer's OIDC discovery before saving it
       description: >-
         Fetches `issuer`'s OpenID configuration (the same discovery a save
-        does) and reports the authorization endpoint, so an operator can fix
+        does) and reports the authorization endpoint, so an admin can fix
         a typo without committing to it. Changes nothing. Requires
         `instance:settings:update` — if you may save it, you may test it.
       operationId: testAdminSso
@@ -2706,7 +2541,7 @@ components:
       description: >-
         A note attached to a source line or inclusive line range. Author
         annotations are authored in the content repo as in-source marker
-        comments and stripped from the stored source at import; student
+        comments and stripped from the stored source at import; learner
         annotations are created against an exercise. Exactly one of `line`
         or `lines` is present.
       required: [body]
@@ -2827,12 +2662,12 @@ components:
         One rubric criterion (design §9.4). Declared in content, beside the
         exercise it grades — name, max points, and an optional track.
         Nothing here is stripped or hidden: unlike a quiz choice's
-        `correct`, students read the criteria before submitting.
+        `correct`, learners read the criteria before submitting.
       properties:
         name:
           type: string
           description: >-
-            The criterion's display name, and its identifier when a teacher
+            The criterion's display name, and its identifier when an owner
             scores it (matched against rubric_scores.criterion).
         max:
           type: number
@@ -2849,9 +2684,9 @@ components:
       type: object
       description: >-
         A rubric block (design §9.4: "rubrics are declared in content,
-        filled in by the teacher"). Declares the criteria a teacher scores
+        filled in by whoever grades"). Declares the criteria a submission is scored
         this exercise against, published alongside the exercise so every
-        student is measured against the same bar and can read it before
+        learner is measured against the same bar and can read it before
         submitting.
       properties:
         type:
@@ -3181,19 +3016,6 @@ components:
         - position
         - lessons
 
-    CourseVisibility:
-      type: string
-      enum:
-        - open
-        - restricted
-        - hidden
-      description: >-
-        design §12. `open` — listed, any student may self-enrol.
-        `restricted` — listed, self-enrolment needs a teacher's invite.
-        `hidden` — absent from the catalog; a direct fetch 404s for anyone
-        but the owner or an admin. New courses land `hidden`; re-import
-        never changes it.
-
     AccountExport:
       type: object
       description: >-
@@ -3275,10 +3097,8 @@ components:
         createdAt:
           type: string
           format: date-time
-        roles:
-          type: array
-          items:
-            type: string
+        role:
+          $ref: '#/components/schemas/Role'
       additionalProperties: false
 
     SearchResults:
@@ -3330,7 +3150,7 @@ components:
 
     CourseSummary:
       type: object
-      description: A course as it appears in the catalog listing.
+      description: A course as it appears in the list of courses.
       properties:
         slug:
           type: string
@@ -3361,8 +3181,15 @@ components:
         lessonCount:
           type: integer
           description: The count of the course's non-archived lessons
-        visibility:
-          $ref: '#/components/schemas/CourseVisibility'
+        owned:
+          type: boolean
+          description: Whether the course is the actor's own.
+        ownerHandle:
+          type:
+            - string
+            - "null"
+          nullable: true
+          description: The owner's username, or null when nobody owns the course.
       required:
         - slug
         - title
@@ -3371,48 +3198,38 @@ components:
         - tags
         - moduleCount
         - lessonCount
-        - visibility
+        - owned
+        - ownerHandle
 
     CourseManageSummary:
       type: object
-      description: >-
-        One row of GET /api/v1/courses/manage — deliberately thinner than
-        CourseDetail/CourseManage (no subtitle, description, tracks, or
-        modules): this list exists to make ownership and visibility legible
-        at a glance and to say which course to open next, not to replace
-        its own settings screen.
+      description: One row of GET /api/v1/courses/manage.
       properties:
         slug:
           type: string
-          description: The course's globally-unique slug
         title:
           type: string
-          description: The course's title
-        visibility:
-          $ref: '#/components/schemas/CourseVisibility'
         ownerId:
           type:
             - string
             - "null"
           nullable: true
-          description: courses.owner_id (migration 0007). Null means no teacher owns it.
+          description: Null when nobody owns the course.
         ownerHandle:
           type:
             - string
             - "null"
           nullable: true
-          description: >-
-            The owner's handle, resolved server-side so the UI never has to
-            guess a display name from a bare id. Always null when ownerId
-            is null; also null when ownerId is set but that account has
-            never chosen a handle (migration 0005: users.handle is
-            nullable) — the UI falls back to the id in that case.
+          description: The owner's username, or null when nobody owns the course.
+        people:
+          type: integer
+          description: How many people the course is shared with.
       required:
         - slug
         - title
-        - visibility
         - ownerId
         - ownerHandle
+        - people
 
     CourseDetail:
       type: object
@@ -3451,18 +3268,15 @@ components:
           items:
             $ref: '#/components/schemas/CourseModule'
           description: The course's non-archived modules, in manifest order
-        visibility:
-          $ref: '#/components/schemas/CourseVisibility'
-        enrolled:
+        owned:
           type: boolean
-          description: Whether the current actor holds an active enrollment in this course.
-        canPublish:
-          type: boolean
-          description: >-
-            Whether the current actor may change this course's visibility
-            (course:visibility:set) — drives the web publish control
-            (design plan phase 6 web). Server-computed; the client never
-            re-derives ownership.
+          description: Whether the course is the actor's own.
+        ownerHandle:
+          type:
+            - string
+            - "null"
+          nullable: true
+          description: The owner's username, or null when nobody owns the course.
       required:
         - slug
         - title
@@ -3471,69 +3285,78 @@ components:
         - tags
         - tracks
         - modules
-        - visibility
-        - enrolled
-        - canPublish
+        - owned
+        - ownerHandle
 
-    CourseManage:
+    CourseTransferRequest:
       type: object
-      description: >-
-        A course's settings view (GET/PATCH .../manage and .../courses/{slug}),
-        gated by course:manage:read — the owner's/admin's screen, unconditional
-        on visibility.
+      properties:
+        owner:
+          type: string
+          description: The new owner's username.
+      required:
+        - owner
+
+    CourseOwner:
+      type: object
       properties:
         slug:
           type: string
-          description: The course's globally-unique slug
-        title:
-          type: string
-          description: The course's title
-        subtitle:
-          type:
-            - string
-            - "null"
-          nullable: true
-        description:
-          type:
-            - string
-            - "null"
-          nullable: true
         ownerId:
-          type:
-            - string
-            - "null"
-          nullable: true
-          description: courses.owner_id (migration 0007). Null means no teacher owns it.
-        visibility:
-          $ref: '#/components/schemas/CourseVisibility'
+          type: string
+        ownerHandle:
+          type: string
       required:
         - slug
-        - visibility
+        - ownerId
+        - ownerHandle
 
-    CoursePatchRequest:
+    CourseShareRequest:
       type: object
-      description: >-
-        At least one of `visibility`/`ownerId` is required. `visibility` is
-        gated by course:visibility:set; `ownerId` (a user id — ownership is
-        never cleared through this route) is gated by
-        course:ownership:transfer (admin only).
       properties:
-        visibility:
-          $ref: '#/components/schemas/CourseVisibility'
-        ownerId:
+        username:
           type: string
-          description: A user id to make the course's owner. Null is rejected — ownership moves only to a real account.
+      required:
+        - username
+
+    CoursePerson:
+      type: object
+      description: Somebody a course is shared with.
+      properties:
+        id:
+          type: string
+        handle:
+          type:
+            - string
+            - "null"
+          nullable: true
+        displayName:
+          type:
+            - string
+            - "null"
+          nullable: true
+        since:
+          type: string
+          format: date-time
+          description: When the course was shared with them.
+        completedLessons:
+          type: integer
+        totalLessons:
+          type: integer
+      required:
+        - id
+        - handle
+        - displayName
+        - since
+        - completedLessons
+        - totalLessons
 
     Enrolment:
       type: object
-      description: The actor's enrollment state for one course, after a POST/DELETE.
+      description: The answer to leaving a course.
       properties:
         enrolled:
           type: boolean
-        enrolledAt:
-          type: string
-          format: date-time
-          description: Present on a successful POST; omitted on DELETE.
       required:
         - enrolled
 
@@ -3650,7 +3473,7 @@ components:
     EnrolledCourse:
       type: object
       description: >-
-        One course the actor is actively enrolled in, with their progress
+        One course the actor can read, with their progress
         through it. Archived lessons never count toward totalLessons /
         completedLessons.
       properties:
@@ -3881,11 +3704,11 @@ components:
       description: >-
         One annotation as stored and served back. Ids are server-assigned.
         `parentId` threads a reply to another annotation (design §9.4) —
-        always null on a student's own annotations (Phase 8 writes only
-        top-level ones), and set on a teacher's reply to a specific student
-        comment during grading (Phase 9, POST .../grade). A teacher may also
+        always null on a learner's own annotations (Phase 8 writes only
+        top-level ones), and set on an owner's reply to a specific learner
+        comment during grading (Phase 9, POST .../grade). The owner may also
         write a top-level annotation of their own (parentId null) to flag a
-        line the student missed entirely. Threading is one level: a reply's
+        line the learner missed entirely. Threading is one level: a reply's
         OWN parentId is always null, because a reply to a reply is refused
         by the grade route rather than silently flattened.
       properties:
@@ -3928,7 +3751,7 @@ components:
     RubricScore:
       type: object
       description: >-
-        A teacher's score on one rubric criterion of a submission (design
+        The owner's score on one rubric criterion of a submission (design
         §9.4/§9.1, Task C). `criterion` matches a criterion `name` in the
         submission's own snapshot rubric block. Re-grading updates this row
         in place (`updatedAt` moves; `createdAt` stays put) rather than
@@ -3950,7 +3773,7 @@ components:
           nullable: true
         scoredBy:
           type: string
-          description: The teacher's user id.
+          description: The grader's user id.
         createdAt:
           type: string
           format: date-time
@@ -3970,7 +3793,7 @@ components:
     GradeRubricScoreInput:
       type: object
       description: >-
-        One criterion's score, as a teacher submits it to POST .../grade.
+        One criterion's score, as the owner submits it to POST .../grade.
         Neither `max` nor `track` is accepted here — both are read from the
         submission's own snapshot rubric block server-side (matched by
         `criterion` name), so a caller cannot inflate a criterion's ceiling,
@@ -3992,9 +3815,9 @@ components:
     GradeAnnotationInput:
       type: object
       description: >-
-        One annotation a teacher adds while grading (design §9.4: a reply to
-        a specific student comment, or a top-level annotation flagging a
-        line the student missed). Exactly one of two shapes:
+        One annotation the owner adds while grading (design §9.4: a reply to
+        a specific learner comment, or a top-level annotation flagging a
+        line the learner missed). Exactly one of two shapes:
           - A REPLY: `parentId` set, referencing an existing TOP-LEVEL
             annotation on the same submission. Inherits that annotation's
             anchor (blockIndex/startLine/endLine) — do not send them on a
@@ -4002,7 +3825,7 @@ components:
             never be anchored somewhere the comment it answers is not.
           - A TOP-LEVEL annotation: `parentId` omitted or null, and
             blockIndex/startLine/endLine required and validated against the
-            snapshot exactly as a student's own annotations are.
+            snapshot exactly as a learner's own annotations are.
         A reply to a reply is refused (400) — threading is one level.
       properties:
         parentId:
@@ -4036,7 +3859,7 @@ components:
         block, MUST cover every declared criterion — a partial score set is
         refused (400) rather than silently leaving some criteria unscored.
         When there is no rubric block, `rubricScores` must be empty or
-        omitted. `annotations` is always optional: a teacher may return a
+        omitted. `annotations` is always optional: the owner may return a
         submission with scores only, replies only, both, or neither.
       properties:
         rubricScores:
@@ -4057,9 +3880,9 @@ components:
         renders from this, never from the live lesson, so editing the
         lesson afterward cannot change what a past submission shows.
         `annotations` anchor to this snapshot, not to the live lesson.
-        `rubricScores` is empty until a teacher grades the submission
+        `rubricScores` is empty until the owner grades the submission
         (POST .../grade); a returned submission's rubricScores is exactly
-        what the student sees as their feedback.
+        what the learner sees as their feedback.
       properties:
         id:
           type: string
@@ -4139,13 +3962,13 @@ components:
           type: string
         userId:
           type: string
-          description: The student's user id.
-        studentDisplayName:
+          description: The person's user id.
+        learnerDisplayName:
           type:
             - string
             - "null"
           nullable: true
-        studentHandle:
+        learnerHandle:
           type:
             - string
             - "null"
@@ -4160,8 +3983,8 @@ components:
         - lessonSlug
         - lessonTitle
         - userId
-        - studentDisplayName
-        - studentHandle
+        - learnerDisplayName
+        - learnerHandle
         - submittedAt
 
     Error:
@@ -4206,13 +4029,11 @@ components:
         hasProfile:
           type: boolean
           description: >-
-            Whether this account has a public learner profile at
-            `/u/{handle}`. False for operator accounts: §5.1 gives them "no
-            enrollments, no progress, no badges, and no public profile", and
-            `/api/v1/profiles/{handle}` refuses them for the same reason.
+            Whether this account has a public profile at `/u/{handle}`: true
+            once it has a username.
 
             Reported so a client can decide whether the account holder's own
-            name is a link, rather than guessing and sending admins to a 404.
+            name is a link, rather than guessing and sending them to a 404.
             Deliberately a fact and not a URL — `/u/{handle}` is the web
             app's routing, not this API's.
         timezone:
@@ -4222,21 +4043,8 @@ components:
             "UTC" when unset (design §15).
         timezoneSource:
           $ref: '#/components/schemas/TimezoneSource'
-        inviteBudget:
-          type: integer
-          description: >-
-            The actor's remaining platform-invite budget (design §12), 0 for
-            anyone who has never been granted one — which is everyone by
-            default, "creating accounts is granted deliberately, not
-            assumed". Read here rather than only on the invitations screen
-            so a teacher can be told what they have before they start
-            typing.
-
-
-            Computed AFTER the lazy expiry refund: this design has no job
-            queue (§4, Postgres is the only stateful service), so an expired
-            invitation's unit comes back when someone next reads the budget.
-            Reading it is exactly when it matters.
+        role:
+          $ref: '#/components/schemas/Role'
         canChangePassword:
           type: boolean
           description: >-
@@ -4248,7 +4056,7 @@ components:
         - displayName
         - timezone
         - timezoneSource
-        - inviteBudget
+        - role
         - canChangePassword
 
     MeUpdateRequest:
@@ -4942,9 +4750,9 @@ components:
       required:
         - bootstrapped
 
-    SetupAccount:
+    AccountRequest:
       type: object
-      description: One half of the linked pair the bootstrap wizard creates
+      description: A new account, from the first-run page or from registering.
       properties:
         email:
           type: string
@@ -4960,9 +4768,7 @@ components:
           minLength: 12
           maxLength: 200
           description: >-
-            At least 12 characters. Hashed with Argon2id (design §13) by the
-            password-handling task; stored as NULL — meaning "no credential,
-            cannot authenticate" — until that is wired in.
+            At least 12 characters. Stored as an Argon2id hash (design §13).
         displayName:
           type: string
           nullable: true
@@ -4974,7 +4780,7 @@ components:
 
     SetupRequest:
       type: object
-      description: The bootstrap wizard's submission (design §5.2)
+      description: The first-run page's submission.
       properties:
         setupToken:
           type: string
@@ -4982,17 +4788,14 @@ components:
             The one-time token printed to the container logs on boot. Only
             its SHA-256 is stored, and it is destroyed by a successful claim.
         admin:
-          $ref: '#/components/schemas/SetupAccount'
-        student:
-          $ref: '#/components/schemas/SetupAccount'
+          $ref: '#/components/schemas/AccountRequest'
         timezone:
           type: string
           nullable: true
-          description: An IANA time zone name applied to both accounts (design §15).
+          description: The account's IANA time zone name (design §15).
       required:
         - setupToken
         - admin
-        - student
 
     SetupAccountResult:
       type: object
@@ -5008,35 +4811,23 @@ components:
         displayName:
           type: string
           nullable: true
-        roles:
-          type: array
-          items:
-            type: string
-            enum:
-              - student
-              - teacher
-              - admin
-          description: >-
-            The roles granted at creation. Roles are a set, not a ladder, and
-            `admin` is exclusive of the other two (design §5, §5.1).
+        role:
+          $ref: '#/components/schemas/Role'
       required:
         - id
         - email
         - handle
         - displayName
-        - roles
+        - role
 
     SetupResult:
       type: object
-      description: The linked operator + student pair (design §5.2)
+      description: The first account.
       properties:
         admin:
           $ref: '#/components/schemas/SetupAccountResult'
-        student:
-          $ref: '#/components/schemas/SetupAccountResult'
       required:
         - admin
-        - student
 
     LoginRequest:
       type: object
@@ -5063,7 +4854,7 @@ components:
       description: >-
         The signed-in account, returned by login. Not the same
         shape as Me (design §15's learner profile) — this is the session's
-        identity claim, roles included, and email/handle/displayName may be
+        identity, role included, and email/handle/displayName may be
         null exactly when the underlying users row has them unset.
       properties:
         id:
@@ -5084,23 +4875,14 @@ components:
             - string
             - "null"
           nullable: true
-        roles:
-          type: array
-          items:
-            type: string
-            enum:
-              - student
-              - teacher
-              - admin
-          description: >-
-            The actor's current roles, re-read from the database at login
-            time (design §5.1: admin is exclusive).
+        role:
+          $ref: '#/components/schemas/Role'
       required:
         - id
         - email
         - handle
         - displayName
-        - roles
+        - role
 
     OidcConfig:
       type: object
@@ -5679,262 +5461,6 @@ components:
         - missingCourses
         - awardCount
 
-    InviteKind:
-      type: string
-      description: >-
-        Design §12. A `platform` invite creates an account; a `course` invite
-        grants access to exactly one course (and creates an account too when
-        the address has none yet).
-      enum:
-        - platform
-        - course
-
-    InviteStatus:
-      type: string
-      description: >-
-        Derived, not stored: an invite row carries `accepted_at`,
-        `revoked_at` and `expires_at`, and this is what they add up to.
-      enum:
-        - pending
-        - accepted
-        - revoked
-        - expired
-
-    Invite:
-      type: object
-      description: One invitation as an admin or its issuer sees it. Never carries the token.
-      properties:
-        id:
-          type: string
-          format: uuid
-        kind:
-          $ref: '#/components/schemas/InviteKind'
-        status:
-          $ref: '#/components/schemas/InviteStatus'
-        email:
-          type: string
-        courseSlug:
-          type:
-            - string
-            - "null"
-        courseTitle:
-          type:
-            - string
-            - "null"
-        issuedById:
-          type:
-            - string
-            - "null"
-          format: uuid
-        issuedByHandle:
-          type:
-            - string
-            - "null"
-          description: >-
-            Design §12's "listing every invite with ISSUER and status". Null
-            only for an issuer whose account has since been deleted — the row
-            survives it (`on delete set null`).
-        issuedByDisplayName:
-          type:
-            - string
-            - "null"
-        budgetConsumed:
-          type: boolean
-        refunded:
-          type: boolean
-        createsAccount:
-          type: boolean
-        createdAt:
-          type: string
-          format: date-time
-        expiresAt:
-          type: string
-          format: date-time
-        acceptedAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-        revokedAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-      required:
-        - id
-        - kind
-        - status
-        - email
-        - courseSlug
-        - courseTitle
-        - issuedById
-        - issuedByHandle
-        - issuedByDisplayName
-        - budgetConsumed
-        - refunded
-        - createsAccount
-        - createdAt
-        - expiresAt
-        - acceptedAt
-        - revokedAt
-
-    InviteCreateRequest:
-      type: object
-      properties:
-        kind:
-          $ref: '#/components/schemas/InviteKind'
-        email:
-          type: string
-          description: Lower-cased before storage. The token is bound to it (§13).
-        courseSlug:
-          type:
-            - string
-            - "null"
-          description: Required for a course invite, and refused on a platform invite.
-        expiresInDays:
-          type: integer
-          minimum: 1
-          maximum: 90
-          description: Defaults to 14.
-      required:
-        - kind
-        - email
-
-    IssuedInvite:
-      type: object
-      description: >-
-        The issue response. `token` and `acceptPath` appear HERE AND NOWHERE
-        ELSE — not in the invite list, not in the audit log — because only
-        the SHA-256 is stored and there is no way to show them again.
-      properties:
-        invite:
-          $ref: '#/components/schemas/Invite'
-        token:
-          type: string
-        acceptPath:
-          type: string
-          description: The relative link to hand to the invitee, e.g. `/invite/abc123`.
-        remainingBudget:
-          type: integer
-          description: The issuer's platform-invite budget after this issue.
-      required:
-        - invite
-        - token
-        - acceptPath
-        - remainingBudget
-
-    RevokedInvite:
-      type: object
-      properties:
-        invite:
-          $ref: '#/components/schemas/Invite'
-        refunded:
-          type: boolean
-          description: Whether a unit of budget went back to the issuer.
-      required:
-        - invite
-        - refunded
-
-    InvitePreview:
-      type: object
-      description: What the holder of a link is told before accepting it.
-      properties:
-        kind:
-          $ref: '#/components/schemas/InviteKind'
-        email:
-          type: string
-        courseSlug:
-          type:
-            - string
-            - "null"
-        courseTitle:
-          type:
-            - string
-            - "null"
-        expiresAt:
-          type: string
-          format: date-time
-        needsAccount:
-          type: boolean
-          description: >-
-            True when accepting will register a new account (show the
-            handle/password form); false when the address already has one
-            (show "sign in as this address to accept").
-        claimToken:
-          type:
-            - string
-            - "null"
-          description: >-
-            The continuation token, present ONLY on the request that spent the
-            link (X-Invite-Token) and null when the caller presented a claim.
-            It is what the accept step must present. Store it somewhere that
-            is not a URL — the web app uses an httpOnly, path-scoped cookie —
-            because keeping it in one is the problem the exchange exists to
-            solve.
-      required:
-        - kind
-        - email
-        - courseSlug
-        - courseTitle
-        - expiresAt
-        - needsAccount
-
-    InviteAcceptRequest:
-      type: object
-      description: >-
-        Exactly one credential is required. `claimToken` is what a browser
-        flow presents: the link was already spent when it was opened, and the
-        claim is what came back. `token` remains for a direct API client that
-        never opened a preview — once a link has been opened its URL token is
-        consumed and answers 410.
-      properties:
-        token:
-          type:
-            - string
-            - "null"
-          description: The raw token from the link. Dead once the link has been opened.
-        claimToken:
-          type:
-            - string
-            - "null"
-          description: >-
-            The continuation token from InvitePreview.claimToken. Takes
-            precedence when both are sent.
-        handle:
-          type:
-            - string
-            - "null"
-          description: Required when the invitation registers an account.
-        password:
-          type:
-            - string
-            - "null"
-          description: At least 12 characters. Required when the invitation registers an account.
-        displayName:
-          type:
-            - string
-            - "null"
-        timezone:
-          type:
-            - string
-            - "null"
-          description: An IANA time zone name (design §15).
-    InviteAcceptResult:
-      type: object
-      properties:
-        user:
-          $ref: '#/components/schemas/AuthUser'
-        courseSlug:
-          type:
-            - string
-            - "null"
-        enrolled:
-          type: boolean
-      required:
-        - user
-        - courseSlug
-        - enrolled
-
     AuditEntry:
       type: object
       description: One append-only row of `audit_log` (design §12).
@@ -5977,66 +5503,103 @@ components:
         - meta
         - occurredAt
 
-    AdminUser:
+    Role:
+      type: string
+      enum:
+        - user
+        - admin
+      description: >-
+        A user makes and takes courses. An admin also looks after the server:
+        accounts, sign-in, badges, the audit log.
+
+    AccountStatus:
+      type: string
+      enum:
+        - active
+        - waiting
+        - 'off'
+
+    RegistrationState:
       type: object
-      description: An account as the admin roster shows it (design §5, §12).
+      properties:
+        open:
+          type: boolean
+      required:
+        - open
+
+    RegistrationResult:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+      required:
+        - status
+
+    Account:
+      type: object
       properties:
         id:
           type: string
-          format: uuid
-        email:
-          type:
-            - string
-            - "null"
-        handle:
-          type:
-            - string
-            - "null"
-        displayName:
-          type:
-            - string
-            - "null"
-        roles:
-          type: array
-          items:
-            type: string
-        inviteBudget:
-          type: integer
-        createdAt:
+        login:
+          type: string
+          description: The e-mail address they sign in with.
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+        sso:
+          type: boolean
+          description: Single sign-on made the account and sets its role.
+        created_at:
           type: string
           format: date-time
       required:
         - id
-        - email
-        - handle
-        - displayName
-        - roles
-        - inviteBudget
-        - createdAt
+        - login
+        - role
+        - status
+        - sso
+        - created_at
 
-    RoleAssignRequest:
+    AccountsOverview:
+      type: object
+      properties:
+        me:
+          type: string
+          description: The account that asks.
+        open:
+          type: boolean
+          description: Whether an admin lets people register.
+        sso:
+          type: boolean
+          description: Single sign-on is on, so nobody can register whatever `open` says.
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+        waiting:
+          type: integer
+      required:
+        - me
+        - open
+        - sso
+        - accounts
+        - waiting
+
+    AccountChange:
       type: object
       properties:
         role:
-          type: string
-          enum:
-            - student
-            - teacher
-            - admin
-        granted:
-          type: boolean
-          description: True to grant, false to revoke.
-      required:
-        - role
-        - granted
+          $ref: '#/components/schemas/Role'
+        status:
+          $ref: '#/components/schemas/AccountStatus'
 
-    InviteBudgetRequest:
+    AccountsError:
       type: object
       properties:
-        budget:
-          type: integer
-          minimum: 0
-          maximum: 1000
-          description: The absolute new budget, not a delta.
+        error:
+          type: string
       required:
-        - budget
+        - error

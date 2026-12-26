@@ -1,40 +1,30 @@
-import { Navigate, Outlet, useLocation, useNavigate, useRouteLoaderData } from 'react-router';
-import type { NavAudience } from '../lib/nav';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { PageHead, useShell } from '../daylight/Shell';
 import { Tabs } from '../daylight/ui';
 import { GoRow, type TabPage } from './SettingsPage';
 
 const PAGES: TabPage[] = [
-  { value: '/admin/imports', label: 'Imports', icon: 'inbox' },
-  { value: '/admin/courses', label: 'Courses', icon: 'cards' },
+  { value: '/admin/courses', label: 'Courses without an owner', icon: 'cards' },
   { value: '/admin/audit', label: 'Audit log', icon: 'logs' },
 ];
 
-/** Admin: tabs, or a list of pages on phones. A teacher only ever gets here for Courses, so sees no tabs. */
+/** Admin: tabs, or a list of pages on phones. */
 export default function AdminPage() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { mode } = useShell();
-  const { audience } = useRouteLoaderData('root') as { audience: NavAudience };
   const here = PAGES.find((page) => page.value === pathname);
 
-  if (here && (mode === 'phone' || !audience.isAdmin)) {
-    return (
+  if (mode === 'phone') {
+    return here ? (
       <>
         <PageHead
           title={here.label}
-          back={
-            audience.isAdmin
-              ? { label: 'Back to admin', onClick: () => void navigate('/admin') }
-              : undefined
-          }
+          back={{ label: 'Back to admin', onClick: () => void navigate('/admin') }}
         />
         <Outlet />
       </>
-    );
-  }
-  if (!here && mode === 'phone') {
-    return (
+    ) : (
       <>
         <PageHead
           title="Admin"

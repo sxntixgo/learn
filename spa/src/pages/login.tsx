@@ -1,6 +1,6 @@
-import { redirect, useLoaderData } from 'react-router';
+import { Link, redirect, useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
-import { fetchMeOrNull, fetchOidcConfig } from '../lib/api';
+import { fetchMeOrNull, fetchOidcConfig, fetchRegistrationOpen } from '../lib/api';
 import type { OidcConfig } from '../lib/api';
 import { ssoButtonLabel, ssoErrorMessage, ssoLoginHref } from '../lib/sso';
 import { sanitizeNextPath } from '../lib/next-path';
@@ -34,6 +34,8 @@ import { Note } from '../daylight/ui';
 interface LoginData {
   next: string;
   justDeleted: boolean;
+  justRegistered: boolean;
+  registration: boolean;
   ssoError: string | null;
   sso: OidcConfig;
 }
@@ -45,24 +47,32 @@ export async function loginLoader({ request }: LoaderFunctionArgs): Promise<Logi
   // Already signed in: nothing to do here but land where they were headed.
   const me = await fetchMeOrNull();
   if (me) throw redirect(next);
-  const sso = await fetchOidcConfig();
+  const [sso, registration] = await Promise.all([fetchOidcConfig(), fetchRegistrationOpen()]);
 
   return {
     next,
     justDeleted: params.get('deleted') === '1',
+    justRegistered: params.get('registered') === '1',
+    registration,
     ssoError: ssoErrorMessage(params.get('sso_error')),
     sso,
   };
 }
 
 export default function LoginPage() {
-  const { next, justDeleted, ssoError, sso } = useLoaderData() as LoginData;
+  const { next, justDeleted, justRegistered, registration, ssoError, sso } =
+    useLoaderData() as LoginData;
 
   return (
     <AuthCard title="Sign in to Learn App">
       {justDeleted ? (
         <Note tone="ok" role="status">
           Your account has been permanently deleted.
+        </Note>
+      ) : null}
+      {justRegistered ? (
+        <Note tone="ok" role="status">
+          Your account waits for an admin. You can sign in once it is accepted.
         </Note>
       ) : null}
       {ssoError ? <Note tone="err">{ssoError}</Note> : null}
@@ -75,7 +85,11 @@ export default function LoginPage() {
         </>
       ) : null}
       <LoginForm next={next} quiet={sso.enabled} />
-      <p className="last">New here? Ask an admin for an invitation.</p>
+      {registration ? (
+        <p className="last">
+          New here? <Link to="/register">Create an account</Link>
+        </p>
+      ) : null}
     </AuthCard>
   );
 }

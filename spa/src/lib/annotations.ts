@@ -35,13 +35,13 @@ export interface Annotation {
   /**
    * `author` annotations come from the content repo and are read-only
    * everywhere (design §9.4: "in a lesson it carries author annotations,
-   * read-only"). `student` annotations are the ones a student writes.
-   * `teacher` annotations are a grader's — either a reply to a student
+   * read-only"). `learner` annotations are the ones a learner writes.
+   * `grader` annotations are a grader's — either a reply to a learner
    * comment (`parentId` set) or a top-level annotation flagging a line the
-   * student missed (design §9.4). Editing and deleting check this, not the
+   * learner missed (design §9.4). Editing and deleting check this, not the
    * UI mode, so a stray call cannot rewrite content.
    */
-  origin: 'author' | 'student' | 'teacher';
+  origin: 'author' | 'learner' | 'grader';
   /** Optional track id (design §6.1), rendered as a structural left rule only. */
   track?: string;
   /** ISO timestamp, used only for stable ordering of same-anchor annotations. */
@@ -55,7 +55,7 @@ export interface Annotation {
   /**
    * True only for an annotation added locally this session that has not yet
    * been persisted by a grade call (design §9.4's grading flow: replies and
-   * flagged lines are staged client-side and sent together when the teacher
+   * flagged lines are staged client-side and sent together when the grader
    * returns the submission). Only a `pending: true` annotation's id is a
    * client-local id rather than a server one — which is also why only a
    * non-pending (already persisted) top-level annotation can be replied to:
@@ -189,7 +189,7 @@ export function isValidAnchor(range: LineRange, lineCount: number): boolean {
 /**
  * Splits a list into the annotations that still anchor to this code and the
  * ones that no longer do. The orphans are returned, not dropped: losing a
- * student's comment because a line vanished is the failure design §9.4 calls
+ * learner's comment because a line vanished is the failure design §9.4 calls
  * out, and the component shows them in a separate list.
  */
 export function partitionAnnotations(
@@ -327,8 +327,8 @@ export interface NewAnnotation {
   body: string;
   track?: string;
   createdAt?: string;
-  /** Defaults to `'student'` — the only origin the student-facing composer ever writes. */
-  origin?: 'student' | 'teacher';
+  /** Defaults to `'learner'` — the only origin the learner-facing composer ever writes. */
+  origin?: 'learner' | 'grader';
   /** Set when this is a reply to an existing top-level annotation (design §9.4). */
   parentId?: string;
   /** Set on every annotation a grading session adds — see `Annotation.pending`. */
@@ -336,7 +336,7 @@ export interface NewAnnotation {
 }
 
 /**
- * Adds an annotation (student or, in grade mode, teacher). Returns the SAME
+ * Adds an annotation (learner or, in grade mode, grader). Returns the SAME
  * array reference when the input is refused, so a caller can treat identity
  * as "nothing changed".
  */
@@ -351,7 +351,7 @@ export function addAnnotation(annotations: readonly Annotation[], next: NewAnnot
       id: next.id,
       range: next.range,
       body,
-      origin: next.origin ?? 'student',
+      origin: next.origin ?? 'learner',
       ...(next.track ? { track: next.track } : {}),
       ...(next.createdAt ? { createdAt: next.createdAt } : {}),
       ...(next.parentId ? { parentId: next.parentId } : {}),
@@ -373,7 +373,7 @@ export function updateAnnotation(
   return annotations.map((a) => (a.id === id ? { ...a, body: trimmed } : a));
 }
 
-/** Deletes a student annotation. Author annotations are refused. */
+/** Deletes a learner annotation. Author annotations are refused. */
 export function removeAnnotation(annotations: readonly Annotation[], id: string): Annotation[] {
   const target = annotations.find((a) => a.id === id);
   if (!target || target.origin === 'author') return annotations as Annotation[];
@@ -441,16 +441,16 @@ export interface SubmissionAnnotationWire {
 }
 
 /**
- * This block's STUDENT annotations, as the draft-save request wants them.
+ * This block's LEARNER annotations, as the draft-save request wants them.
  * Author annotations never round-trip through here — they come from content,
- * not from a save — so only `origin === 'student'` survives the filter.
+ * not from a save — so only `origin === 'learner'` survives the filter.
  */
 export function toSubmissionAnnotationInputs(
   annotations: readonly Annotation[],
   blockIndex: number
 ): SubmissionAnnotationInput[] {
   return annotations
-    .filter((a) => a.origin === 'student')
+    .filter((a) => a.origin === 'learner')
     .map((a) => ({
       blockIndex,
       startLine: a.range.start,
@@ -462,9 +462,9 @@ export function toSubmissionAnnotationInputs(
 
 /**
  * This block's slice of a submission's stored annotations, converted back to
- * the internal shape. Every annotation a submission carries is the student's
- * own (Phase 8 has no route for a teacher to write one), so `origin` is
- * always `'student'` here — never `'author'`, which is reserved for the
+ * the internal shape. Every annotation a submission carries is the learner's
+ * own (Phase 8 has no route for a grader to write one), so `origin` is
+ * always `'learner'` here — never `'author'`, which is reserved for the
  * content repo's `[!note]` markers.
  */
 export function fromSubmissionAnnotations(
@@ -478,7 +478,7 @@ export function fromSubmissionAnnotations(
         id: a.id,
         range: { start: a.startLine, end: a.endLine },
         body: a.body,
-        origin: 'student' as const,
+        origin: 'learner' as const,
         ...(a.track ? { track: a.track } : {}),
         createdAt: a.createdAt,
       }))
@@ -486,13 +486,13 @@ export function fromSubmissionAnnotations(
 }
 
 /**
- * This block's slice of a submission's stored annotations, keeping teacher
- * authorship distinct from the student's own (design §9.4: a returned
- * submission may carry BOTH — the student's original comments and a
- * teacher's replies/flags). `studentUserId` is the submission's owner (the
- * route param on the grading view, the actor's own id on the student's read
+ * This block's slice of a submission's stored annotations, keeping grader
+ * authorship distinct from the learner's own (design §9.4: a returned
+ * submission may carry BOTH — the learner's original comments and a
+ * grader's replies/flags). `learnerUserId` is the submission's owner (the
+ * route param on the grading view, the actor's own id on the learner's read
  * view); every other author on the submission is, by construction, a
- * teacher who graded it — there is no third kind of writer.
+ * grader who graded it — there is no third kind of writer.
  *
  * A reply's own `blockIndex`/`startLine`/`endLine` are not re-derived here:
  * the API already writes them copied from the parent at grade time (see
@@ -502,7 +502,7 @@ export function fromSubmissionAnnotations(
 export function fromGradedAnnotations(
   wire: readonly SubmissionAnnotationWire[],
   blockIndex: number,
-  studentUserId: string
+  learnerUserId: string
 ): Annotation[] {
   return sortAnnotations(
     wire
@@ -511,7 +511,7 @@ export function fromGradedAnnotations(
         id: a.id,
         range: { start: a.startLine, end: a.endLine },
         body: a.body,
-        origin: a.authorId === studentUserId ? ('student' as const) : ('teacher' as const),
+        origin: a.authorId === learnerUserId ? ('learner' as const) : ('grader' as const),
         ...(a.track ? { track: a.track } : {}),
         ...(a.parentId ? { parentId: a.parentId } : {}),
         createdAt: a.createdAt,

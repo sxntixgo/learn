@@ -56,17 +56,16 @@ func TestResponseKeyOrder(t *testing.T) {
 		val  any
 		want []string
 	}{
-		{"catalogItem", catalogItem{}, []string{"slug", "title", "subtitle", "description", "tags", "moduleCount", "lessonCount", "visibility"}},
-		{"manageSummary", manageSummary{}, []string{"slug", "title", "visibility", "ownerId", "ownerHandle"}},
-		{"courseDetail", courseDetail{}, []string{"slug", "title", "subtitle", "description", "tags", "tracks", "modules", "visibility", "enrolled", "canPublish"}},
+		{"courseItem", courseItem{}, []string{"slug", "title", "subtitle", "description", "tags", "moduleCount", "lessonCount", "owned", "ownerHandle"}},
+		{"manageSummary", manageSummary{}, []string{"slug", "title", "ownerId", "ownerHandle", "people"}},
+		{"courseDetail", courseDetail{}, []string{"slug", "title", "subtitle", "description", "tags", "tracks", "modules", "owned", "ownerHandle"}},
 		{"moduleOut", moduleOut{}, []string{"key", "title", "position", "lessons"}},
 		{"lessonInModule", lessonInModule{}, []string{"slug", "title", "kind", "position", "track", "estimateMinutes"}},
 		{"trackOut", trackOut{}, []string{"key", "name", "hue", "blurb"}},
-		{"manageDetail", manageDetail{}, []string{"slug", "title", "subtitle", "description", "ownerId", "visibility"}},
-		{"patchResult", patchResult{}, []string{"slug", "visibility", "ownerId"}},
+		{"transferResult", transferResult{}, []string{"slug", "ownerId", "ownerHandle"}},
 		{"auditMeta", auditMeta{}, []string{"from", "to", "courseId"}},
-		{"enrolResult", enrolResult{}, []string{"enrolled", "enrolledAt"}},
-		{"unenrolResult", unenrolResult{}, []string{"enrolled"}},
+		{"leaveResult", leaveResult{}, []string{"enrolled"}},
+		{"person", person{}, []string{"id", "handle", "displayName", "since", "completedLessons", "totalLessons"}},
 		{"lessonOut", lessonOut{}, []string{"slug", "title", "kind", "track", "estimateMinutes", "blocks", "prev", "next", "progress"}},
 	}
 	for _, tc := range cases {

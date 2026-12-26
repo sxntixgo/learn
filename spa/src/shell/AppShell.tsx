@@ -5,7 +5,6 @@ import {
   isNavActive,
   MANAGE_DESTINATIONS,
   visibleNavDestinations,
-  type NavAudience,
   type NavDestination,
 } from '../lib/nav';
 import { Shell, useShell, type NavItem } from '../daylight/Shell';
@@ -17,11 +16,10 @@ export const NAV_ICONS: Record<string, IconName> = {
   '/': 'cards',
   '/search': 'search',
   '/grading': 'check',
-  '/invites': 'mail',
-  '/admin/imports': 'shield',
+  '/admin': 'shield',
 };
 
-/** The courses you take, each with how far you are. */
+/** Your own courses and the ones shared with you, each with how far you are. */
 function YourCourses({
   courses,
   pathname,
@@ -55,12 +53,10 @@ function YourCourses({
 
 export default function AppShell({
   user,
-  audience,
   enrolledCourses,
   children,
 }: {
   user: Me | null;
-  audience: NavAudience;
   enrolledCourses: readonly EnrolledCourse[];
   children: ReactNode;
 }) {
@@ -90,13 +86,14 @@ export default function AppShell({
     label: d.label,
     href: d.href,
     icon: NAV_ICONS[d.href],
-    // A course you take is marked under "Your courses", not on Catalog as well.
+    // A course is marked under "Your courses", not on Courses as well.
     current:
       isNavActive(pathname, d) &&
       !(d.href === '/' && enrolledCourses.some((c) => pathname.startsWith(`/courses/${c.slug}`))),
   });
-  const main = visibleNavDestinations(audience).map(item);
-  const manage = visibleNavDestinations(audience, MANAGE_DESTINATIONS).map(item);
+  const isAdmin = user.role === 'admin';
+  const main = visibleNavDestinations(isAdmin).map(item);
+  const manage = visibleNavDestinations(isAdmin, MANAGE_DESTINATIONS).map(item);
   const settings: NavItem = {
     label: 'Settings',
     href: '/settings',
@@ -123,7 +120,7 @@ export default function AppShell({
       groups={manage.length > 0 ? [{ title: 'Manage', items: manage }] : []}
       settings={settings}
       bar={[
-        ...visibleNavDestinations(audience).map((d) => ({
+        ...visibleNavDestinations(isAdmin).map((d) => ({
           ...item(d),
           current: isNavActive(pathname, d),
         })),

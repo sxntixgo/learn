@@ -1,7 +1,6 @@
 package webui
 
 import (
-	"encoding/json"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -91,74 +90,6 @@ func (h *Handler) avatar(w http.ResponseWriter, r *http.Request, handle string) 
 	}
 }
 
-func (h *Handler) invite(w http.ResponseWriter, r *http.Request, token string) {
-	// The token travels in a header, never a query string: it is the
-	// credential, and request URLs outlive this response in logs.
-	res, err := h.dispatch(r, http.MethodGet, "/api/v1/invites/lookup", "", 0, func(hh http.Header) {
-		hh.Set("X-Invite-Token", token)
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			hh.Set("X-Forwarded-For", xff)
-		} else if rip := r.Header.Get("X-Real-Ip"); rip != "" {
-			hh.Set("X-Forwarded-For", rip) // forwardedHeaders() in the retired Next app
-			hh.Set("X-Real-Ip", rip)
-		}
-	})
-	if err != nil {
-		internalError(w)
-		return
-	}
-
-	var claim string
-	switch {
-	case res.status == http.StatusGone || res.status == http.StatusBadRequest:
-		// Unknown, expired, revoked, spent or already opened — all answer the
-		// same way and all mean "no cookie"; the /invite page renders the dead
-		// state from its absence.
-	case res.status >= 200 && res.status < 300:
-		var preview struct {
-			ClaimToken *string `json:"claimToken"`
-		}
-		if err := json.Unmarshal(res.body, &preview); err != nil {
-			internalError(w) // res.json() rejecting threw the route handler too
-			return
-		}
-		if preview.ClaimToken != nil {
-			claim = *preview.ClaimToken
-		}
-	default:
-		internalError(w) // previewInvite threw; Next's unhandled-rejection answer
-		return
-	}
-
-	hh := w.Header()
-	// A RELATIVE Location, never an absolute URL built from the request: an
-	// absolute one carries whatever Host the server saw, and behind a proxy or
-	// in tests that is not the origin the cookie was just issued to. 303 so
-	// the browser GETs /invite; no-store so a cached redirect cannot strand a
-	// later visitor on someone else's claim cookie.
-	hh.Set("Location", "/invite")
-	hh.Set("Cache-Control", "no-store")
-	if claim != "" {
-		hh.Add("Set-Cookie", inviteClaimCookie(claim))
-	}
-	w.WriteHeader(http.StatusSeeOther)
-}
-
-// inviteClaimCookie mirrors INVITE_CLAIM_COOKIE/OPTIONS as next/server
-// serializes them (@edge-runtime/cookies' attribute order: Max-Age, Path,
-// HttpOnly, Secure, SameSite): the claim lives 30 minutes and only rides on
-// /invite requests.
-func inviteClaimCookie(claim string) string {
-	return "learn_invite=" + cookieValueSafe.ReplaceAllString(claim, "") +
-		"; Max-Age=1800; Path=/invite; HttpOnly; Secure; SameSite=Lax"
-}
-
-// cookieValueSafe keeps a claim token that somehow holds a delimiter from
-// forging attributes in the Set-Cookie line (';' and ',' are exactly what it
-// drops). Claim tokens are base64url and never do; this is containment, not
-// encoding — '=' padding must survive.
-var cookieValueSafe = regexp.MustCompile(`[^A-Za-z0-9_\-.~+/=]`)
-
 func (h *Handler) accountExport(w http.ResponseWriter, r *http.Request) {
 	res, err := h.dispatch(r, http.MethodGet, "/api/v1/me/export", "", 0, nil)
 	if err != nil {
@@ -176,7 +107,7 @@ func (h *Handler) accountExport(w http.ResponseWriter, r *http.Request) {
 	}
 	hh.Set("Cache-Control", "no-store") // a fresh snapshot every time, 403s included
 	hh.Set("Content-Length", strconv.Itoa(len(res.body)))
-	w.WriteHeader(res.status) // 403 (anonymous or admin: me:export is SELF-only) passes through untranslated
+	w.WriteHeader(res.status) // 403 (anonymous) passes through untranslated
 	_, _ = w.Write(res.body)
 }
 

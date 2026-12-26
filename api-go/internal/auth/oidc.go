@@ -15,6 +15,7 @@ import (
 
 	goidc "github.com/sxntixgo/gokit/oidc"
 
+	"github.com/sxntixgo/gokit/accounts"
 	"github.com/sxntixgo/gokit/audit"
 	"github.com/sxntixgo/gokit/ssoconfig"
 
@@ -23,8 +24,8 @@ import (
 
 // Single sign-on (design §13), port of the retired Node implementation + routes/oidc.ts:
 // the flow cookie carries state and PKCE verifier server-side; the callback
-// trades the code for userinfo and matches it to an EXISTING account by
-// e-mail — this API never creates a user over SSO. Every failure lands on
+// trades the code for userinfo, and the groups in it say who gets in and as
+// what (ssoaccount.go). Every failure lands on
 // /login?sso_error=<code>, one code per thing the reader could act on.
 //
 // The OIDC protocol work (discovery, authorize URL, token exchange, userinfo)
@@ -184,12 +185,12 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 		redirectTo(w, "/login?sso_error="+code)
 	}
 
-	// providerFor answers "how does SSO work for THIS request": a manager's
+	// d.provider answers "how does SSO work for THIS request": a manager's
 	// live provider (nil while settings say off — or after an APP_SECRET
 	// change made the stored secret unreadable, which ssoconfig treats as
 	// off), else the env one resolved above. The label rides along: the
 	// config endpoint shows it and the callback records it.
-	providerFor := func() (oidcClient, string) {
+	d.provider = func() (oidcClient, string) {
 		if d.ssoMgr != nil {
 			if p := d.ssoMgr.Provider(); p != nil {
 				return p, d.ssoMgr.ButtonLabel()
@@ -226,7 +227,7 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 	// GET /auth/oidc/config — whether to render the SSO button, and under what
 	// label. Says nothing secret; anonymous by design.
 	rt.GET("/api/v1/auth/oidc/config", func(w http.ResponseWriter, r *http.Request) {
-		client, label := providerFor()
+		client, label := d.provider()
 		res := struct {
 			Enabled bool    `json:"enabled"`
 			Name    *string `json:"name"`
@@ -238,7 +239,7 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 	})
 
 	rt.GET("/api/v1/auth/oidc/login", func(w http.ResponseWriter, r *http.Request) {
-		client, _ := providerFor()
+		client, _ := d.provider()
 		if client == nil {
 			fail(w, "sso_disabled")
 			return
@@ -267,7 +268,7 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 	})
 
 	rt.GET(oidcCallbackPath, func(w http.ResponseWriter, r *http.Request) {
-		client, label := providerFor()
+		client, label := d.provider()
 		if client == nil {
 			failCallback(w, r, "sso_disabled")
 			return
@@ -325,13 +326,17 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 		}
 
 		role, err := d.roles.Resolve(claims)
-		if err != nil { // rolemap.ErrNoGroup: membership in a learn group is the invitation
+		if err != nil { // rolemap.ErrNoGroup: a learn group is the ticket
 			log.Printf("oidc: SSO sign-in refused: in no learn group")
 			failCallback(w, r, "sso_no_group")
 			return
 		}
 		username, _ := claims["preferred_username"].(string)
-		userID, handle, created, err := ssoAccount(ctx, d.pool, email, username, role)
+		userID, handle, role, status, created, err := ssoAccount(ctx, d.pool, email, username, role)
+		if why := accounts.MaySignIn(status); err == nil && why != nil {
+			failCallback(w, r, "sso_account_off")
+			return
+		}
 		if err != nil {
 			d.fail(w, err)
 			return
@@ -340,11 +345,6 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			audit.Activity(ctx, d.auditSink, audit.Event{Type: audit.ActivityType, Action: "user.sso_create", UserID: userID, Target: role})
 		}
 
-		roles, err := loadRoles(ctx, d.pool, userID)
-		if err != nil {
-			d.fail(w, err)
-			return
-		}
 		// The same session a password login starts. device: no label was
 		// negotiated with the provider, so it gets the UA string — what the
 		// refresh row used to hold when the client sent none.
@@ -363,7 +363,7 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			})
 		}
 
-		meta, _ := json.Marshal(oidcAuditMeta{Method: "oidc", Provider: label, Roles: roles})
+		meta, _ := json.Marshal(oidcAuditMeta{Method: "oidc", Provider: label, Role: role})
 		if _, err := d.pool.Exec(ctx,
 			`insert into audit_log (actor_id, action, target, meta)
        values ($1, 'auth.login', $2, $3::jsonb)`,
@@ -377,11 +377,11 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 	})
 }
 
-// oidcAuditMeta is the SSO login audit meta: { method, provider, roles }.
+// oidcAuditMeta is the SSO login audit meta: { method, provider, role }.
 type oidcAuditMeta struct {
-	Method   string   `json:"method"`
-	Provider string   `json:"provider"`
-	Roles    []string `json:"roles"`
+	Method   string `json:"method"`
+	Provider string `json:"provider"`
+	Role     string `json:"role"`
 }
 
 // redirectTo is reply.redirect(to, 302): a Location and an empty body.

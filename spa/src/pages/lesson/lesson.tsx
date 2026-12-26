@@ -56,9 +56,9 @@ export type LessonData =
   | { notFound: true }
   | {
       lesson: Lesson;
-      /** The signed-in student's own submission for an exercise-kind lesson, if any. */
+      /** The signed-in learner's own submission for an exercise-kind lesson, if any. */
       submission: Submission | null;
-      /** Set only for kind "exercise" — ExercisePanel needs it to tell the student's OWN annotations from a teacher's replies/flags (design §9.4). */
+      /** Set only for kind "exercise" — ExercisePanel needs it to tell the learner's OWN annotations from a grader's replies/flags (design §9.4). */
       meId: string | null;
       /** Null when the course fetch failed — the reader degrades to no contents panel, same as web's Shell rail. */
       course: CourseDetail | null;
@@ -80,7 +80,7 @@ export async function lessonLoader({ params }: LoaderFunctionArgs): Promise<Less
   // submitted, or returned — its snapshot is what gets rendered, not
   // `lesson.blocks`, so an edit to the lesson afterward can never change what
   // this page shows for a submission that already anchors annotations to the
-  // version that existed when it was taken. Only a student who has never
+  // version that existed when it was taken. Only a learner who has never
   // started this exercise sees the live lesson at all. (web/page.tsx verbatim.)
   const submission =
     lesson.kind === 'exercise'
@@ -232,7 +232,7 @@ function LessonView({
               highlighted={highlighted}
               initialSubmission={submission}
               progress={lesson.progress}
-              studentUserId={meId!}
+              learnerUserId={meId!}
             />
           ) : (
             <div className="lessonbody">

@@ -7,11 +7,10 @@ import { createDb } from './lib/db.ts';
 import { createCourse, createUser, login, type FixtureCourse } from './lib/fixtures.ts';
 import { uniqueSuffix } from './lib/server.ts';
 
-// ONE LONG USER STORY against the shared instance: a teacher arrives with an
-// account and no budget; a course appears in the database as SQL, hidden, and
-// gets published over HTTP; an admin funds an invite budget; the teacher's
-// link turns a stranger into an enrolled learner; the learner reads, passes a
-// quiz, drafts and submits an exercise; the teacher grades from the queue; the
+// ONE LONG USER STORY against the shared instance: somebody has a course that
+// nobody else can see; a stranger registers, waits, and is accepted by an admin;
+// the owner shares the course with them by username; the learner reads, passes a
+// quiz, drafts and submits an exercise; the owner grades from the queue; the
 // learner exports everything they are — then erases themselves through the
 // API, which doubles as this file's cleanup. Each stage asserts the exact wire
 // shape the NEXT stage consumes, so the narrative is also a cross-route
@@ -53,7 +52,7 @@ const QUIZ_BLOCKS: unknown[] = [
   },
 ];
 
-/** An exercise whose rubric drives the teacher's grade call. */
+/** An exercise whose rubric drives the owner's grade call. */
 const EXERCISE_BLOCKS: unknown[] = [
   { type: 'prose', markdown: 'Fix the bug below.', html: '<p>Fix the bug below.</p>' },
   {
@@ -102,13 +101,12 @@ async function signIn(user: { email: string; password: string }): Promise<ApiCli
 // that far" so afterAll stays safe after a mid-story failure.
 // ---------------------------------------------------------------------------
 
-let teacherId: string | null = null;
-let teacherClient: ApiClient;
+let ownerId: string | null = null;
+let ownerClient: ApiClient;
 let course: FixtureCourse;
 let observerId: string | null = null;
 let observerClient: ApiClient;
 let adminId: string | null = null;
-let inviteToken: string;
 let learnerEmail: string;
 let learnerHandle: string;
 let learnerId: string | null = null;
@@ -129,12 +127,6 @@ async function wipeUser(userId: string | null): Promise<void> {
   try {
     await client.query('begin');
     await client.query(`select set_config('app.erasing_user', $1, true)`, [userId]);
-    await client.query(
-      `delete from invites
-        where issued_by = $1
-           or email = (select email from users where id = $1)`,
-      [userId]
-    );
     await client.query('delete from users where id = $1', [userId]); // cascades the rest
     await client.query('commit');
   } finally {
@@ -145,7 +137,6 @@ async function wipeUser(userId: string | null): Promise<void> {
 
 async function dropCourse(): Promise<void> {
   if (!course) return;
-  await db.query('delete from invites where course_id = $1', [course.id]);
   await db.query('delete from courses where id = $1', [course.id]); // cascades lessons & work
 }
 
@@ -156,183 +147,72 @@ describe.sequential('a whole course, end to end', () => {
     await wipeUser(learnerId);
     await wipeUser(observerId);
     await wipeUser(adminId);
-    await wipeUser(teacherId);
+    await wipeUser(ownerId);
     await dropCourse();
     await db.end();
   });
 
-  it('the teacher arrives: an account, no courses to grade, nothing to invite with', async () => {
-    const teacher = await createUser(db, { roles: ['teacher'] });
-    teacherId = teacher.id;
-    teacherClient = await signIn(teacher);
-
-    const me = await teacherClient.get('/api/v1/me');
-    expect(me.status).toBe(200);
-    expect(rec(me.json).inviteBudget).toBe(0);
-  });
-
-  it('the course exists as SQL only — and hidden means undiscoverable', async () => {
-    const teacherIdOrThrow = teacherId!;
+  it('somebody has a course, and nobody else can tell', async () => {
+    const owner = await createUser(db);
+    ownerId = owner.id;
+    ownerClient = await signIn(owner);
     course = await createCourse(db, {
-      ownerId: teacherIdOrThrow,
+      ownerId: owner.id,
       lessons: [
         { slug: 'reading-room' }, // kind defaults to 'lesson'
         { slug: 'quiz', kind: 'quiz', blocks: QUIZ_BLOCKS },
         { slug: 'exercise', kind: 'exercise', blocks: EXERCISE_BLOCKS },
       ],
     });
+    expect((await ownerClient.get(`/api/v1/courses/${course.slug}`)).json).toMatchObject({ owned: true, ownerHandle: owner.handle });
 
-    const observer = await createUser(db, { roles: ['student'] });
+    const observer = await createUser(db);
     observerId = observer.id;
     observerClient = await signIn(observer);
-
-    // The observer cannot even tell the slug is taken: a hidden course answers
-    // byte-identically to no course at all (a 403 would confirm existence).
-    const view = await observerClient.get(`/api/v1/courses/${course.slug}`);
-    expect(view.status).toBe(404);
-    expect(view.json).toEqual({ message: `Course not found: ${course.slug}` });
-
-    // Hidden is undiscoverable for writes too — the same 404 before any body.
-    const patch = await observerClient.patch(`/api/v1/courses/${course.slug}`, {
-      visibility: 'open',
-    });
-    expect(patch.status).toBe(404);
+    // Byte-identical to no course at all, for reading and for writing.
+    const nothing = { status: 404, json: { message: `Course not found: ${course.slug}` } };
+    expect(await observerClient.get(`/api/v1/courses/${course.slug}`)).toMatchObject(nothing);
+    expect(await observerClient.patch(`/api/v1/courses/${course.slug}`, { owner: observer.handle })).toMatchObject(nothing);
+    expect(await observerClient.post(`/api/v1/courses/${course.slug}/people`, { username: observer.handle })).toMatchObject(nothing);
   });
 
-  it('the teacher publishes, and the course becomes a place students can stand', async () => {
-    const published = await teacherClient.patch(`/api/v1/courses/${course.slug}`, {
-      visibility: 'open',
-    });
-    expect(published.status).toBe(200);
-    expect(published.json).toEqual({ slug: course.slug, visibility: 'open', ownerId: teacherId });
-
-    // Existence is public now — ownership still is not: the student who just
-    // learned the slug exists cannot unpublish it.
-    const denied = await observerClient.patch(`/api/v1/courses/${course.slug}`, {
-      visibility: 'hidden',
-    });
-    expect(denied.status).toBe(403);
-    expect(denied.json).toEqual({ message: 'Forbidden' });
-
-    const detail = rec(await (await observerClient.get(`/api/v1/courses/${course.slug}`)).json);
-    expect(detail.slug).toBe(course.slug);
-    expect(detail.visibility).toBe('open');
-    expect(detail.enrolled).toBe(false);
-
-    // An open course enrolls itself: join, then leave. (The learner who
-    // follows arrives by INVITE instead — both doors exist.)
-    const joined = await observerClient.post(`/api/v1/courses/${course.slug}/enrolments`);
-    expect(joined.status).toBe(200);
-    expect(Object.keys(jsonOf<Record<string, unknown>>(joined))).toEqual([
-      'enrolled',
-      'enrolledAt',
-    ]);
-    expect(rec(joined.json).enrolled).toBe(true);
-
-    const left = await observerClient.del(`/api/v1/courses/${course.slug}/enrolments`);
-    expect(left.status).toBe(200);
-    expect(left.json).toEqual({ enrolled: false }); // soft delete: status becomes 'withdrawn'
-  });
-
-  it('an account-creating invite costs budget the teacher does not have', async () => {
+  it('a stranger registers, and waits for an admin', async () => {
     learnerEmail = `transcript-${uniqueSuffix()}@example.invalid`;
-    const refused = await teacherClient.post('/api/v1/invites', {
-      kind: 'course',
-      email: learnerEmail,
-      courseSlug: course.slug,
-    });
-    expect(refused.status).toBe(403);
-    expect(refused.json).toEqual({
-      message:
-        'Inviting someone who has no account yet spends a platform-invite budget, and yours is 0. Ask an admin for one.',
-    });
-  });
-
-  it('an admin grants the budget — and cannot read the grading queue', async () => {
-    const admin = await createUser(db, { roles: ['admin'] });
+    learnerHandle = `tx-${uniqueSuffix()}`;
+    const admin = await createUser(db, { role: 'admin' });
     adminId = admin.id;
     const adminClient = await signIn(admin);
 
-    const grant = await adminClient.post(`/api/v1/admin/users/${teacherId}/invite-budget`, {
-      budget: 2,
-    });
-    expect(grant.status).toBe(200);
-    expect(Object.keys(jsonOf<Record<string, unknown>>(grant))).toEqual([
-      'id',
-      'email',
-      'handle',
-      'displayName',
-      'roles',
-      'inviteBudget',
-      'createdAt',
-    ]);
-    expect(rec(grant.json)).toMatchObject({ id: teacherId, inviteBudget: 2 });
-
-    // §5.1 gives the operator who FUNDS grading no cell for READING the queue
-    // (asserted as-is; it reads like a matrix gap next to admin's course:read
-    // — recorded in RESULT.md).
-    const queue = await adminClient.get('/api/v1/grading/queue');
-    expect(queue.status).toBe(403);
-    expect(queue.json).toEqual({ message: 'Forbidden' });
-
-    // The spendable number follows the grant.
-    const me = await teacherClient.get('/api/v1/me');
-    expect(rec(me.json).inviteBudget).toBe(2);
-  });
-
-  it('the teacher issues the link and spends one unit of it', async () => {
-    const issued = await teacherClient.post('/api/v1/invites', {
-      kind: 'course',
+    const registered = await createClient(url()).post('/api/v1/auth/register', {
       email: learnerEmail,
-      courseSlug: course.slug,
-    });
-    expect(issued.status).toBe(201);
-    expect(Object.keys(jsonOf<Record<string, unknown>>(issued))).toEqual([
-      'invite',
-      'token',
-      'acceptPath',
-      'remainingBudget',
-    ]);
-    const created = jsonOf<{
-      invite: Record<string, unknown>;
-      token: string;
-      acceptPath: string;
-      remainingBudget: number;
-    }>(issued);
-    expect(created.invite.createsAccount).toBe(true); // the learner has no account yet
-    expect(created.invite.budgetConsumed).toBe(true); // and a course invite spends it
-    expect(created.acceptPath).toBe(`/invite/${created.token}`);
-    expect(created.remainingBudget).toBe(1); // 2 granted, 1 spent at issue time
-    inviteToken = created.token;
-  });
-
-  it('a stranger accepts the link and wakes up enrolled — but not logged in', async () => {
-    const accept = await createClient(url()).post('/api/v1/invites/accept', {
-      token: inviteToken,
-      handle: ` tx-${uniqueSuffix()} `, // trimmed and lower-cased by the API
+      handle: ` ${learnerHandle.toUpperCase()} `, // trimmed and lower-cased by the API
       password: LEARNER_PASSWORD,
       displayName: ' Transcript Learner ',
     });
-    expect(accept.status).toBe(201);
-    expect(Object.keys(jsonOf<Record<string, unknown>>(accept))).toEqual([
-      'user',
-      'courseSlug',
-      'enrolled',
-    ]);
-    const body = jsonOf<{ user: Record<string, unknown>; courseSlug: string; enrolled: boolean }>(
-      accept
-    );
-    expect(body.user.email).toBe(learnerEmail);
-    expect(body.user.roles).toEqual(['student']); // nothing in an invite grants more (§5)
-    expect(body.courseSlug).toBe(course.slug);
-    expect(body.enrolled).toBe(true);
-    learnerId = String(body.user.id);
-    learnerHandle = String(body.user.handle);
+    expect(registered.status).toBe(201);
+    expect(registered.json).toEqual({ status: 'waiting' });
+    expect(setCookies(registered)).toEqual([]);
 
-    // Accepting is not logging in — the session cookie stays login's job.
-    expect(setCookies(accept)).toEqual([]);
+    const early = await login(createClient(url()), learnerEmail, LEARNER_PASSWORD);
+    expect(early.status).toBe(403);
+    // A course cannot be shared with somebody who may never be let in.
+    expect((await ownerClient.post(`/api/v1/courses/${course.slug}/people`, { username: learnerHandle })).status).toBe(404);
 
+    const overview = rec((await adminClient.get('/api/v1/admin/accounts')).json);
+    const waiting = recs(overview.accounts).find((a) => a.login === learnerEmail)!;
+    expect(waiting).toMatchObject({ role: 'user', status: 'waiting', sso: false });
+    learnerId = String(waiting.id);
+    expect((await adminClient.patch(`/api/v1/admin/accounts/${learnerId}`, { status: 'active' })).status).toBe(200);
     learnerClient = await signIn({ email: learnerEmail, password: LEARNER_PASSWORD });
+    expect((await learnerClient.get('/api/v1/courses')).json).toEqual([]);
+  });
+
+  it('the owner shares the course by username, and it is in their list at once', async () => {
+    const shared = await ownerClient.post(`/api/v1/courses/${course.slug}/people`, { username: learnerHandle });
+    expect(shared.status).toBe(200);
+    expect(recs(shared.json)).toMatchObject([{ id: learnerId, handle: learnerHandle, displayName: 'Transcript Learner', completedLessons: 0, totalLessons: 3 }]);
+    expect(recs((await learnerClient.get('/api/v1/courses')).json)).toMatchObject([{ slug: course.slug, owned: false }]);
+
     const mine = await learnerClient.get('/api/v1/me/courses');
     expect(mine.status).toBe(200);
     const entry = recs(mine.json).find((row) => row.slug === course.slug)!;
@@ -459,8 +339,8 @@ describe.sequential('a whole course, end to end', () => {
     expect(new Date(String(submitted.submittedAt)).getTime()).not.toBeNaN();
   });
 
-  it('the teacher finds the submission in the queue', async () => {
-    const queue = await teacherClient.get('/api/v1/grading/queue');
+  it('the owner finds the submission in the queue', async () => {
+    const queue = await ownerClient.get('/api/v1/grading/queue');
     expect(queue.status).toBe(200);
     const item = recs(queue.json).find((row) => row.courseSlug === course.slug)!;
     expect(item).toBeDefined();
@@ -471,18 +351,18 @@ describe.sequential('a whole course, end to end', () => {
       'lessonSlug',
       'lessonTitle',
       'userId',
-      'studentDisplayName',
-      'studentHandle',
+      'learnerDisplayName',
+      'learnerHandle',
       'submittedAt',
     ]);
     expect(item.submissionId).toBe(submissionId);
     expect(item.lessonSlug).toBe('exercise');
     expect(item.userId).toBe(learnerId);
-    expect(item.studentHandle).toBe(learnerHandle);
+    expect(item.learnerHandle).toBe(learnerHandle);
   });
 
-  it('the teacher grades, and the queue lets the learner go', async () => {
-    const graded = await teacherClient.post(
+  it('the owner grades, and the queue lets the learner go', async () => {
+    const graded = await ownerClient.post(
       `/api/v1/courses/${course.slug}/lessons/exercise/submissions/${learnerId}/grade`,
       {
         rubricScores: [
@@ -504,7 +384,7 @@ describe.sequential('a whole course, end to end', () => {
       ['Correctness', 5, 5],
       ['Style', 2, 3],
     ]);
-    for (const score of scores) expect(score.scoredBy).toBe(teacherId);
+    for (const score of scores) expect(score.scoredBy).toBe(ownerId);
 
     // The learner sees their own returned work…
     const view = rec(
@@ -514,8 +394,8 @@ describe.sequential('a whole course, end to end', () => {
     );
     expect(view.status).toBe('returned');
 
-    // …and the teacher's queue dropped exactly that entry.
-    const after = await teacherClient.get('/api/v1/grading/queue');
+    // …and the owner's queue dropped exactly that entry.
+    const after = await ownerClient.get('/api/v1/grading/queue');
     expect(recs(after.json).some((row) => row.submissionId === submissionId)).toBe(false);
   });
 

@@ -44,6 +44,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether somebody can register
+         * @description Anonymous by necessity: the sign-in page asks before it offers to register. Closed while an admin has closed registration, while single sign-on is on (the provider decides who has an account), and before the instance is set up.
+         */
+        get: operations["getRegistration"];
+        put?: never;
+        /**
+         * Register an account
+         * @description The account is made with the role `user` and waits: it cannot sign in until an admin accepts it, and no session is started here. Every attempt counts towards a limit per IP address.
+         */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password": {
         parameters: {
             query?: never;
@@ -115,7 +139,7 @@ export interface paths {
         };
         /**
          * Whether single sign-on is on, and the provider's name for the button
-         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, set either by the operator through environment variables (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME) or by an admin on /settings/sso when APP_SECRET is configured, which wins; nothing about any account.
+         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, set either on the server through environment variables (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME) or by an admin on /settings/sso when APP_SECRET is configured, which wins; nothing about any account.
          */
         get: operations["getOidcConfig"];
         put?: never;
@@ -155,7 +179,7 @@ export interface paths {
         };
         /**
          * Finish single sign-on
-         * @description Where the provider sends the browser back (to the web app's /auth/sso/callback, which relays here). Checks `state` against the `learn_oidc` cookie, exchanges the code server to server with the PKCE verifier and reads the e-mail and groups from userinfo. The groups claim is the invitation: learn-admins → admin, learn-teachers → teacher, learn-users → student (LEARN_SSO_GROUPS overrides). It signs in the account with that e-mail, creating it on the first SSO sign-in; accounts SSO created take their role from the groups at every sign-in, invited accounts keep theirs. Starts exactly the session a password login does (the session cookie, an `auth.login` audit row with `method: oidc`) and redirects to the saved `next`. Every failure redirects to `/login?sso_error=<code>`: sso_disabled, sso_denied (refused at the provider), sso_expired (no or unreadable flow cookie), sso_state (state mismatch), sso_failed (exchange or userinfo failed), sso_unverified (the provider says the e-mail is unverified), sso_no_group (in no group that may use learn).
+         * @description Where the provider sends the browser back (to the web app's /auth/sso/callback, which relays here). Checks `state` against the `learn_oidc` cookie, exchanges the code server to server with the PKCE verifier and reads the e-mail and groups from userinfo. The groups decide the role: learn-admins → admin, learn-users → user (LEARN_SSO_GROUPS overrides). It signs in the account with that e-mail, creating it on the first SSO sign-in; accounts SSO created take their role from the groups at every sign-in, accounts made here keep theirs. Starts exactly the session a password login does (the session cookie, an `auth.login` audit row with `method: oidc`) and redirects to the saved `next`. Every failure redirects to `/login?sso_error=<code>`: sso_disabled, sso_denied (refused at the provider), sso_expired (no or unreadable flow cookie), sso_state (state mismatch), sso_failed (exchange or userinfo failed), sso_unverified (the provider says the e-mail is unverified), sso_no_group (in no group that may use learn), sso_account_off (an admin turned the account off).
          */
         get: operations["finishOidcLogin"];
         put?: never;
@@ -176,7 +200,7 @@ export interface paths {
         /**
          * Full-text search across lesson titles and prose
          * @description Postgres full-text search over lesson titles and the text of their prose blocks (design §16, plan Phase 16), grouped by course.
-         *     Results are filtered to exactly what the actor may read: the same rule `can(actor, 'lesson:read', ...)` applies, which means a course the actor neither owns nor can see never appears, and neither do archived lessons or archived modules. Because §5 gives `lesson:read` only to `student`, a teacher-only or admin account searches successfully and matches nothing — roles are a set, so a teacher who also learns holds `student` too.
+         *     Results are filtered to exactly what the actor may read: the same rule `can(actor, 'lesson:read', ...)` applies: courses the actor owns and courses shared with them. Archived lessons and archived modules never appear.
          */
         get: operations["search"];
         put?: never;
@@ -195,8 +219,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List all courses
-         * @description Returns a summary of every imported course, for the catalog page. Archived modules/lessons are excluded from moduleCount/lessonCount.
+         * The courses the actor can read
+         * @description Their own courses and the courses shared with them, by title. Nobody sees that any other course exists, admins included. Archived modules and lessons are left out of the counts.
          */
         get: operations["listCourses"];
         put?: never;
@@ -215,8 +239,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List every course this actor may manage
-         * @description Gated by `course:manage:list` — a role floor, like `GET /api/v1/grading/queue`: a teacher gets every course they own, an admin gets every course on the instance, and the scoping is this route's own SQL (keyed off the actor's id), not a per-call `course:manage:read` decision. Exists because an admin has no other way to REACH a course to manage it — `GET /api/v1/courses` is `course:list`, student-only, and a freshly-imported course lands `hidden` (migration 0008) with no owner (migration 0007), so it is in neither a teacher's own-courses set nor the public catalog. Follows `.../manage`'s own precedent: a caller with no manage power at all gets 404, never 403 — this listing has nothing to disclose to an account it is not a management surface for.
+         * The courses the actor looks after
+         * @description Their own courses, with how many people each is shared with. An admin also gets the courses nobody owns, to give them an owner.
          */
         get: operations["listManageableCourses"];
         put?: never;
@@ -235,8 +259,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a course's full table of contents
-         * @description Returns the course, its tracks, and every non-archived module with its non-archived lessons, in manifest order — enough to render a full table of contents.
+         * A course's full table of contents
+         * @description The course, its tracks, and every non-archived module with its non-archived lessons, in manifest order.
          */
         get: operations["getCourse"];
         put?: never;
@@ -245,13 +269,13 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Publish/set a course's visibility, or transfer its ownership
-         * @description Accepts `visibility` and/or `ownerId`. `visibility` is gated by `course:visibility:set` (design §12: the owning teacher, or an admin override); `ownerId` is gated by `course:ownership:transfer` (admin only). Either field may be omitted, but at least one is required. Neither write happens unless its own permission check passes — a request naming both fields where the actor may only change one is refused entirely, before anything is written.
+         * Give a course to somebody else
+         * @description Its owner may do this; an admin may for a course nobody owns. The person who gives it away keeps it as a course shared with them.
          */
-        patch: operations["patchCourse"];
+        patch: operations["transferCourse"];
         trace?: never;
     };
-    "/api/v1/courses/{courseSlug}/manage": {
+    "/api/v1/courses/{courseSlug}/people": {
         parameters: {
             query?: never;
             header?: never;
@@ -259,13 +283,37 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The course's settings view (owner/admin only)
-         * @description Gated by `course:manage:read`, unconditional on visibility — this is how a teacher-only owner (no student role) reads their own course, and how an admin reaches any course regardless of visibility. A denial is always reported as 404, never 403: this endpoint has nothing to disclose to anyone it is not the settings screen for.
+         * Who a course is shared with
+         * @description For the owner: everybody who takes the course, by username, with how far they are.
          */
-        get: operations["getCourseManage"];
+        get: operations["listCoursePeople"];
+        put?: never;
+        /**
+         * Share a course with somebody
+         * @description By username. The course is in their list at once: they can read it, answer its quizzes and hand in its exercises, and leave it when they want. Sharing with somebody who left, or was taken off, brings their progress back. Sharing twice changes nothing.
+         */
+        post: operations["shareCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseSlug}/people/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Stop sharing a course with somebody
+         * @description The course leaves their list. What they did in it stays, and comes back if the course is shared with them again.
+         */
+        delete: operations["unshareCourse"];
         options?: never;
         head?: never;
         patch?: never;
@@ -280,16 +328,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
-         * Self-enrol in a course
-         * @description Gated by `course:enrol` (design §12): allowed in an `open` course, or in any course the actor owns (the self-enrollment design §5 describes for a teacher's own course, published or not). `restricted` refuses self-enrolment for anyone but the owner — Phase 13's course invites are not built yet. Idempotent: enrolling twice leaves exactly one row, `status = 'active'`.
+         * Leave a course somebody shared
+         * @description The course leaves the actor's list; their progress is kept for when it is shared with them again. An owner cannot leave their own course.
          */
-        post: operations["createEnrolment"];
-        /**
-         * Un-enrol from a course
-         * @description Gated by `course:leave`: any student may withdraw their own enrollment whatever the course's visibility — visibility gates joining (`course:enrol`), never leaving. Soft delete: the enrollment row's `status` flips to `withdrawn` rather than being removed (design §7: user tables are source of truth, nothing under `users` is recoverable). Re-enrolling flips it back to `active` on the same row. A harmless no-op if the actor was never enrolled.
-         */
-        delete: operations["deleteEnrolment"];
+        delete: operations["leaveCourse"];
         options?: never;
         head?: never;
         patch?: never;
@@ -344,7 +388,7 @@ export interface paths {
         };
         /**
          * Get the actor's own exercise submission
-         * @description Returns the actor's submission for this exercise lesson — draft, submitted, or returned — including its frozen snapshot (design §9.4: "submissions snapshot the block content as presented") and the actor's own annotations against it. Scoped to the actor's own submission only; there is no way to name another user's through this route (a teacher's view of a student's submission is `submission:grade`, a later phase). 404 when the actor has not started this exercise yet, same as when the course or lesson does not exist — "not started" is not an error state, but there is nothing to return.
+         * @description Returns the actor's submission for this exercise lesson — draft, submitted, or returned — including its frozen snapshot (design §9.4: "submissions snapshot the block content as presented") and the actor's own annotations against it. Scoped to the actor's own submission only; there is no way to name another user's through this route (the owner's view of it is `submission:grade`). 404 when the actor has not started this exercise yet, same as when the course or lesson does not exist — "not started" is not an error state, but there is nothing to return.
          */
         get: operations["getSubmission"];
         /**
@@ -370,7 +414,7 @@ export interface paths {
         put?: never;
         /**
          * Submit the actor's exercise
-         * @description Hands in the current draft. Takes no body — drafts are written through PUT .../submission, and keeping the two apart is what makes submitting idempotent: retrying this call after a successful submit returns the same submission unchanged rather than erroring or emitting a second event. Submitting an exercise that was never opened as a draft is legitimate (an exercise may be answered with no annotations at all) and still freezes a snapshot. Design §9.1: the lesson completes on submit, not on teacher return — a private course of one has no grader — and this emits exactly one `exercise_submitted` activity event. Only lessons of kind "exercise" may be submitted here; any other kind returns 409.
+         * @description Hands in the current draft. Takes no body — drafts are written through PUT .../submission, and keeping the two apart is what makes submitting idempotent: retrying this call after a successful submit returns the same submission unchanged rather than erroring or emitting a second event. Submitting an exercise that was never opened as a draft is legitimate (an exercise may be answered with no annotations at all) and still freezes a snapshot. Design §9.1: the lesson completes on submit, not when it is returned — a private course of one has no grader — and this emits exactly one `exercise_submitted` activity event. Only lessons of kind "exercise" may be submitted here; any other kind returns 409.
          */
         post: operations["submitSubmission"];
         delete?: never;
@@ -387,8 +431,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get one student's exercise submission (teacher grading view)
-         * @description A teacher's view of a specific student's submission — the same payload GET .../submission returns for the student themself, including `rubricScores`. Gated by `submission:grade`: teachers see courses they OWN (design §9.4: "visible to the student who wrote it and to teachers of the owning course"), admins any course — grading must never be unreachable, e.g. once a course loses its owner; a teacher who does not own this course gets 403, not a course-shaped 404, so "this course exists but isn't yours" is distinguishable from "no such course" the same way every other ownership-gated route in this API already behaves. Only lessons of kind "exercise" have submissions; any other kind returns 409.
+         * Get one person's exercise submission (for grading)
+         * @description The owner's view of a specific person's submission — the same payload GET .../submission returns for the person themself, including `rubricScores`. Gated by `submission:grade`: only the course's owner. Somebody the course is shared with who does not own this course gets 403, not a course-shaped 404, so "this course exists but isn't yours" is distinguishable from "no such course" the same way every other ownership-gated route in this API already behaves. Only lessons of kind "exercise" have submissions; any other kind returns 409.
          */
         get: operations["getSubmissionForGrading"];
         put?: never;
@@ -409,8 +453,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Grade a student's exercise submission
-         * @description Scores rubric criteria and adds annotations in one operation (design §9.4, Task C), then returns the submission: sets `status` to `returned`, stamps `returnedAt` (first grade call only — a re-grade does not move it), and emits exactly one `exercise_returned` activity event ever for this submission, however many times it is graded. Re-grading is allowed — see db/migrations/0012_rubric_scores.sql for why — and never deletes an annotation, so a student cannot silently lose feedback they have already read. Refuses a submission that is still `draft` (409): there is nothing to grade until the student hands it in. Gated by `submission:grade` (and `rubric:score` when `rubricScores` is non-empty): teachers may grade courses they own, admins any course.
+         * Grade a person's exercise submission
+         * @description Scores rubric criteria and adds annotations in one operation (design §9.4, Task C), then returns the submission: sets `status` to `returned`, stamps `returnedAt` (first grade call only — a re-grade does not move it), and emits exactly one `exercise_returned` activity event ever for this submission, however many times it is graded. Re-grading is allowed — see db/migrations/0012_rubric_scores.sql for why — and never deletes an annotation, so nobody can silently lose feedback they have already read. Refuses a submission that is still `draft` (409): there is nothing to grade until it is handed in. Gated by `submission:grade`: only the course's owner.
          */
         post: operations["gradeSubmission"];
         delete?: never;
@@ -428,7 +472,7 @@ export interface paths {
         };
         /**
          * List submissions awaiting review across the courses the actor owns
-         * @description Design §9.4: "Teachers get a queue of submissions awaiting review across the courses they own." Every `submitted` (not yet `returned`) exercise submission on a course the actor owns, oldest submitted first — the order a queue is worked. Spans every course the actor owns, not one course at a time; a submission on a course the actor does not own never appears here. Gated by `submission:queue:read`, a role floor for teachers — the actual per-course scoping happens in the query, keyed off the actor's own id, not off a single course's ownership like `submission:grade`. Empty, never an error, for a teacher who owns no courses or none awaiting review, and for an archived lesson's submissions (the same visibility every other lesson-scoped route in this API already gives archived content).
+         * @description The owner's work list. Every `submitted` (not yet `returned`) exercise submission on a course the actor owns, oldest submitted first — the order a queue is worked. Spans every course the actor owns, not one course at a time; a submission on a course the actor does not own never appears here. Empty, never an error, for somebody who owns no courses or none awaiting review, and for an archived lesson's submissions (the same visibility every other lesson-scoped route in this API already gives archived content).
          */
         get: operations["getGradingQueue"];
         put?: never;
@@ -517,7 +561,7 @@ export interface paths {
         /**
          * Permanently delete the signed-in account
          * @description Irreversible. Removes the account and everything personal to it — progress, enrolments, quiz attempts, exercise submissions, badges, degrees, profile, sessions, and activity history (the last via the append-only carve-out in migration 0017).
-         *     What deliberately SURVIVES, de-attributed rather than deleted: grades and inline feedback this account left on OTHER people's submissions, courses it owned (which become unowned), invites it issued, and audit-log entries describing what it did. Those are records about other people or about the instance, and taking them with the account would delete somebody else's data.
+         *     What deliberately SURVIVES, de-attributed rather than deleted: grades and inline feedback this account left on OTHER people's submissions, courses it owned (which become unowned), and audit-log entries describing what it did. Those are records about other people or about the instance, and taking them with the account would delete somebody else's data.
          *     Requires the caller to confirm by sending their own handle, which is checked server-side — a destructive action reached by a stray DELETE should not succeed.
          */
         delete: operations["deleteMyAccount"];
@@ -645,7 +689,7 @@ export interface paths {
         /**
          * The actor's degrees, earned and in progress
          * @description Every degree declared on this instance (design §9.2), with the actor's progress toward it: which required courses are complete, how many electives out of `electives.choose` are done, and whether it has been awarded.
-         *     `satisfiable` is false when a degree names a course this instance has not imported (design §6.1, §8: "cross-repo references never fail an import" — curriculum spans repos, so partial states are normal). `missingCourses` names them. An unsatisfiable degree is still listed, because the student's progress toward the courses it DOES name is real.
+         *     `satisfiable` is false when a degree names a course this instance has not imported (design §6.1, §8: "cross-repo references never fail an import" — curriculum spans repos, so partial states are normal). `missingCourses` names them. An unsatisfiable degree is still listed, because the learner's progress toward the courses it DOES name is real.
          */
         get: operations["getMyDegrees"];
         put?: never;
@@ -664,11 +708,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The actor's own enrolled courses, with progress
-         * @description Every course the actor holds an ACTIVE enrollment in, with the course's live lesson count, how many of those lessons the actor has completed, and the rounded percent — the data the app shell's `ENROLLED` rail needs (docs/design/2026-09-02-artboard-spec.md §6).
-         *     Same counting rule as everywhere else: archived lessons, and lessons in archived modules, are excluded from both totals, so "3 of 5" means the same thing here as on a profile or a course page.
-         *     Enrollment is the ONLY membership test. Unlike the `courses` array on a profile (design §11), which publishes just the completed and in-progress ones, this lists a freshly-enrolled course with zero completed lessons too — the rail is the learner's own list of where they are, not a public achievement summary.
-         *     Gated by `course:progress:read` on the actor themselves, the same action `/api/v1/courses/{courseSlug}/progress` uses: student-only and self-only. An operator account (design §5.1: "no enrollments, no progress") is refused rather than served an empty array, because "you may not ask" and "you have none" are different answers.
+         * The actor's courses, with progress
+         * @description Every course the actor can read, their own and those shared with them, with the number of live lessons, how many of them the actor has completed, and the rounded percent: what the app's sidebar shows. Archived lessons, and lessons in archived modules, count nowhere.
+         *     Gated by `course:progress:read` on the actor themselves.
          */
         get: operations["getMyCourses"];
         put?: never;
@@ -710,7 +752,7 @@ export interface paths {
         put?: never;
         /**
          * Import a content repo (streamed)
-         * @description UNAUTHENTICATED UNTIL PHASE 6 (see the route source for the full note) — acceptable only because the app is LAN-only until Gate 6. Clones `url` at `ref` (default the repo's default branch), validates its manifest and lessons, then writes it in one transaction (design §8). Runs synchronously — there is deliberately no job queue (design §4) — and streams progress as it happens, one JSON object per line (newline-delimited JSON, not a single JSON body), `Content-Type: application/x-ndjson`. Every line matches ImportProgressEvent. A `file://` URL is always refused: the clone step never receives the internal opt-in that would allow one. On failure the LAST line's `problems` array is the same file:line problem list the CLI prints (design §8: "error quality is the authoring experience"), and an `import_runs` row is written either way — a failed import is not silently dropped from history.
+         * @description Anybody signed in may import: a new course is theirs, and shared with nobody. Only its owner updates it, or an admin when nobody owns it; a slug taken by somebody else's course is refused. People who are not admins can only import from hosts on the public internet. Clones `url` at `ref` (default the repo's default branch), validates its manifest and lessons, then writes it in one transaction (design §8). Runs synchronously — there is deliberately no job queue (design §4) — and streams progress as it happens, one JSON object per line (newline-delimited JSON, not a single JSON body), `Content-Type: application/x-ndjson`. Every line matches ImportProgressEvent. A `file://` URL is always refused: the clone step never receives the internal opt-in that would allow one. On failure the LAST line's `problems` array is the same file:line problem list the CLI prints (design §8: "error quality is the authoring experience"), and an `import_runs` row is written either way — a failed import is not silently dropped from history.
          */
         post: operations["createAdminImport"];
         delete?: never;
@@ -728,7 +770,7 @@ export interface paths {
         };
         /**
          * Import run history
-         * @description UNAUTHENTICATED UNTIL PHASE 6, same note as POST /api/v1/admin/imports. Every import_runs row, newest first, with the repo URL it came from (if any — a local-directory import has none) and, for a finished run, either its per-entity counts or its error/problem list.
+         * @description The imports the actor started, newest first; admins also get those from before runs were recorded per person and from the command line. With the repo URL it came from (if any — a local-directory import has none) and, for a finished run, either its per-entity counts or its error/problem list.
          */
         get: operations["listAdminImportRuns"];
         put?: never;
@@ -819,7 +861,7 @@ export interface paths {
         };
         /**
          * Every degree, with its satisfiability
-         * @description Design §6.1: "a degree whose requirements are not all imported shows as UNSATISFIABLE in admin rather than appearing broken to students." This is that screen's data: every degree, its required and elective course slugs, which of those slugs have no imported course, and how many people hold it.
+         * @description Design §6.1: "a degree whose requirements are not all imported shows as UNSATISFIABLE in admin rather than appearing broken to learners." This is that screen's data: every degree, its required and elective course slugs, which of those slugs have no imported course, and how many people hold it.
          */
         get: operations["listAdminDegrees"];
         put?: never;
@@ -892,101 +934,11 @@ export interface paths {
         put?: never;
         /**
          * Claim the instance (first-run bootstrap)
-         * @description The single exception to invite-only registration (design §13). Gated by the one-time setup token printed to the container logs on boot — the plaintext is never stored, only its SHA-256.
-         *     Creates a LINKED PAIR (design §5.2): the operator account, holding `admin` and nothing else because admin is exclusive (design §5.1), and a student account, linked by `users.operator_for`. Both accounts and the claim itself are one transaction.
+         * @description Gated by the one-time setup token printed to the container logs on boot — the plaintext is never stored, only its SHA-256.
+         *     Creates the first account, an admin's; the account and the claim are one transaction.
          *     The claim is atomic: `UPDATE instance_state SET bootstrapped_at = now() WHERE bootstrapped_at IS NULL`. Two simultaneous requests yield exactly one 201; the loser gets 409. Once claimed, the route is permanently closed and answers 410 — recorded in `instance_state`, not merely hidden from the UI.
          */
         post: operations["createSetup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Invitations, newest first
-         * @description Design §12: "admins get a screen listing every invite with issuer and status". An admin sees every invite on the instance; a teacher sees only the ones they issued. That scoping is the route's SQL, not a parameter — there is no way to ask for someone else's.
-         *     Expired invites that took a unit of budget are refunded before the list is built, so `status` and the issuer's remaining budget are never out of step with each other.
-         */
-        get: operations["listInvites"];
-        put?: never;
-        /**
-         * Issue an invitation
-         * @description Design §12. A COURSE invite grants access to one course and may be issued by that course's owner (or an admin). A PLATFORM invite creates an account: unlimited for an admin, and out of a budget for a teacher.
-         *     The budget is charged for ANY invite that would create an account — including a course invite to an address with no account yet, which is the "one link registers AND enrols" case — and it is charged on ISSUE, not on acceptance, so invites cannot be hoarded or spammed. It is refunded on expiry or revocation.
-         *     The response carries the plaintext token EXACTLY ONCE. Only its SHA-256 is stored; a lost link is revoked and re-issued, never recovered.
-         */
-        post: operations["createInvite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invites/{inviteId}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke an invitation
-         * @description Marks the invitation revoked and returns its unit of budget to the issuer if it took one (design §12). Idempotent in the safe direction: a second revocation is a 409, never a second refund. A teacher may revoke only what they issued; an admin may revoke anything.
-         */
-        post: operations["revokeInvite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invites/lookup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * What an invitation link is for
-         * @description Unauthenticated, like the setup status endpoint — an invitee has no account yet. It reveals what the link is for to whoever holds the link, which is the invitee by construction: the token is 256 bits of randomness stored only as a SHA-256.
-         *     `needsAccount` tells the accept page which form to render: a registration (handle + password) or a "sign in as this address to accept" prompt.
-         */
-        get: operations["previewInvite"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invites/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Accept an invitation — register and enrol in one step
-         * @description Design §12: "one action issues one link that both registers the person and enrolls them in the course."
-         *     The claim is atomic: `UPDATE invites SET accepted_at = now() WHERE token_hash = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()` inside the registration transaction. Two simultaneous acceptances of one token yield exactly one account; the loser gets 410. A failure after the claim (a taken handle) rolls it back, so a typo never burns the link.
-         *     When the invited address already has an account the invitation grants course access only, and the caller must be signed in as that account: a link found in a mailbox may not become someone else's enrolment, and may not mint an account the budget never paid for.
-         */
-        post: operations["acceptInvite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1002,7 +954,7 @@ export interface paths {
         };
         /**
          * The audit log, newest first
-         * @description Design §12: "all privileged actions — role changes, budget grants, invite issuance, course publishing — are written to `audit_log`." Append-only, enforced by trigger (migration 0005), with no carve-out for admin tooling.
+         * @description What people did that touches others: signing in, account changes, sharing courses, badges, single sign-on settings. Append-only, enforced by trigger (migration 0005), with no carve-out for admin tooling.
          */
         get: operations["listAuditLog"];
         put?: never;
@@ -1013,7 +965,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/users": {
+    "/api/v1/admin/accounts": {
         parameters: {
             query?: never;
             header?: never;
@@ -1021,10 +973,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every account, with roles and invite budget
-         * @description The roster the role-assignment and budget-grant screens act on (design §5, §12). Admin only.
+         * Everybody with an account, and whether people can register
+         * @description Admins only. The routes under this path are gokit's `accounts` package.
          */
-        get: operations["listAdminUsers"];
+        get: operations["listAccounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1033,7 +985,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/users/{userId}/roles": {
+    "/api/v1/admin/accounts/registration": {
         parameters: {
             query?: never;
             header?: never;
@@ -1041,20 +993,19 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
-         * Grant or revoke one role
-         * @description Design §5: roles are a SET, not a ladder — `student` and `teacher` combine freely, and `admin` combines with neither. The exclusivity is enforced by the database (migration 0005's exclusion constraint), so a grant that would mix the two classes is refused as a 409 rather than papered over here. Revoking `admin` from the last remaining admin is likewise refused — on a self-hosted instance a lockout is final.
-         *     Writes to `audit_log` under `role.granted` / `role.revoked`, named for what was ATTEMPTED, so a refused change (§5.1, last-admin) is audited too; rows written before the split as `role.assigned` remain readable history — `GET /admin/audit` filters on exact action strings and reads them all.
+         * Open or close registration
+         * @description While single sign-on is on nobody can register, whatever this says.
          */
-        post: operations["assignRole"];
+        put: operations["setRegistration"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/users/{userId}/invite-budget": {
+    "/api/v1/admin/accounts/{accountId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1063,16 +1014,19 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
-         * Set an account's platform-invite budget
-         * @description Design §12: "a teacher's platform-invite budget defaults to 0 — creating accounts is granted deliberately, not assumed." This is the deliberate grant. The value is absolute, not a delta, so two admins acting on the same account cannot compound each other's intent.
-         *     Writes `invite.budget_granted` to `audit_log`, with the previous value alongside the new one.
+         * Refuse somebody who waits, or delete an account
+         * @description Removes the account and everything personal to it. Its courses stay, without an owner.
          */
-        post: operations["grantInviteBudget"];
-        delete?: never;
+        delete: operations["deleteAccount"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Accept somebody, change a role, or turn an account off or on
+         * @description Turning an account off or changing its role ends its sessions. The role of an account from single sign-on comes from its groups.
+         */
+        patch: operations["changeAccount"];
         trace?: never;
     };
     "/api/v1/admin/sso": {
@@ -1110,7 +1064,7 @@ export interface paths {
         put?: never;
         /**
          * Check an issuer's OIDC discovery before saving it
-         * @description Fetches `issuer`'s OpenID configuration (the same discovery a save does) and reports the authorization endpoint, so an operator can fix a typo without committing to it. Changes nothing. Requires `instance:settings:update` — if you may save it, you may test it.
+         * @description Fetches `issuer`'s OpenID configuration (the same discovery a save does) and reports the authorization endpoint, so an admin can fix a typo without committing to it. Changes nothing. Requires `instance:settings:update` — if you may save it, you may test it.
          */
         post: operations["testAdminSso"];
         delete?: never;
@@ -1138,7 +1092,7 @@ export interface components {
             /** @description The HTML-rendered content of the prose block */
             html: string;
         };
-        /** @description A note attached to a source line or inclusive line range. Author annotations are authored in the content repo as in-source marker comments and stripped from the stored source at import; student annotations are created against an exercise. Exactly one of `line` or `lines` is present. */
+        /** @description A note attached to a source line or inclusive line range. Author annotations are authored in the content repo as in-source marker comments and stripped from the stored source at import; learner annotations are created against an exercise. Exactly one of `line` or `lines` is present. */
         CodeAnnotation: {
             /** @description The single 1-indexed source line this attaches to. */
             line?: number;
@@ -1187,16 +1141,16 @@ export interface components {
             pass: number;
             questions: components["schemas"]["QuizQuestion"][];
         };
-        /** @description One rubric criterion (design §9.4). Declared in content, beside the exercise it grades — name, max points, and an optional track. Nothing here is stripped or hidden: unlike a quiz choice's `correct`, students read the criteria before submitting. */
+        /** @description One rubric criterion (design §9.4). Declared in content, beside the exercise it grades — name, max points, and an optional track. Nothing here is stripped or hidden: unlike a quiz choice's `correct`, learners read the criteria before submitting. */
         RubricCriterion: {
-            /** @description The criterion's display name, and its identifier when a teacher scores it (matched against rubric_scores.criterion). */
+            /** @description The criterion's display name, and its identifier when an owner scores it (matched against rubric_scores.criterion). */
             name: string;
             /** @description Maximum points this criterion is worth. */
             max: number;
             /** @description Optional track id, matching a track's id in course.yaml. */
             track?: string;
         };
-        /** @description A rubric block (design §9.4: "rubrics are declared in content, filled in by the teacher"). Declares the criteria a teacher scores this exercise against, published alongside the exercise so every student is measured against the same bar and can read it before submitting. */
+        /** @description A rubric block (design §9.4: "rubrics are declared in content, filled in by whoever grades"). Declares the criteria a submission is scored this exercise against, published alongside the exercise so every learner is measured against the same bar and can read it before submitting. */
         RubricBlock: {
             /**
              * @description The block type discriminator (enum property replaced by openapi-typescript)
@@ -1337,11 +1291,6 @@ export interface components {
             /** @description The module's non-archived lessons, in manifest order */
             lessons: components["schemas"]["LessonSummary"][];
         };
-        /**
-         * @description design §12. `open` — listed, any student may self-enrol. `restricted` — listed, self-enrolment needs a teacher's invite. `hidden` — absent from the catalog; a direct fetch 404s for anyone but the owner or an admin. New courses land `hidden`; re-import never changes it.
-         * @enum {string}
-         */
-        CourseVisibility: "open" | "restricted" | "hidden";
         /** @description Everything the instance holds about one account. `profile` is mapped to the API's own vocabulary; the collections are returned as stored, because the point of an export is completeness and a mapping layer is one more place for a field to go missing. */
         AccountExport: {
             /** Format: date-time */
@@ -1380,7 +1329,7 @@ export interface components {
             timezone?: string | null;
             /** Format: date-time */
             createdAt: string;
-            roles?: string[];
+            role?: components["schemas"]["Role"];
         };
         /** @description Lessons matching a query, grouped by the course they belong to. */
         SearchResults: {
@@ -1401,7 +1350,7 @@ export interface components {
             /** @description A short extract of the matching prose with the matched terms marked by <mark> elements, produced by Postgres ts_headline. The only markup it may contain is <mark>; everything else is escaped, because the source prose is HTML. */
             snippet: string;
         };
-        /** @description A course as it appears in the catalog listing. */
+        /** @description A course as it appears in the list of courses. */
         CourseSummary: {
             /** @description The course's globally-unique slug */
             slug: string;
@@ -1417,19 +1366,21 @@ export interface components {
             moduleCount: number;
             /** @description The count of the course's non-archived lessons */
             lessonCount: number;
-            visibility: components["schemas"]["CourseVisibility"];
-        };
-        /** @description One row of GET /api/v1/courses/manage — deliberately thinner than CourseDetail/CourseManage (no subtitle, description, tracks, or modules): this list exists to make ownership and visibility legible at a glance and to say which course to open next, not to replace its own settings screen. */
-        CourseManageSummary: {
-            /** @description The course's globally-unique slug */
-            slug: string;
-            /** @description The course's title */
-            title: string;
-            visibility: components["schemas"]["CourseVisibility"];
-            /** @description courses.owner_id (migration 0007). Null means no teacher owns it. */
-            ownerId: ((string | null) | null) | null;
-            /** @description The owner's handle, resolved server-side so the UI never has to guess a display name from a bare id. Always null when ownerId is null; also null when ownerId is set but that account has never chosen a handle (migration 0005: users.handle is nullable) — the UI falls back to the id in that case. */
+            /** @description Whether the course is the actor's own. */
+            owned: boolean;
+            /** @description The owner's username, or null when nobody owns the course. */
             ownerHandle: ((string | null) | null) | null;
+        };
+        /** @description One row of GET /api/v1/courses/manage. */
+        CourseManageSummary: {
+            slug: string;
+            title: string;
+            /** @description Null when nobody owns the course. */
+            ownerId: ((string | null) | null) | null;
+            /** @description The owner's username, or null when nobody owns the course. */
+            ownerHandle: ((string | null) | null) | null;
+            /** @description How many people the course is shared with. */
+            people: number;
         };
         /** @description A course's full table of contents. */
         CourseDetail: {
@@ -1447,38 +1398,39 @@ export interface components {
             tracks: components["schemas"]["Track"][];
             /** @description The course's non-archived modules, in manifest order */
             modules: components["schemas"]["CourseModule"][];
-            visibility: components["schemas"]["CourseVisibility"];
-            /** @description Whether the current actor holds an active enrollment in this course. */
-            enrolled: boolean;
-            /** @description Whether the current actor may change this course's visibility (course:visibility:set) — drives the web publish control (design plan phase 6 web). Server-computed; the client never re-derives ownership. */
-            canPublish: boolean;
+            /** @description Whether the course is the actor's own. */
+            owned: boolean;
+            /** @description The owner's username, or null when nobody owns the course. */
+            ownerHandle: ((string | null) | null) | null;
         };
-        /** @description A course's settings view (GET/PATCH .../manage and .../courses/{slug}), gated by course:manage:read — the owner's/admin's screen, unconditional on visibility. */
-        CourseManage: {
-            /** @description The course's globally-unique slug */
+        CourseTransferRequest: {
+            /** @description The new owner's username. */
+            owner: string;
+        };
+        CourseOwner: {
             slug: string;
-            /** @description The course's title */
-            title?: string;
-            subtitle?: ((string | null) | null) | null;
-            description?: ((string | null) | null) | null;
-            /** @description courses.owner_id (migration 0007). Null means no teacher owns it. */
-            ownerId?: ((string | null) | null) | null;
-            visibility: components["schemas"]["CourseVisibility"];
+            ownerId: string;
+            ownerHandle: string;
         };
-        /** @description At least one of `visibility`/`ownerId` is required. `visibility` is gated by course:visibility:set; `ownerId` (a user id — ownership is never cleared through this route) is gated by course:ownership:transfer (admin only). */
-        CoursePatchRequest: {
-            visibility?: components["schemas"]["CourseVisibility"];
-            /** @description A user id to make the course's owner. Null is rejected — ownership moves only to a real account. */
-            ownerId?: string;
+        CourseShareRequest: {
+            username: string;
         };
-        /** @description The actor's enrollment state for one course, after a POST/DELETE. */
-        Enrolment: {
-            enrolled: boolean;
+        /** @description Somebody a course is shared with. */
+        CoursePerson: {
+            id: string;
+            handle: ((string | null) | null) | null;
+            displayName: ((string | null) | null) | null;
             /**
              * Format: date-time
-             * @description Present on a successful POST; omitted on DELETE.
+             * @description When the course was shared with them.
              */
-            enrolledAt?: string;
+            since: string;
+            completedLessons: number;
+            totalLessons: number;
+        };
+        /** @description The answer to leaving a course. */
+        Enrolment: {
+            enrolled: boolean;
         };
         /**
          * @description The state a lesson_progress row can be written with.
@@ -1534,7 +1486,7 @@ export interface components {
             kind: "lesson" | "exercise" | "quiz";
             state: components["schemas"]["CourseProgressLessonState"];
         };
-        /** @description One course the actor is actively enrolled in, with their progress through it. Archived lessons never count toward totalLessons / completedLessons. */
+        /** @description One course the actor can read, with their progress through it. Archived lessons never count toward totalLessons / completedLessons. */
         EnrolledCourse: {
             /** @description The course's globally-unique slug */
             slug: string;
@@ -1623,7 +1575,7 @@ export interface components {
         SubmissionDraftRequest: {
             annotations: components["schemas"]["SubmissionAnnotationInput"][];
         };
-        /** @description One annotation as stored and served back. Ids are server-assigned. `parentId` threads a reply to another annotation (design §9.4) — always null on a student's own annotations (Phase 8 writes only top-level ones), and set on a teacher's reply to a specific student comment during grading (Phase 9, POST .../grade). A teacher may also write a top-level annotation of their own (parentId null) to flag a line the student missed entirely. Threading is one level: a reply's OWN parentId is always null, because a reply to a reply is refused by the grade route rather than silently flattened. */
+        /** @description One annotation as stored and served back. Ids are server-assigned. `parentId` threads a reply to another annotation (design §9.4) — always null on a learner's own annotations (Phase 8 writes only top-level ones), and set on an owner's reply to a specific learner comment during grading (Phase 9, POST .../grade). The owner may also write a top-level annotation of their own (parentId null) to flag a line the learner missed entirely. Threading is one level: a reply's OWN parentId is always null, because a reply to a reply is refused by the grade route rather than silently flattened. */
         SubmissionAnnotation: {
             id: string;
             blockIndex: number;
@@ -1636,21 +1588,21 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        /** @description A teacher's score on one rubric criterion of a submission (design §9.4/§9.1, Task C). `criterion` matches a criterion `name` in the submission's own snapshot rubric block. Re-grading updates this row in place (`updatedAt` moves; `createdAt` stays put) rather than creating a second one — see db/migrations/0012_rubric_scores.sql for why re-grading is allowed at all. */
+        /** @description The owner's score on one rubric criterion of a submission (design §9.4/§9.1, Task C). `criterion` matches a criterion `name` in the submission's own snapshot rubric block. Re-grading updates this row in place (`updatedAt` moves; `createdAt` stays put) rather than creating a second one — see db/migrations/0012_rubric_scores.sql for why re-grading is allowed at all. */
         RubricScore: {
             id: string;
             criterion: string;
             points: number;
             max: number;
             track: ((string | null) | null) | null;
-            /** @description The teacher's user id. */
+            /** @description The grader's user id. */
             scoredBy: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
         };
-        /** @description One criterion's score, as a teacher submits it to POST .../grade. Neither `max` nor `track` is accepted here — both are read from the submission's own snapshot rubric block server-side (matched by `criterion` name), so a caller cannot inflate a criterion's ceiling, or record a score against a track the criterion does not itself declare, by simply asserting one. */
+        /** @description One criterion's score, as the owner submits it to POST .../grade. Neither `max` nor `track` is accepted here — both are read from the submission's own snapshot rubric block server-side (matched by `criterion` name), so a caller cannot inflate a criterion's ceiling, or record a score against a track the criterion does not itself declare, by simply asserting one. */
         GradeRubricScoreInput: {
             /** @description Must match a criterion name declared in the submission's snapshot rubric block. */
             criterion: string;
@@ -1658,7 +1610,7 @@ export interface components {
             points: number;
         };
         /**
-         * @description One annotation a teacher adds while grading (design §9.4: a reply to a specific student comment, or a top-level annotation flagging a line the student missed). Exactly one of two shapes:
+         * @description One annotation the owner adds while grading (design §9.4: a reply to a specific learner comment, or a top-level annotation flagging a line the learner missed). Exactly one of two shapes:
          *       - A REPLY: `parentId` set, referencing an existing TOP-LEVEL
          *         annotation on the same submission. Inherits that annotation's
          *         anchor (blockIndex/startLine/endLine) — do not send them on a
@@ -1666,7 +1618,7 @@ export interface components {
          *         never be anchored somewhere the comment it answers is not.
          *       - A TOP-LEVEL annotation: `parentId` omitted or null, and
          *         blockIndex/startLine/endLine required and validated against the
-         *         snapshot exactly as a student's own annotations are.
+         *         snapshot exactly as a learner's own annotations are.
          *     A reply to a reply is refused (400) — threading is one level.
          */
         GradeAnnotationInput: {
@@ -1677,12 +1629,12 @@ export interface components {
             body: string;
             track?: string;
         };
-        /** @description Scores criteria and adds annotations in one operation (Task C). `rubricScores`, when the exercise's snapshot declares a rubric block, MUST cover every declared criterion — a partial score set is refused (400) rather than silently leaving some criteria unscored. When there is no rubric block, `rubricScores` must be empty or omitted. `annotations` is always optional: a teacher may return a submission with scores only, replies only, both, or neither. */
+        /** @description Scores criteria and adds annotations in one operation (Task C). `rubricScores`, when the exercise's snapshot declares a rubric block, MUST cover every declared criterion — a partial score set is refused (400) rather than silently leaving some criteria unscored. When there is no rubric block, `rubricScores` must be empty or omitted. `annotations` is always optional: the owner may return a submission with scores only, replies only, both, or neither. */
         GradeRequest: {
             rubricScores?: components["schemas"]["GradeRubricScoreInput"][];
             annotations?: components["schemas"]["GradeAnnotationInput"][];
         };
-        /** @description An exercise submission (design §9.4). `snapshot` is the lesson's blocks AS PRESENTED when the submission was first saved or submitted, frozen for the submission's entire life — the reader renders from this, never from the live lesson, so editing the lesson afterward cannot change what a past submission shows. `annotations` anchor to this snapshot, not to the live lesson. `rubricScores` is empty until a teacher grades the submission (POST .../grade); a returned submission's rubricScores is exactly what the student sees as their feedback. */
+        /** @description An exercise submission (design §9.4). `snapshot` is the lesson's blocks AS PRESENTED when the submission was first saved or submitted, frozen for the submission's entire life — the reader renders from this, never from the live lesson, so editing the lesson afterward cannot change what a past submission shows. `annotations` anchor to this snapshot, not to the live lesson. `rubricScores` is empty until the owner grades the submission (POST .../grade); a returned submission's rubricScores is exactly what the learner sees as their feedback. */
         Submission: {
             id: string;
             lessonSlug: string;
@@ -1711,10 +1663,10 @@ export interface components {
             courseTitle: string;
             lessonSlug: string;
             lessonTitle: string;
-            /** @description The student's user id. */
+            /** @description The person's user id. */
             userId: string;
-            studentDisplayName: ((string | null) | null) | null;
-            studentHandle: ((string | null) | null) | null;
+            learnerDisplayName: ((string | null) | null) | null;
+            learnerHandle: ((string | null) | null) | null;
             /** Format: date-time */
             submittedAt: string;
         };
@@ -1737,19 +1689,14 @@ export interface components {
             /** @description The actor's handle, or null if unset. */
             handle?: ((string | null) | null) | null;
             /**
-             * @description Whether this account has a public learner profile at `/u/{handle}`. False for operator accounts: §5.1 gives them "no enrollments, no progress, no badges, and no public profile", and `/api/v1/profiles/{handle}` refuses them for the same reason.
-             *     Reported so a client can decide whether the account holder's own name is a link, rather than guessing and sending admins to a 404. Deliberately a fact and not a URL — `/u/{handle}` is the web app's routing, not this API's.
+             * @description Whether this account has a public profile at `/u/{handle}`: true once it has a username.
+             *     Reported so a client can decide whether the account holder's own name is a link, rather than guessing and sending them to a 404. Deliberately a fact and not a URL — `/u/{handle}` is the web app's routing, not this API's.
              */
             hasProfile?: boolean;
             /** @description The actor's effective IANA timezone — their stored value, or "UTC" when unset (design §15). */
             timezone: string;
             timezoneSource: components["schemas"]["TimezoneSource"];
-            /**
-             * @description The actor's remaining platform-invite budget (design §12), 0 for anyone who has never been granted one — which is everyone by default, "creating accounts is granted deliberately, not assumed". Read here rather than only on the invitations screen so a teacher can be told what they have before they start typing.
-             *
-             *     Computed AFTER the lazy expiry refund: this design has no job queue (§4, Postgres is the only stateful service), so an expired invitation's unit comes back when someone next reads the budget. Reading it is exactly when it matters.
-             */
-            inviteBudget: number;
+            role: components["schemas"]["Role"];
             /** @description Whether to offer the password form: true when this session began with the account's own password, false when it began at the identity provider (single sign-on) or there is no password. */
             canChangePassword: boolean;
         };
@@ -2016,24 +1963,23 @@ export interface components {
             /** @description True once the first account has claimed the instance. */
             bootstrapped: boolean;
         };
-        /** @description One half of the linked pair the bootstrap wizard creates */
-        SetupAccount: {
+        /** @description A new account, from the first-run page or from registering. */
+        AccountRequest: {
             /** @description Lower-cased before storage; unique across the instance. */
             email: string;
             /** @description The profile handle (`/u/<handle>`), 2-31 characters of a-z, 0-9, hyphen or underscore. User-chosen and deliberately NOT derived from the email local part (design §11). */
             handle: string;
-            /** @description At least 12 characters. Hashed with Argon2id (design §13) by the password-handling task; stored as NULL — meaning "no credential, cannot authenticate" — until that is wired in. */
+            /** @description At least 12 characters. Stored as an Argon2id hash (design §13). */
             password: string;
             /** @description Optional human name shown on the profile. */
             displayName?: string | null;
         };
-        /** @description The bootstrap wizard's submission (design §5.2) */
+        /** @description The first-run page's submission. */
         SetupRequest: {
             /** @description The one-time token printed to the container logs on boot. Only its SHA-256 is stored, and it is destroyed by a successful claim. */
             setupToken: string;
-            admin: components["schemas"]["SetupAccount"];
-            student: components["schemas"]["SetupAccount"];
-            /** @description An IANA time zone name applied to both accounts (design §15). */
+            admin: components["schemas"]["AccountRequest"];
+            /** @description The account's IANA time zone name (design §15). */
             timezone?: string | null;
         };
         /** @description An account created by the bootstrap */
@@ -2043,13 +1989,11 @@ export interface components {
             email: string;
             handle: string;
             displayName: string | null;
-            /** @description The roles granted at creation. Roles are a set, not a ladder, and `admin` is exclusive of the other two (design §5, §5.1). */
-            roles: ("student" | "teacher" | "admin")[];
+            role: components["schemas"]["Role"];
         };
-        /** @description The linked operator + student pair (design §5.2) */
+        /** @description The first account. */
         SetupResult: {
             admin: components["schemas"]["SetupAccountResult"];
-            student: components["schemas"]["SetupAccountResult"];
         };
         /** @description An email/password sign-in attempt (design §13). */
         LoginRequest: {
@@ -2059,15 +2003,14 @@ export interface components {
             /** @description Optional human label for this device/session (design §13: "one per device"). A fresh login with the same label supersedes that device's previous session. */
             deviceLabel?: string | null;
         };
-        /** @description The signed-in account, returned by login. Not the same shape as Me (design §15's learner profile) — this is the session's identity claim, roles included, and email/handle/displayName may be null exactly when the underlying users row has them unset. */
+        /** @description The signed-in account, returned by login. Not the same shape as Me (design §15's learner profile) — this is the session's identity, role included, and email/handle/displayName may be null exactly when the underlying users row has them unset. */
         AuthUser: {
             /** Format: uuid */
             id: string;
             email: ((string | null) | null) | null;
             handle: ((string | null) | null) | null;
             displayName: ((string | null) | null) | null;
-            /** @description The actor's current roles, re-read from the database at login time (design §5.1: admin is exclusive). */
-            roles: ("student" | "teacher" | "admin")[];
+            role: components["schemas"]["Role"];
         };
         /** @description Single sign-on as the login page needs to know it. */
         OidcConfig: {
@@ -2314,97 +2257,6 @@ export interface components {
             missingCourses: string[];
             awardCount: number;
         };
-        /**
-         * @description Design §12. A `platform` invite creates an account; a `course` invite grants access to exactly one course (and creates an account too when the address has none yet).
-         * @enum {string}
-         */
-        InviteKind: "platform" | "course";
-        /**
-         * @description Derived, not stored: an invite row carries `accepted_at`, `revoked_at` and `expires_at`, and this is what they add up to.
-         * @enum {string}
-         */
-        InviteStatus: "pending" | "accepted" | "revoked" | "expired";
-        /** @description One invitation as an admin or its issuer sees it. Never carries the token. */
-        Invite: {
-            /** Format: uuid */
-            id: string;
-            kind: components["schemas"]["InviteKind"];
-            status: components["schemas"]["InviteStatus"];
-            email: string;
-            courseSlug: string | null;
-            courseTitle: string | null;
-            /** Format: uuid */
-            issuedById: string | null;
-            /** @description Design §12's "listing every invite with ISSUER and status". Null only for an issuer whose account has since been deleted — the row survives it (`on delete set null`). */
-            issuedByHandle: string | null;
-            issuedByDisplayName: string | null;
-            budgetConsumed: boolean;
-            refunded: boolean;
-            createsAccount: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            /** Format: date-time */
-            acceptedAt: string | null;
-            /** Format: date-time */
-            revokedAt: string | null;
-        };
-        InviteCreateRequest: {
-            kind: components["schemas"]["InviteKind"];
-            /** @description Lower-cased before storage. The token is bound to it (§13). */
-            email: string;
-            /** @description Required for a course invite, and refused on a platform invite. */
-            courseSlug?: string | null;
-            /** @description Defaults to 14. */
-            expiresInDays?: number;
-        };
-        /** @description The issue response. `token` and `acceptPath` appear HERE AND NOWHERE ELSE — not in the invite list, not in the audit log — because only the SHA-256 is stored and there is no way to show them again. */
-        IssuedInvite: {
-            invite: components["schemas"]["Invite"];
-            token: string;
-            /** @description The relative link to hand to the invitee, e.g. `/invite/abc123`. */
-            acceptPath: string;
-            /** @description The issuer's platform-invite budget after this issue. */
-            remainingBudget: number;
-        };
-        RevokedInvite: {
-            invite: components["schemas"]["Invite"];
-            /** @description Whether a unit of budget went back to the issuer. */
-            refunded: boolean;
-        };
-        /** @description What the holder of a link is told before accepting it. */
-        InvitePreview: {
-            kind: components["schemas"]["InviteKind"];
-            email: string;
-            courseSlug: string | null;
-            courseTitle: string | null;
-            /** Format: date-time */
-            expiresAt: string;
-            /** @description True when accepting will register a new account (show the handle/password form); false when the address already has one (show "sign in as this address to accept"). */
-            needsAccount: boolean;
-            /** @description The continuation token, present ONLY on the request that spent the link (X-Invite-Token) and null when the caller presented a claim. It is what the accept step must present. Store it somewhere that is not a URL — the web app uses an httpOnly, path-scoped cookie — because keeping it in one is the problem the exchange exists to solve. */
-            claimToken?: string | null;
-        };
-        /** @description Exactly one credential is required. `claimToken` is what a browser flow presents: the link was already spent when it was opened, and the claim is what came back. `token` remains for a direct API client that never opened a preview — once a link has been opened its URL token is consumed and answers 410. */
-        InviteAcceptRequest: {
-            /** @description The raw token from the link. Dead once the link has been opened. */
-            token?: string | null;
-            /** @description The continuation token from InvitePreview.claimToken. Takes precedence when both are sent. */
-            claimToken?: string | null;
-            /** @description Required when the invitation registers an account. */
-            handle?: string | null;
-            /** @description At least 12 characters. Required when the invitation registers an account. */
-            password?: string | null;
-            displayName?: string | null;
-            /** @description An IANA time zone name (design §15). */
-            timezone?: string | null;
-        };
-        InviteAcceptResult: {
-            user: components["schemas"]["AuthUser"];
-            courseSlug: string | null;
-            enrolled: boolean;
-        };
         /** @description One append-only row of `audit_log` (design §12). */
         AuditEntry: {
             /** Format: uuid */
@@ -2421,27 +2273,47 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
         };
-        /** @description An account as the admin roster shows it (design §5, §12). */
-        AdminUser: {
-            /** Format: uuid */
+        /**
+         * @description A user makes and takes courses. An admin also looks after the server: accounts, sign-in, badges, the audit log.
+         * @enum {string}
+         */
+        Role: "user" | "admin";
+        /** @enum {string} */
+        AccountStatus: "active" | "waiting" | "off";
+        RegistrationState: {
+            open: boolean;
+        };
+        RegistrationResult: {
+            status: components["schemas"]["AccountStatus"];
+        };
+        Account: {
             id: string;
-            email: string | null;
-            handle: string | null;
-            displayName: string | null;
-            roles: string[];
-            inviteBudget: number;
+            /** @description The e-mail address they sign in with. */
+            login: string;
+            name?: string;
+            role: components["schemas"]["Role"];
+            status: components["schemas"]["AccountStatus"];
+            /** @description Single sign-on made the account and sets its role. */
+            sso: boolean;
             /** Format: date-time */
-            createdAt: string;
+            created_at: string;
         };
-        RoleAssignRequest: {
-            /** @enum {string} */
-            role: "student" | "teacher" | "admin";
-            /** @description True to grant, false to revoke. */
-            granted: boolean;
+        AccountsOverview: {
+            /** @description The account that asks. */
+            me: string;
+            /** @description Whether an admin lets people register. */
+            open: boolean;
+            /** @description Single sign-on is on, so nobody can register whatever `open` says. */
+            sso: boolean;
+            accounts: components["schemas"]["Account"][];
+            waiting: number;
         };
-        InviteBudgetRequest: {
-            /** @description The absolute new budget, not a delta. */
-            budget: number;
+        AccountChange: {
+            role?: components["schemas"]["Role"];
+            status?: components["schemas"]["AccountStatus"];
+        };
+        AccountsError: {
+            error: string;
         };
     };
     responses: never;
@@ -2514,11 +2386,100 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The password is right, but the account waits for an admin to accept it, or an admin turned it off. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Too many login attempts for this IP or account. `Retry-After` carries the number of seconds until the next attempt may proceed. */
             429: {
                 headers: {
                     /** @description Seconds until the caller may try again. */
                     "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether registering is possible now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationState"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountRequest"];
+            };
+        };
+        responses: {
+            /** @description The account waits for an admin. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationResult"];
+                };
+            };
+            /** @description A missing or malformed field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody can register now, or somebody is signed in already. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The e-mail address or the username is taken. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many attempts from this address. */
+            429: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -2539,7 +2500,7 @@ export interface operations {
                 "application/json": {
                     /** @description Verified before anything changes. */
                     currentPassword: string;
-                    /** @description Same bounds the bootstrap and invite flows enforce. */
+                    /** @description Same bounds the first-run page and registering enforce. */
                     newPassword: string;
                 };
             };
@@ -2746,6 +2707,15 @@ export interface operations {
                     "application/json": components["schemas"]["CourseSummary"][];
                 };
             };
+            /** @description Nobody is signed in. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listManageableCourses: {
@@ -2757,7 +2727,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Courses this actor may manage, alphabetically by title */
+            /** @description Courses, by title */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2766,8 +2736,8 @@ export interface operations {
                     "application/json": components["schemas"]["CourseManageSummary"][];
                 };
             };
-            /** @description This actor holds no manage power over any course */
-            404: {
+            /** @description Nobody is signed in. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2782,14 +2752,13 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The course slug */
                 courseSlug: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Course found */
+            /** @description The course */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2798,7 +2767,16 @@ export interface operations {
                     "application/json": components["schemas"]["CourseDetail"];
                 };
             };
-            /** @description Course not found */
+            /** @description Nobody is signed in. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such course, or it is not shared with the actor. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2809,32 +2787,31 @@ export interface operations {
             };
         };
     };
-    patchCourse: {
+    transferCourse: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The course slug */
                 courseSlug: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CoursePatchRequest"];
+                "application/json": components["schemas"]["CourseTransferRequest"];
             };
         };
         responses: {
-            /** @description Updated */
+            /** @description The new owner */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CourseManage"];
+                    "application/json": components["schemas"]["CourseOwner"];
                 };
             };
-            /** @description Neither field was provided, or a field's value is invalid */
+            /** @description `owner` is missing. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2843,7 +2820,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The actor may not make this change */
+            /** @description The course is not theirs to give. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2852,7 +2829,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Course not found — also returned for a hidden course the actor cannot discover, rather than 403 (design §12: a 403 would confirm the course exists). */
+            /** @description No such course for this actor, or no such user. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2863,28 +2840,36 @@ export interface operations {
             };
         };
     };
-    getCourseManage: {
+    listCoursePeople: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The course slug */
                 courseSlug: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Course settings */
+            /** @description The people */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CourseManage"];
+                    "application/json": components["schemas"]["CoursePerson"][];
                 };
             };
-            /** @description Not found, or not visible to this actor as a manager */
+            /** @description Only the owner sees this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such course, or it is not shared with the actor. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2895,19 +2880,112 @@ export interface operations {
             };
         };
     };
-    createEnrolment: {
+    shareCourse: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The course slug */
+                courseSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseShareRequest"];
+            };
+        };
+        responses: {
+            /** @description The people, with the new one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoursePerson"][];
+                };
+            };
+            /** @description `username` is missing, or is the owner's own. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only the owner shares a course. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such course for this actor, or no such user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unshareCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseSlug: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The people who are left */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoursePerson"][];
+                };
+            };
+            /** @description Only the owner decides this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such course for this actor. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    leaveCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
                 courseSlug: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Enrolled */
+            /** @description The course is no longer in their list */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2916,7 +2994,7 @@ export interface operations {
                     "application/json": components["schemas"]["Enrolment"];
                 };
             };
-            /** @description Refused — not eligible (wrong visibility, or an admin, who can never enrol) */
+            /** @description Nobody is signed in, or the course is the actor's own. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2925,48 +3003,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Course not found, or hidden and undiscoverable to this actor */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    deleteEnrolment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The course slug */
-                courseSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Not enrolled (either just withdrawn, or already wasn't) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Enrolment"];
-                };
-            };
-            /** @description Refused — the actor holds no course:leave cell (anonymous, teacher or admin) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Course not found, or hidden and undiscoverable to this actor */
+            /** @description No such course, or it is not shared with the actor. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3159,7 +3196,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description No session, the policy denied this request, or the student is not actively enrolled in the course */
+            /** @description No session, the policy denied this request, or the actor is not taking the course */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3211,7 +3248,7 @@ export interface operations {
                     "application/json": components["schemas"]["Submission"];
                 };
             };
-            /** @description No session, the policy denied this request, or the student is not actively enrolled in the course */
+            /** @description No session, the policy denied this request, or the actor is not taking the course */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3247,14 +3284,14 @@ export interface operations {
             path: {
                 courseSlug: string;
                 lessonSlug: string;
-                /** @description The student's user id. */
+                /** @description The person's user id. */
                 userId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The student's submission */
+            /** @description The person's submission */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3263,7 +3300,7 @@ export interface operations {
                     "application/json": components["schemas"]["Submission"];
                 };
             };
-            /** @description The policy denied this request (no session, or a teacher acting on a course they do not own) */
+            /** @description The policy denied this request (no session, or the course is not the actor's) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3272,7 +3309,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Course not found, lesson not found, or this student has no submission for it */
+            /** @description Course not found, lesson not found, or this person has no submission for it */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3299,7 +3336,7 @@ export interface operations {
             path: {
                 courseSlug: string;
                 lessonSlug: string;
-                /** @description The student's user id. */
+                /** @description The person's user id. */
                 userId: string;
             };
             cookie?: never;
@@ -3328,7 +3365,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The policy denied this request (no session, or a teacher acting on a course they do not own) */
+            /** @description The policy denied this request (no session, or the course is not the actor's) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3337,7 +3374,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Course not found, lesson not found, or this student has no submission for it */
+            /** @description Course not found, lesson not found, or this person has no submission for it */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3375,7 +3412,7 @@ export interface operations {
                     "application/json": components["schemas"]["GradingQueueItem"][];
                 };
             };
-            /** @description The policy denied this request (e.g. no session, or not a teacher) */
+            /** @description The policy denied this request (no session) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3535,6 +3572,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The actor is the only admin. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     putMyAvatar: {
@@ -3570,7 +3616,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The actor may not set an avatar. Anonymous callers, and operator accounts, which have no learner profile (§5.1). */
+            /** @description Nobody is signed in. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3731,7 +3777,7 @@ export interface operations {
                     "application/json": components["schemas"]["BadgeProgress"][];
                 };
             };
-            /** @description The actor may not read a learner's badges (design §5.1 — admin is exclusive) */
+            /** @description Nobody is signed in. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3760,7 +3806,7 @@ export interface operations {
                     "application/json": components["schemas"]["DegreeProgress"][];
                 };
             };
-            /** @description The actor may not read a learner's degrees (design §5.1 — admin is exclusive) */
+            /** @description Nobody is signed in. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3780,7 +3826,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The actor's active enrollments, ordered by course title */
+            /** @description The courses, by title */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3789,7 +3835,7 @@ export interface operations {
                     "application/json": components["schemas"]["EnrolledCourse"][];
                 };
             };
-            /** @description The actor may not read a learner's own progress (design §5.1 — admin is exclusive) */
+            /** @description Nobody is signed in. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3867,6 +3913,15 @@ export interface operations {
             };
             /** @description The actor is not permitted to import content repos */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The actor has another import running. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4184,7 +4239,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProfileSettings"];
                 };
             };
-            /** @description The actor may not read here — an anonymous or stale-cookie caller (refused as if anonymous), or an account with no learner profile, such as an operator or teacher-only one (design §5, §5.1). */
+            /** @description The actor may not read here — an anonymous or stale-cookie caller (refused as if anonymous), or an account without a username. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4242,7 +4297,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The student-chosen handle (never derived from an email, §11). */
+                /** @description The self-chosen handle (never derived from an email, §11). */
                 handle: string;
             };
             cookie?: never;
@@ -4258,7 +4313,7 @@ export interface operations {
                     "application/json": components["schemas"]["Profile"];
                 };
             };
-            /** @description No such handle, or the account has no learner profile (§5.1: operator accounts have none). */
+            /** @description No such handle. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4311,7 +4366,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The instance is claimed; the operator + student pair exists */
+            /** @description The instance is claimed; the first admin exists */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4320,7 +4375,7 @@ export interface operations {
                     "application/json": components["schemas"]["SetupResult"];
                 };
             };
-            /** @description The request body is malformed — bad email, non-URL-safe or reserved handle, short password, invalid timezone, or the two accounts sharing an email or handle. The claim is untouched. */
+            /** @description The request body is malformed — bad email, non-URL-safe or reserved handle, short password, or invalid timezone. The claim is untouched. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4358,239 +4413,11 @@ export interface operations {
             };
         };
     };
-    listInvites: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The invitations this actor may see */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Invite"][];
-                };
-            };
-            /** @description The actor may not list invitations */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    createInvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InviteCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description The invitation was issued */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IssuedInvite"];
-                };
-            };
-            /** @description Malformed body — bad email, unknown kind, or a TTL outside 1..90 days */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Refused by the policy: a teacher inviting to a course they do not own, or issuing an account-creating invite with an exhausted budget. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description No such course */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description A platform invite for an address that already has an account */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    revokeInvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                inviteId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The invitation is revoked */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RevokedInvite"];
-                };
-            };
-            /** @description The actor may not revoke invitations */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Already accepted, already revoked, or not this actor's to revoke */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    previewInvite: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The token from the invite link. Presenting it SPENDS the link: the invitation is marked consumed and a short-lived `claimToken` comes back in the response body. A second request with the same token answers 410.
-                 *     A HEADER and not a query parameter on purpose: Fastify logs `req.url` on every request, so a token in the query string was written to the container log in plaintext — and the reverse proxy's access log records the URI too. Headers are in neither.
-                 */
-                "X-Invite-Token"?: string;
-                /** @description The continuation token issued when the link was spent. Reads the same invitation again without consuming anything, which is what makes a page reload — and the "sign in as this address, then come back" path — work. Exactly one of these two headers is required. */
-                "X-Invite-Claim"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The invitation */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvitePreview"];
-                };
-            };
-            /** @description No token supplied */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unknown, expired, revoked, or already accepted — one answer for all four */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    acceptInvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InviteAcceptRequest"];
-            };
-        };
-        responses: {
-            /** @description The invitation is accepted */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InviteAcceptResult"];
-                };
-            };
-            /** @description Malformed body, or credentials missing on an invitation that registers an account */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The handle is taken, or this address already has an account and is not the one signed in */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unknown, expired, revoked, or already accepted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     listAuditLog: {
         parameters: {
             query?: {
                 limit?: number;
-                /** @description Exact action string to filter by, e.g. `invite.issued`. */
+                /** @description Exact action string to filter by, e.g. `course.shared`. */
                 action?: string;
             };
             header?: never;
@@ -4619,27 +4446,25 @@ export interface operations {
             };
         };
     };
-    listAdminUsers: {
+    listAccounts: {
         parameters: {
-            query?: {
-                limit?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Accounts, newest first */
+            /** @description The accounts */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminUser"][];
+                    "application/json": components["schemas"]["AccountsOverview"];
                 };
             };
-            /** @description The actor may not list accounts */
+            /** @description Not an admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4650,40 +4475,38 @@ export interface operations {
             };
         };
     };
-    assignRole: {
+    setRegistration: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                userId: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RoleAssignRequest"];
+                "application/json": components["schemas"]["RegistrationState"];
             };
         };
         responses: {
-            /** @description The account's roles after the change */
+            /** @description The accounts and the new state */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminUser"];
+                    "application/json": components["schemas"]["AccountsOverview"];
                 };
             };
-            /** @description Unknown role, or a malformed body */
+            /** @description `open` is missing. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["AccountsError"];
                 };
             };
-            /** @description The actor may not assign roles */
+            /** @description Not an admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4692,8 +4515,28 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description No such account */
-            404: {
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an admin. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4701,51 +4544,60 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The grant would make an account both an operator and a learner (design §5.1: admin is exclusive), or the revoke would leave no admin at all. Refused either way, audited either way. */
+            /** @description No such account. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountsError"];
+                };
+            };
+            /** @description Refused: the actor's own account. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["AccountsError"];
                 };
             };
         };
     };
-    grantInviteBudget: {
+    changeAccount: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                userId: string;
+                accountId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InviteBudgetRequest"];
+                "application/json": components["schemas"]["AccountChange"];
             };
         };
         responses: {
-            /** @description The account, with its new budget */
+            /** @description The account after the change */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminUser"];
+                    "application/json": components["schemas"]["Account"];
                 };
             };
-            /** @description The budget is not an integer in 0..1000 */
+            /** @description An unknown role or status. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["AccountsError"];
                 };
             };
-            /** @description The actor may not grant invite budgets */
+            /** @description Not an admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4754,13 +4606,22 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description No such account */
+            /** @description No such account. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["AccountsError"];
+                };
+            };
+            /** @description Refused: the actor's own account, or a role that single sign-on decides. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountsError"];
                 };
             };
         };

@@ -21,13 +21,13 @@ export default function CourseList({ courses }: { courses: readonly CoursePlan[]
       <div className="sectionhead">
         <h2 id="your-courses-heading">Your courses</h2>
         <Link className="dl-btn on-ground" to="/">
-          Browse catalog
+          All courses
         </Link>
       </div>
       {courses.length === 0 ? (
         <div className="dl-card">
           <Empty icon="cards" title="No courses yet">
-            Pick one in the catalog. Every course says what it covers before you join.
+            Import one, or ask somebody to share theirs with your username.
           </Empty>
         </div>
       ) : (

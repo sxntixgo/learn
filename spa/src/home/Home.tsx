@@ -226,7 +226,7 @@ async function planEnrolled(enrolled: EnrolledCourse[]): Promise<CoursePlan[]> {
  * ONE UNREADABLE COURSE MUST NOT TAKE HOME DOWN.
  *
  * `/me/courses` lists an enrolment; `/courses/{slug}` can still refuse it —
- * a course made `hidden` after enrolment 404s for a student (design §12),
+ * a course that stopped being shared between the two requests answers 404,
  * and `can()` answers 403 rather than 404 wherever "may not ask" is the
  * truer answer. Either would otherwise propagate through
  * `withAuthRedirect`, which reads a 403 as "this page is not for you" and

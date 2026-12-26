@@ -14,6 +14,7 @@ import (
 
 	"github.com/sxntixgo/learn/api-go/internal/content"
 	"github.com/sxntixgo/learn/api-go/internal/migrate"
+	"github.com/sxntixgo/learn/api-go/internal/policy"
 )
 
 // The whole way in: course directories on disk, `learn-api import`, and the
@@ -247,4 +248,71 @@ func TestImportCommandAsksForWhatItNeeds(t *testing.T) {
 			t.Errorf("%v: exit %d, %q", c.args, code, out.String())
 		}
 	}
+}
+
+// Anybody may import: a new course is theirs, and nobody changes a course, a
+// degree or a badge of somebody else's by choosing the same name.
+func TestImportBelongsToWhoeverDidIt(t *testing.T) {
+	l := newLibrary(t)
+	ctx := context.Background()
+	person := func(handle, role string) *policy.Actor {
+		by := &policy.Actor{Role: role}
+		if err := l.conn.QueryRow(ctx, "insert into users (email, handle, role) values ($1 || '@example.com', $1, $2) returning id", handle, role).Scan(&by.ID); err != nil {
+			t.Fatal(err)
+		}
+		return by
+	}
+	repo := func(url string) *string {
+		id, err := content.UpsertContentRepo(ctx, l.conn, url, "main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &id
+	}
+	load := func(by *policy.Actor, repo *string) error {
+		t.Helper()
+		course, err := content.LoadCourse(l.dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = content.ImportCourse(ctx, l.conn, course, content.ImportOptions{RepoID: repo, By: by})
+		return err
+	}
+	refused := func(what string, err error, says string) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("%s: %v, want a refusal with %q", what, err, says)
+		}
+	}
+	ann, bob, admin := person("ann", "user"), person("bob", "user"), person("ada", "admin")
+	anns, bobs := repo("https://git.example/ann"), repo("https://git.example/bob")
+
+	l.knots()
+	if err := load(ann, anns); err != nil {
+		t.Fatal(err)
+	}
+	owner := "select u.handle from courses c join users u on u.id = c.owner_id where c.slug = $1"
+	l.want("the owner", l.one(owner, "knots"), "ann")
+	l.want("who ran it", l.one("select u.handle from import_runs r join users u on u.id = r.started_by"), "ann")
+	if err := load(ann, anns); err != nil {
+		t.Errorf("the owner updates it: %v", err)
+	}
+	refused("somebody else's course", load(bob, bobs), "not yours")
+	refused("somebody else's course, as an admin", load(admin, bobs), "not yours")
+
+	other := strings.Replace(manifest, "slug: knots", "slug: ropes", 1)
+	l.write("course.yaml", other)
+	refused("somebody else's degree", load(bob, bobs), `degree "sailor"`)
+	l.write("course.yaml", strings.Replace(other, "slug: sailor", "slug: rigger", 1))
+	refused("somebody else's badge", load(bob, bobs), `badge "first-knot"`)
+	l.want("bob's courses", l.one("select count(*) from courses where slug = 'ropes'"), "0")
+
+	// One nobody owns, from the command line, is an admin's to take up.
+	l.write("course.yaml", strings.NewReplacer("slug: knots", "slug: old", "slug: sailor", "slug: old-degree", "slug: first-knot", "slug: old-badge").Replace(manifest))
+	l.mustLoad()
+	refused("a course nobody owns", load(bob, bobs), "not yours")
+	if err := load(admin, bobs); err != nil {
+		t.Errorf("an admin updates a course nobody owns: %v", err)
+	}
+	l.want("its owner", l.one("select count(*) from courses where slug = 'old' and owner_id is null"), "1")
 }

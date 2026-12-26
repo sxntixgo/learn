@@ -28,7 +28,7 @@ export class AuthRequiredError extends Error {
  *
  * A SUBCLASS of AuthRequiredError, deliberately. A dozen call sites in api.ts
  * ask "may this actor do X?" by catching AuthRequiredError and returning
- * false — `canGrade`, `hasInvites`, and friends — and every one of them means
+ * false — `fetchMyCourses` for one — and every one of them means
  * "the API refused on authorization grounds", which is as true of a 403 as of
  * a 401. Subclassing keeps all of them correct without a single edit.
  *
@@ -55,10 +55,9 @@ export type FetchOutcome = 'ok' | 'auth-required' | 'forbidden' | 'not-found' | 
  *   - 2xx is `ok`.
  *   - 401 is `auth-required` — there is no session. Sign in.
  *   - 403 is `forbidden` — there IS a session and it does not reach this
- *     resource. These were one outcome until an admin account signed in and
- *     hit the catalog: `course:list` is a student-only power (§5.1), the
- *     catalog 403'd, the UI sent them to /login, /login saw a valid session
- *     and sent them back, forever. Signing in again cannot fix a 403, so the
+ *     resource. These were one outcome once: a 403 sent somebody who was
+ *     signed in to /login, which saw a valid session and sent them back,
+ *     forever. Signing in again cannot fix a 403, so the
  *     two cannot share a remedy.
  *   - 404 is `not-found` — callers turn this into `notFound()`, exactly as
  *     `fetchCourse` already did before this fix.

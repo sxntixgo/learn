@@ -83,11 +83,11 @@ describe('GET /api/v1/me/export', () => {
       'bio',
       'timezone',
       'createdAt',
-      'roles',
+      'role',
     ]);
     // The dump is keyed by the internal id — it must match the caller exactly.
     expect(profile).toMatchObject({ id: user.id, handle: user.handle, email: user.email });
-    expect(Array.isArray(profile.roles)).toBe(true);
+    expect(profile.role).toBe('user');
 
     // Every collection half of the export is an array; this seeded user has
     // exactly one enrolment and at least one progress row.

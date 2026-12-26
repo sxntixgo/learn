@@ -263,8 +263,8 @@ func FactsNeededFor(criteria []*Criterion) map[FactKey]bool {
 // TRIGGER_AFFECTS: the matrix design §9.3 asks for — a write only evaluates
 // what it could actually have moved. exercise_submitted deliberately lacks
 // track_score (rubric points arrive at grading, not submission) and
-// submission_graded lacks streak_days (a teacher's queue must not land a
-// badge in a student's lap). An absent trigger evaluates nothing: safe.
+// submission_graded lacks streak_days (an owner's queue must not land a
+// badge in a learner's lap). An absent trigger evaluates nothing: safe.
 var triggerAffectsMap = map[Trigger][]CriterionType{
 	TriggerLessonCompleted: {
 		TypeLessonsCompleted, TypeCourseCompleted, TypeCoursesCompleted,

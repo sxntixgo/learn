@@ -29,8 +29,7 @@ export async function withAuthRedirect<T>(path: string, loader: () => Promise<T>
     //
     // A 403 means the account is signed in and this page is not for it.
     // Sending it to /login was an infinite redirect — /login sees a valid
-    // session and bounces straight back. An admin signing in and landing on
-    // the catalog hit exactly that: `course:list` is student-only (§5.1).
+    // session and bounces straight back.
     if (err instanceof ForbiddenError) {
       // THE STATUS ALONE CANNOT DECIDE THIS. The API answers 403 for an
       // anonymous caller as well as for a signed-in one with the wrong role

@@ -25,7 +25,6 @@ export interface E2eFixtureAccount {
 
 /** The shape of e2e/fixtures.json. Mirrored by api-go/internal/e2eseed. */
 export interface E2eFixturesFile {
-  inviteTtlDays: number;
   course: {
     slug: string;
     title: string;
@@ -39,11 +38,9 @@ export interface E2eFixturesFile {
   degree: { slug: string; title: string; description: string };
   issuer: { email: string; handle: string; displayName: string };
   adminPassword: string;
-  inviteEmail: string;
-  a11yInviteEmail: string;
-  burnInviteEmail: string;
+  registerUser: E2eFixtureAccount;
   viewportUser: E2eFixtureAccount;
-  teacherUser: E2eFixtureAccount;
+  ownerUser: E2eFixtureAccount;
   exerciseModule: { key: string; title: string };
   exerciseLessonKey: string;
   deletableUser: E2eFixtureAccount;
@@ -63,76 +60,57 @@ export interface E2eFixturesFile {
  * What one seed run produced, written to e2e/.fixtures.json by the seeder
  * (`learn-api e2e-seed`) and read back by every spec. The static identifiers
  * above say WHICH fixtures exist; this says what THIS database handed out —
- * fresh invite tokens, generated slugs, ids.
+ * generated slugs, ids.
  */
 export interface E2eFixtures {
   courseSlug: string;
   lessonSlug: string;
-  /** admin-courses.spec.ts: a hidden, unowned course — see E2E_UNOWNED_COURSE_SLUG. */
+  /** admin-courses.spec.ts: a course without an owner — see E2E_UNOWNED_COURSE_SLUG. */
   unownedCourseSlug: string;
-  invite: {
-    email: string;
-    /** Plaintext, valid exactly once per seed run — see issueFreshPlatformInvite in api-go/internal/e2eseed. */
-    token: string;
-    acceptPath: string;
-  };
-  /** Phase 15 task 3: sign in with these rather than consuming `invite`. */
+  /** Somebody the course is shared with, for every spec that only reads. */
   viewportUser: {
     email: string;
     password: string;
   };
-  /** Phase 15 task 4: sign in as the admin who issued `invite`, to reach /admin/* and /invites. */
+  /** An admin, to reach /admin/* and /settings/users. */
   adminUser: {
     email: string;
     password: string;
   };
-  /** Phase 15 task 4: sign in as the teacher who owns `courseSlug`, to reach /grading and /invites. */
-  teacherUser: {
+  /** Who owns `courseSlug`, to grade in it and share it. */
+  ownerUser: {
     email: string;
     password: string;
   };
-  /** Phase 15 task 4: a live, never-consumed invite distinct from `invite` — see FIXTURES.a11yInviteEmail. */
-  a11yInvite: {
-    acceptPath: string;
-  };
-  /**
-   * Phase 17: the invite link invite-link.spec.ts spends. Single-use by
-   * design, so nothing else may touch it.
-   */
-  burnInvite: {
-    email: string;
-    token: string;
-    acceptPath: string;
-  };
-  /** Phase 15 task 4: the grading view — a real submitted exercise, owned by `teacherUser`, submitted by `viewportUser`. */
+  /** Phase 15 task 4: the grading view — a real submitted exercise, owned by `ownerUser`, submitted by `viewportUser`. */
   exerciseSubmission: {
     courseSlug: string;
     lessonSlug: string;
-    studentUserId: string;
+    learnerUserId: string;
   };
-  /** A student whose password the password spec changes. Nothing else may sign in as it. */
+  /** Somebody whose password the password spec changes. Nothing else may sign in as it. */
   passwordUser: { email: string; password: string; handle: string };
-  /** An ADMIN whose password the password spec changes — the role the bug was reported for. */
+  /** An admin whose password the password spec changes. */
   passwordAdmin: { email: string; password: string; handle: string };
-  /** A student nothing else signs in as, so the refresh spec's token family is undisturbed. */
+  /** Somebody nothing else signs in as, so the refresh spec's token family is undisturbed. */
   sessionUser: {
     email: string;
     password: string;
     handle: string;
   };
-  /** A student enrolled but with nothing completed, for the stale-dashboard spec. */
+  /** Somebody enrolled but with nothing completed, for the stale-dashboard spec. */
   feedUser: {
     email: string;
     password: string;
     handle: string;
   };
-  /** A student enrolled, with one activity event and nothing finished, for the Home spec. */
+  /** Somebody enrolled, with one activity event and nothing finished, for the Home spec. */
   homeUser: {
     email: string;
     password: string;
     handle: string;
   };
-  /** Phase 12 (§11.1): a student dedicated to the avatar spec's mutations. */
+  /** Phase 12 (§11.1): somebody dedicated to the avatar spec's mutations. */
   avatarUser: {
     email: string;
     password: string;
@@ -155,71 +133,33 @@ export const FIXTURES = JSON.parse(
 const f = FIXTURES;
 
 export const E2E_COURSE_SLUG = f.course.slug;
-/** Phase 3 (catalog.spec.ts): the one tag the seeded course carries. */
+/** Phase 3 (courses.spec.ts): the one tag the seeded course carries. */
 export const E2E_COURSE_TAG = f.course.tag;
 
-/**
- * The admin course-management spec's fixture: a course exactly as a fresh
- * import leaves it — `visibility` at its column default 'hidden' (migration
- * 0008) and `owner_id` at its default null (migration 0007) — because
- * nothing else in the seed produces that combination. The seeders'
- * course/lesson step deliberately forces E2E_COURSE_SLUG to 'open' so the
- * catalog spec can see it, and gives it a teacher owner; this is the one
- * course meant to stay hidden and unowned between runs, which is the whole
- * state admin-courses.spec.ts exists to publish out of.
- */
+/** A course nobody owns, as an import on the command line leaves it, for admin-courses.spec.ts. */
 export const E2E_UNOWNED_COURSE_SLUG = f.unownedCourse.slug;
 
-/** The address that issues the fixture invites; also the harness's admin session (see E2E_ADMIN_PASSWORD). */
+/** The admin of the harness (see E2E_ADMIN_PASSWORD). */
 export const E2E_ISSUER_EMAIL = f.issuer.email;
-/**
- * Phase 15 task 4 (accessibility pass): the issuer account already exists
- * as an admin purely to issue the platform invites. Giving it a password too
- * means the suite can sign in as an admin to reach /admin/* and the admin
- * half of /invites without inventing a second admin identity — there is
- * nothing role-specific left to model once it can log in, it already carries
- * the 'admin' row.
- */
 export const E2E_ADMIN_PASSWORD = f.adminPassword;
 
-/** The address Phase 15 task 2's "register via invite" journey registers as. */
-export const E2E_INVITE_EMAIL = f.inviteEmail;
+/** Who registers in core-journeys.spec.ts. The seeder deletes the account a run before left. */
+export const E2E_REGISTER = f.registerUser;
 
-/**
- * Phase 15 task 3 (viewport specs): an already-registered account with a
- * known password, distinct from E2E_INVITE_EMAIL.
- *
- * The invite above is single-use (invites are single-use by design, §13)
- * and task 2's core-journeys spec is the one thing allowed to consume it —
- * two specs racing to accept the same token would mean whichever runs
- * second gets a 410 and no session. Viewport specs need a session too (the
- * heatmap and feed are behind auth, design §10/§13) but have no need to
- * exercise registration itself — that is task 2's job — so this fixture
- * skips straight to a signed-in state via the login form instead of
- * spending the invite.
- */
+/** Somebody the course is shared with. Specs that only read sign in as them. */
 export const E2E_VIEWPORT_EMAIL = f.viewportUser.email;
 export const E2E_VIEWPORT_HANDLE = f.viewportUser.handle;
 export const E2E_VIEWPORT_PASSWORD = f.viewportUser.password;
 
-/**
- * Phase 15 task 4: an already-registered teacher, same idiom as
- * E2E_VIEWPORT_* — signs in through the login form, never through an
- * invite. The seeders make it the owner of E2E_COURSE_SLUG so task 4 can
- * reach /grading and the teacher half of /invites, and so the course page's
- * owner-only controls have a real owner session to render for. Course READ
- * access is unconditional on ownership for 'open' visibility
- * (api-go/internal/policy/can.go) — handing this course an owner cannot change what
- * task 2/3's specs already see as an anonymous/student viewer.
- */
-export const E2E_TEACHER_EMAIL = f.teacherUser.email;
-export const E2E_TEACHER_HANDLE = f.teacherUser.handle;
-export const E2E_TEACHER_PASSWORD = f.teacherUser.password;
+/** Who owns E2E_COURSE_SLUG. */
+export const E2E_OWNER_EMAIL = f.ownerUser.email;
+export const E2E_OWNER_HANDLE = f.ownerUser.handle;
+export const E2E_OWNER_PASSWORD = f.ownerUser.password;
 
 /**
  * A disposable account, seeded ONLY so the account-deletion e2e spec has
  * something real to actually delete. Every other fixture user (`viewportUser`,
- * `teacherUser`, the issuer) is depended on by other specs — viewport.spec.ts
+ * `ownerUser`, the admin) is depended on by other specs — viewport.spec.ts
  * and a11y.spec.ts both sign in as `viewportUser`, for instance — so deleting
  * one of those mid-suite would break every spec that runs after it in the
  * same worker. This account has no such dependents: nothing else in e2e/ ever
@@ -237,7 +177,7 @@ export const E2E_DELETABLE_HANDLE = f.deletableUser.handle;
 export const E2E_DELETABLE_PASSWORD = f.deletableUser.password;
 
 /**
- * Phase 12 (§11.1): a student who exists only to have their avatar changed.
+ * Phase 12 (§11.1): somebody who exists only to have their avatar changed.
  *
  * A DEDICATED account rather than reusing `viewportUser`, for the same
  * reason `deletableUser` is one: the avatar spec MUTATES the account it signs
@@ -276,7 +216,7 @@ export const E2E_PASSWORD_ADMIN_HANDLE = f.passwordAdmin.handle;
 export const E2E_PASSWORD_ADMIN_PASSWORD = f.passwordAdmin.password;
 
 /**
- * A student whose SESSION is the subject, for the refresh spec.
+ * Somebody whose SESSION is the subject, for the refresh spec.
  *
  * Dedicated for a reason specific to auth: `login` calls
  * `revokeDeviceSessions` (api-go/internal/auth) to kill the same device's
@@ -291,7 +231,7 @@ export const E2E_SESSION_HANDLE = f.sessionUser.handle;
 export const E2E_SESSION_PASSWORD = f.sessionUser.password;
 
 /**
- * A student who has read nothing yet, for the stale-dashboard spec.
+ * Somebody who has read nothing yet, for the stale-dashboard spec.
  *
  * Dedicated and RESET every run for one reason: the spec's whole subject is
  * what the dashboard shows immediately after a lesson is completed for the

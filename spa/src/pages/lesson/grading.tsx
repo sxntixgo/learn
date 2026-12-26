@@ -10,26 +10,26 @@ import { NO_BLOCKS, useHighlightedCodeBlocks } from './use-highlighted';
 import { PageHead } from '../../daylight/Shell';
 
 /*
- * The grading view (design §9.4). Everything a teacher needs to grade one
- * student's submission: the frozen SNAPSHOT rendered through the same
- * AnnotatableCode the student used (read-only plus grading affordances —
+ * The grading view (design §9.4). Everything a grader needs to grade one
+ * learner's submission: the frozen SNAPSHOT rendered through the same
+ * AnnotatableCode the learner used (read-only plus grading affordances —
  * "reuse AnnotatableCode in read-only mode, do not write a second
  * renderer"), the rubric form, and the deliberate "return" control.
  *
  * Ported from web/.../submissions/[userId]/page.tsx. Ownership is enforced by
  * the API (`submission:grade`, OWN_COURSE) — `fetchSubmissionForGrading` is
- * routed through `apiFetch`, so a teacher who does not own this course gets
+ * routed through `apiFetch`, so a grader who does not own this course gets
  * the API's 403, which becomes `AuthRequiredError` here and redirects to
  * sign-in via `withAuthRedirect`, the same treatment every other
  * ownership-gated page in this app gives a 403 (design §12's
- * course-visibility pages, /admin/imports, /grading).
+ * course pages, /grading).
  *
- * `student`/`courseTitle`/`lessonTitle` search params are a display nicety
+ * `learner`/`courseTitle`/`lessonTitle` search params are a display nicety
  * carried over from the /grading queue's own link (the API has no "look up a
  * user's display name" endpoint) — entirely cosmetic; every access decision
  * is still the API's, not this page's. web read them off its server-
  * component `searchParams` prop; here they are read at render time with
- * useSearchParams (the catalog page's idiom), so they never enter the
+ * useSearchParams (the course list's idiom), so they never enter the
  * loader's fetches.
  */
 
@@ -70,10 +70,10 @@ export default function GradingViewPage() {
   }
   const { timezone, submission } = data;
 
-  const student = searchParams.get('student');
+  const learner = searchParams.get('learner');
   const courseTitle = searchParams.get('courseTitle');
   const lessonTitle = searchParams.get('lessonTitle');
-  const studentLabel = student && student.trim() !== '' ? student : `Student ${userId.slice(0, 8)}`;
+  const learnerLabel = learner && learner.trim() !== '' ? learner : `Learner ${userId.slice(0, 8)}`;
   const submitted = submission.submittedAt
     ? formatOccurredAt(submission.submittedAt, timezone)
     : null;
@@ -82,7 +82,7 @@ export default function GradingViewPage() {
   return (
     <>
       <PageHead
-        title={studentLabel}
+        title={learnerLabel}
         sub={`${lessonTitle ?? lessonSlug}, ${courseTitle ?? courseSlug}`}
         back={{ label: 'Back to grading queue', onClick: () => void navigate('/grading') }}
       />
@@ -95,7 +95,7 @@ export default function GradingViewPage() {
         courseSlug={courseSlug}
         lessonSlug={lessonSlug}
         userId={userId}
-        studentLabel={studentLabel}
+        learnerLabel={learnerLabel}
         blocks={blocks}
         highlighted={highlighted}
         initialSubmission={submission}

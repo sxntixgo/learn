@@ -1,6 +1,6 @@
 // Package submissions is the Go port of the retired Node implementation: the
-// student's half (read / save a draft / hand it in) and the teacher's half
-// (view one student's submission, grade it, work the queue). Design §9.4's
+// learner's half (read / save a draft / hand it in) and the owner's half
+// (view one learner's submission, grade it, work the queue). Design §9.4's
 // rule everything below serves: "Submissions snapshot the block content as
 // presented, and annotations anchor to the snapshot — never to the live
 // lesson." Grading is an ADDITIVE layer on the same rows (rubric scores
@@ -20,8 +20,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/sxntixgo/learn/api-go/internal/access"
 	"github.com/sxntixgo/learn/api-go/internal/auth"
 	"github.com/sxntixgo/learn/api-go/internal/content"
 	"github.com/sxntixgo/learn/api-go/internal/db"
@@ -44,7 +44,7 @@ func Register(r *httpx.Router, pool *db.Pool) {
 	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", httpx.Handle(pool, getSelfHandler))
 	r.PUT("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission", httpx.Handle(pool, putDraftHandler))
 	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submission/submit", httpx.Handle(pool, submitHandler))
-	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId", httpx.Handle(pool, teacherGetHandler))
+	r.GET("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId", httpx.Handle(pool, ownerGetHandler))
 	r.POST("/api/v1/courses/:courseSlug/lessons/:lessonSlug/submissions/:userId/grade", httpx.Handle(pool, gradeHandler))
 	r.GET("/api/v1/grading/queue", httpx.Handle(pool, queueHandler))
 }
@@ -64,7 +64,6 @@ type querier interface {
 
 type resolvedLesson struct {
 	courseID string
-	ownerID  *string // nil for a public course; policy reads that as "no owner"
 	lesson   string
 	slug     string
 	kind     string
@@ -75,27 +74,19 @@ type resolvedLesson struct {
 // instead. Shared by all six routes so they cannot drift apart on what "this
 // lesson is reachable" means (same two-query shape as quiz.ts, so a wrong slug
 // says WHICH one 404ed).
-func resolveLesson(ctx context.Context, pool *db.Pool, courseSlug, lessonSlug string) (*resolvedLesson, error) {
-	var courseID string
-	var owner pgtype.Text
-	err := pool.QueryRow(ctx, "select id, owner_id from courses where slug = $1", courseSlug).Scan(&courseID, &owner)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, httpx.Refuse(http.StatusNotFound, "Course not found: "+courseSlug)
-	}
+func resolveLesson(ctx context.Context, pool *db.Pool, actor policy.Actor, action, courseSlug, lessonSlug string) (*resolvedLesson, error) {
+	course, err := access.Find(ctx, pool, actor, action, courseSlug)
 	if err != nil {
 		return nil, err
 	}
 
-	out := &resolvedLesson{courseID: courseID}
-	if owner.Valid {
-		out.ownerID = &owner.String
-	}
+	out := &resolvedLesson{courseID: course.ID}
 	err = pool.QueryRow(ctx, `
     select l.id, l.slug, l.kind, l.blocks
       from lessons l
       join modules m on m.id = l.module_id
      where l.course_id = $1 and l.slug = $2 and l.archived_at is null and m.archived_at is null`,
-		courseID, lessonSlug).Scan(&out.lesson, &out.slug, &out.kind, &out.blocks)
+		course.ID, lessonSlug).Scan(&out.lesson, &out.slug, &out.kind, &out.blocks)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, httpx.Refuse(http.StatusNotFound, "Lesson not found: "+lessonSlug)
 	}
@@ -112,21 +103,6 @@ func wrongKind(kind string) string {
 		return ""
 	}
 	return `Only lessons of kind "exercise" have submissions; this lesson is kind "` + kind + `".`
-}
-
-// notEnrolled: the save/submit cells are student SELF, so policy alone lets any
-// logged-in student write work on a course they never joined. Design §9.4 scopes
-// exercise work to learners of the course, and enrolment is a fact about the
-// CALLER the matrix cannot express — checked here after policy with the same
-// `status = 'active'` reading courses detail uses (invited/withdrawn are not
-// active). Anonymous actors never reach it: dSelf denies them at Can().
-func notEnrolled(ctx context.Context, pool *db.Pool, actorID, courseID string) (bool, error) {
-	var enrolled bool
-	err := pool.QueryRow(ctx, `
-      select exists(
-         select 1 from enrollments where user_id = $1 and course_id = $2 and status = 'active'
-       ) as exists`, actorID, courseID).Scan(&enrolled)
-	return !enrolled, err
 }
 
 // ── rows ─────────────────────────────────────────────────────────────────
@@ -161,9 +137,9 @@ func scanSubmission(row pgx.Row) (*storedSubmission, error) {
 }
 
 // lockSubmission: `user_id = $1 and lesson_id = $2` is the only way this table
-// is ever read here — for the student routes user_id is the ACTOR's own id (so
-// "a student reaches only their own submission" lives in the SQL, not just the
-// policy call), and the teacher routes pass the named student with a
+// is ever read here — for the learner routes user_id is the ACTOR's own id (so
+// "a learner reaches only their own submission" lives in the SQL, not just the
+// policy call), and the owner routes pass the named learner with a
 // submission:grade check above it. FOR UPDATE holds the row for the whole
 // transaction.
 func lockSubmission(ctx context.Context, tx pgx.Tx, userID, lessonID string) (*storedSubmission, error) {
@@ -213,7 +189,7 @@ type storedAnnotation struct {
 	createdAt time.Time
 }
 
-// loadAnnotations: the teacher sees replies and all; ordering is by ANCHOR,
+// loadAnnotations: the owner sees replies and all; ordering is by ANCHOR,
 // then arrival (the client groups replies under their parent).
 func loadAnnotations(ctx context.Context, q querier, submissionID string) ([]storedAnnotation, error) {
 	rows, err := q.Query(ctx, `select id, block_index, start_line, end_line, body, track, parent_id, author_id, created_at
@@ -346,7 +322,7 @@ func serialize(lessonSlug string, row *storedSubmission, annotations []storedAnn
 // decode through httpx.ParseBody with UseNumber, so a JSON number arrives as
 // json.Number and "typeof x === 'number'" becomes a json.Number check.
 
-type annotationInput struct { // AnnotationInput — the student's shape
+type annotationInput struct { // AnnotationInput — the learner's shape
 	blockIndex float64
 	startLine  float64
 	endLine    float64
@@ -530,7 +506,7 @@ func anchorError(blocks []any, annotations []anchor) string {
 
 type anchor struct{ blockIndex, startLine, endLine float64 }
 
-func anchorsOfStudent(annotations []annotationInput) []anchor {
+func anchorsOfLearner(annotations []annotationInput) []anchor {
 	out := make([]anchor, 0, len(annotations))
 	for _, a := range annotations {
 		out = append(out, anchor{a.blockIndex, a.startLine, a.endLine})
@@ -852,7 +828,7 @@ func matchRubricScores(criteria []rubricCriterion, inputs []rubricScoreInput) ([
 	return rows, ""
 }
 
-// ── student routes ───────────────────────────────────────────────────────
+// ── learner routes ───────────────────────────────────────────────────────
 
 // GET — the actor's own submission. "You have not started this exercise" is a
 // 404 on the SUBMISSION (the web client maps it to null), never an empty
@@ -861,16 +837,9 @@ func getSelfHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error
 	actor := auth.ResolveActor(r, pool)
 	courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
-	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	resolved, err := resolveLesson(r.Context(), pool, actor, "lesson:exercise:read", courseSlug, lessonSlug)
 	if err != nil {
 		return err
-	}
-
-	// Same SELF ownership context as lesson:progress:write — a submission
-	// is about the actor's own work. A teacher reads a student's through
-	// submission:grade below, which is OWN_COURSE-scoped.
-	if !policy.Can(actor, "lesson:exercise:read", policy.SelfContext(actor.ID)) {
-		return httpx.Refuse(http.StatusForbidden, "Forbidden")
 	}
 
 	submission, err := scanSubmission(pool.QueryRow(r.Context(),
@@ -895,7 +864,7 @@ func getSelfHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error
 	return nil
 }
 
-// replaceAnnotations: a draft is the current state of the student's work, not
+// replaceAnnotations: a draft is the current state of the learner's work, not
 // an append log, so a save replaces the set wholesale. snapshot_hash comes from
 // the submission row rather than anything the caller supplied — migration
 // 0011's composite FK makes an annotation name THE snapshot it was written
@@ -920,17 +889,9 @@ func putDraftHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) erro
 	actor := auth.ResolveActor(r, pool)
 	courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
-	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	resolved, err := resolveLesson(r.Context(), pool, actor, "lesson:exercise:save", courseSlug, lessonSlug)
 	if err != nil {
 		return err
-	}
-	if !policy.Can(actor, "lesson:exercise:save", policy.SelfContext(actor.ID)) {
-		return httpx.Refuse(http.StatusForbidden, "Forbidden")
-	}
-	if out, err := notEnrolled(r.Context(), pool, actor.ID, resolved.courseID); err != nil {
-		return err
-	} else if out {
-		return httpx.Refuse(http.StatusForbidden, "You are not enrolled in this course.")
 	}
 	if msg := wrongKind(resolved.kind); msg != "" {
 		return httpx.Refuse(http.StatusConflict, msg)
@@ -954,7 +915,7 @@ func putDraftHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) erro
 	}
 
 	// THE REFUSAL THAT MATTERS: a submitted or returned submission is
-	// finished work — the student's, and by then possibly the teacher's
+	// finished work — the learner's, and by then possibly the owner's
 	// too. A draft save must not quietly become an edit of it. 409 with
 	// the state named, never a silent no-op.
 	if submission != nil && submission.status != "draft" {
@@ -969,7 +930,7 @@ func putDraftHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) erro
 	// draft (never re-read from the lesson — that is the whole rule), and
 	// the lesson as presented only when there is nothing yet.
 	snapshot := snapshotBlocks(submission.snapshotOrPresent(resolved))
-	if msg := anchorError(snapshot, anchorsOfStudent(annotations)); msg != "" {
+	if msg := anchorError(snapshot, anchorsOfLearner(annotations)); msg != "" {
 		// Rolls back before the row is created, so a rejected first save
 		// leaves no half-started submission behind.
 		return httpx.Refuse(http.StatusBadRequest, msg)
@@ -1032,17 +993,9 @@ func submitHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error 
 	actor := auth.ResolveActor(r, pool)
 	courseSlug, lessonSlug := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug")
 
-	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	resolved, err := resolveLesson(r.Context(), pool, actor, "lesson:exercise:submit", courseSlug, lessonSlug)
 	if err != nil {
 		return err
-	}
-	if !policy.Can(actor, "lesson:exercise:submit", policy.SelfContext(actor.ID)) {
-		return httpx.Refuse(http.StatusForbidden, "Forbidden")
-	}
-	if out, err := notEnrolled(r.Context(), pool, actor.ID, resolved.courseID); err != nil {
-		return err
-	} else if out {
-		return httpx.Refuse(http.StatusForbidden, "You are not enrolled in this course.")
 	}
 	if msg := wrongKind(resolved.kind); msg != "" {
 		return httpx.Refuse(http.StatusConflict, msg)
@@ -1101,7 +1054,7 @@ func submitHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error 
 
 	// Design §9.1: an exercise completes on SUBMIT — not markable through
 	// the progress route (which 409s a kind:"exercise" completion), and
-	// not dependent on a teacher ever looking at it.
+	// not dependent on an owner ever looking at it.
 	if _, err := tx.Exec(r.Context(), `
         insert into lesson_progress (user_id, lesson_id, state, completed_at, updated_at)
         values ($1, $2, 'complete', now(), now())
@@ -1151,30 +1104,18 @@ func submitHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
-// ── teacher routes ───────────────────────────────────────────────────────
+// ── owner routes ───────────────────────────────────────────────────────
 
-// courseContext is the OWN_COURSE resource both grading gates check: ownerId
-// comes from courses.owner_id via resolveLesson.
-func courseContext(ownerID *string) policy.Resource {
-	return policy.Resource{Course: &policy.Course{OwnerID: ownerID}}
-}
-
-// GET .../submissions/:userId — a teacher's view of one student's submission.
-func teacherGetHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
+// GET .../submissions/:userId — an owner's view of one learner's submission.
+func ownerGetHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	actor := auth.ResolveActor(r, pool)
 	courseSlug, lessonSlug, userId := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug"), httpx.Param(r, "userId")
 
-	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	resolved, err := resolveLesson(r.Context(), pool, actor, "submission:grade", courseSlug, lessonSlug)
 	if err != nil {
 		return err
 	}
 
-	// §9.4: "visible to ... teachers of the owning course". OWN_COURSE,
-	// not a role check — lesson:exercise:read deliberately has no teacher
-	// cell so this is the only door.
-	if !policy.Can(actor, "submission:grade", courseContext(resolved.ownerID)) {
-		return httpx.Refuse(http.StatusForbidden, "Forbidden")
-	}
 	if msg := wrongKind(resolved.kind); msg != "" {
 		return httpx.Refuse(http.StatusConflict, msg)
 	}
@@ -1186,7 +1127,7 @@ func teacherGetHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	if submission == nil {
-		return httpx.Refuse(http.StatusNotFound, "No submission from this student for lesson: "+lessonSlug)
+		return httpx.Refuse(http.StatusNotFound, "No submission from this learner for lesson: "+lessonSlug)
 	}
 
 	annotations, err := loadAnnotations(r.Context(), pool, submission.id)
@@ -1225,34 +1166,20 @@ func anchorsOfGrade(writes []gradeWrite) []anchor {
 // POST .../submissions/:userId/grade — score criteria and add annotations in
 // one operation. Grading is an ADDITIVE layer: rubric scores upsert (0012's
 // header justifies re-grading in place), annotations only ever INSERT, so a
-// grade call can never edit or delete feedback already given — "the student
+// grade call can never edit or delete feedback already given — "the learner
 // cannot silently lose feedback they have read" holds by construction.
 func gradeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	actor := auth.ResolveActor(r, pool)
 	courseSlug, lessonSlug, userId := httpx.Param(r, "courseSlug"), httpx.Param(r, "lessonSlug"), httpx.Param(r, "userId")
 
-	resolved, err := resolveLesson(r.Context(), pool, courseSlug, lessonSlug)
+	resolved, err := resolveLesson(r.Context(), pool, actor, "submission:grade", courseSlug, lessonSlug)
 	if err != nil {
 		return err
 	}
 
-	courseCtx := courseContext(resolved.ownerID)
-	if !policy.Can(actor, "submission:grade", courseCtx) {
-		return httpx.Refuse(http.StatusForbidden, "Forbidden")
-	}
-
 	body := fieldsOf(httpx.BodyOf(r))
 
-	// A second, narrower gate: MATRIX carries submission:grade and
-	// rubric:score as two cells of the same row, deliberately checked
-	// separately so a future TA with rubric:score but not submission:grade
-	// needs no route change. Checked against the RAW body — all this needs
-	// to know is "did the caller ask to score anything at all".
 	rubricRaw := orEmptyArray(body["rubricScores"]) // body.rubricScores ?? []
-	if arr, ok := rubricRaw.([]any); ok && len(arr) > 0 && !policy.Can(actor, "rubric:score", courseCtx) {
-		return httpx.Refuse(http.StatusForbidden, "Forbidden")
-	}
-
 	if msg := wrongKind(resolved.kind); msg != "" {
 		return httpx.Refuse(http.StatusConflict, msg)
 	}
@@ -1274,23 +1201,23 @@ func gradeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	}
 	defer tx.Rollback(r.Context()) // no-op after Commit
 
-	// The same lockSubmission the student routes use — it is generic on
-	// whose (user_id, lesson_id) it locks, and a teacher grading is exactly
-	// as much "the current state of this row" as a student's draft save.
+	// The same lockSubmission the learner routes use — it is generic on
+	// whose (user_id, lesson_id) it locks, and an owner grading is exactly
+	// as much "the current state of this row" as a learner's draft save.
 	submission, err := lockSubmission(r.Context(), tx, userId, resolved.lesson)
 	if err != nil {
 		return err
 	}
 	if submission == nil {
-		return httpx.Refuse(http.StatusNotFound, "No submission from this student for lesson: "+lessonSlug)
+		return httpx.Refuse(http.StatusNotFound, "No submission from this learner for lesson: "+lessonSlug)
 	}
 
 	// §9.4's flow is submit -> grading queue -> returned. A draft is still
-	// the student's private work in progress; there is nothing to grade
+	// the learner's private work in progress; there is nothing to grade
 	// until it is handed in, so grading one is refused, not early-returned.
 	if submission.status == "draft" {
 		return httpx.Refuse(http.StatusConflict,
-			"This submission is still a draft; there is nothing to grade until the student submits it.")
+			"This submission is still a draft; there is nothing to grade until the learner submits it.")
 	}
 
 	criteria := rubricCriteriaOf(submission.snapshot)
@@ -1300,7 +1227,7 @@ func gradeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// Top-level annotations are validated against the snapshot with the
-	// SAME anchorError the student's PUT uses — one rule for "does this
+	// SAME anchorError the learner's PUT uses — one rule for "does this
 	// anchor exist", not two that could drift apart.
 	if msg := anchorError(snapshotBlocks(submission.snapshot), anchorsOfGrade(topLevelWrites(annotationInputs))); msg != "" {
 		return httpx.Refuse(http.StatusBadRequest, msg)
@@ -1347,8 +1274,8 @@ func gradeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// Exactly one exercise_returned event per submission, ever. Owned by
-	// the STUDENT (§10: "what tells a student their feedback has
-	// arrived"), not the grading teacher.
+	// the LEARNER (§10: "what tells a learner their feedback has
+	// arrived"), not the grading owner.
 	if !wasReturned {
 		meta, err := json.Marshal(struct {
 			SubmissionID string `json:"submissionId"`
@@ -1366,8 +1293,8 @@ func gradeHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// A returned submission with rubric_scores is half of a track score —
-	// the submission_graded row's trigger. Evaluated for the STUDENT, never
-	// the grading teacher, and deliberately NOT reported here: an
+	// the submission_graded row's trigger. Evaluated for the LEARNER, never
+	// the grading owner, and deliberately NOT reported here: an
 	// AwardNotice says what the CALLER earned.
 	if _, err := progression.EvaluateAndAward(r.Context(), tx, userId, progression.TriggerSubmissionGraded); err != nil {
 		return err
@@ -1459,8 +1386,8 @@ type queueEntry struct {
 	LessonSlug         string    `json:"lessonSlug"`
 	LessonTitle        string    `json:"lessonTitle"`
 	UserID             string    `json:"userId"`
-	StudentDisplayName *string   `json:"studentDisplayName"`
-	StudentHandle      *string   `json:"studentHandle"`
+	LearnerDisplayName *string   `json:"learnerDisplayName"`
+	LearnerHandle      *string   `json:"learnerHandle"`
 	SubmittedAt        time.Time `json:"submittedAt"`
 }
 
@@ -1469,7 +1396,7 @@ type queueEntry struct {
 // scoping is c.owner_id = actor.id below, because there is no single course to
 // name for can(). Only 'submitted' is "awaiting review" — a returned one has
 // already been graded. Joined through modules to exclude archived content (so
-// an entry always resolves when the teacher clicks into it), oldest submitted
+// an entry always resolves when the owner clicks into it), oldest submitted
 // first with submission id as stable tiebreaker.
 func queueHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	actor := auth.ResolveActor(r, pool)
@@ -1503,7 +1430,7 @@ func queueHandler(pool *db.Pool, w http.ResponseWriter, r *http.Request) error {
 	for rows.Next() {
 		var e queueEntry
 		if err := rows.Scan(&e.SubmissionID, &e.CourseSlug, &e.CourseTitle, &e.LessonSlug, &e.LessonTitle,
-			&e.UserID, &e.StudentDisplayName, &e.StudentHandle, &e.SubmittedAt); err != nil {
+			&e.UserID, &e.LearnerDisplayName, &e.LearnerHandle, &e.SubmittedAt); err != nil {
 			return err
 		}
 		out = append(out, e)

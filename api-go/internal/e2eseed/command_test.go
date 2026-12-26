@@ -84,9 +84,8 @@ func TestRepoFixturesFileLoads(t *testing.T) {
 		{"unownedCourse.slug", fx.UnownedCourse.Slug, "e2e-unowned-course"},
 		{"degree.slug", fx.Degree.Slug, "e2e-degree"},
 		{"issuer.email", fx.Issuer.Email, "e2e-issuer@example.test"},
-		{"inviteEmail", fx.InviteEmail, "e2e-student@example.test"},
 		{"viewportUser.handle", fx.ViewportUser.Handle, "e2e-viewport"},
-		{"teacherUser.displayName", fx.TeacherUser.DisplayName, "E2E Teacher"},
+		{"ownerUser.displayName", fx.OwnerUser.DisplayName, "E2E Owner"},
 		{"exerciseModule.key", fx.ExerciseModule.Key, "e2e-exercise-module"},
 		{"exerciseLessonKey", fx.ExerciseLessonKey, "e2e-exercise-lesson"},
 		{"homeUser.email", fx.HomeUser.Email, "e2e-home@example.test"},
@@ -96,8 +95,8 @@ func TestRepoFixturesFileLoads(t *testing.T) {
 			t.Errorf("%s = %q, want %q", tc.name, tc.got, tc.want)
 		}
 	}
-	if fx.InviteTTLDays <= 0 || fx.AdminPassword == "" || fx.LessonMarkdown == "" || fx.ExerciseMarkdown == "" {
-		t.Error("inviteTtlDays, adminPassword and both markdown bodies must be present")
+	if fx.AdminPassword == "" || fx.LessonMarkdown == "" || fx.ExerciseMarkdown == "" {
+		t.Error("adminPassword and both markdown bodies must be present")
 	}
 }
 
@@ -120,7 +119,7 @@ func TestDatabaseName(t *testing.T) {
 // as marshalManifest configures it produces JSON.stringify(x, null, 2) + "\n"
 // byte for byte — the format e2e/.fixtures.json has on disk.
 func TestMarshalManifestMatchesJSONStringify(t *testing.T) {
-	m := &Manifest{CourseSlug: "a&b", Invite: inviteRef{Token: "t<1>", AcceptPath: "/invite/t<1>"}}
+	m := &Manifest{CourseSlug: "a&b", ViewportUser: accountRef{Password: "p<1>"}}
 	got, err := marshalManifest(m)
 	if err != nil {
 		t.Fatal(err)
@@ -129,10 +128,9 @@ func TestMarshalManifestMatchesJSONStringify(t *testing.T) {
   "courseSlug": "a&b",
   "lessonSlug": "",
   "unownedCourseSlug": "",
-  "invite": {
+  "viewportUser": {
     "email": "",
-    "token": "t<1>",
-    "acceptPath": "/invite/t<1>"
+    "password": "p<1>"
   },
 `
 	if !strings.HasPrefix(string(got), want) {

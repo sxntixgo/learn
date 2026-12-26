@@ -11,23 +11,7 @@ import type { E2eFixtures } from '../fixtures.ts';
 import { E2E_COURSE_TAG } from '../fixtures.ts';
 import { NAV_SIDEBAR_FROM_PX } from '../../spa/src/lib/heatmap.ts';
 
-// Phase 15 task 1's proof-of-life spec.
-//
-// This exists to prove the harness works, not to cover a user journey —
-// Phase 15 task 2 writes the real ones (register via invite, browse the
-// catalog, enrol, read a lesson, mark it complete). Kept deliberately small
-// and honest: one navigation, one assertion on something a real visitor
-// would actually see.
-//
-// An anonymous visit to `/` is the smallest true end-to-end check available.
-// The catalog page's own server-side render calls the real API
-// (`fetchCourses`, web/app/page.tsx) with no session — `course:list`
-// (api-go/internal/policy/can.go) has no anonymous case at all — so the API refuses
-// it and spa/src/lib/require-auth.ts redirects to `/login`. That round trip
-// only completes if the built web app, the real API server, and the seeded
-// Postgres database (playwright.config.ts's webServer entries) are all
-// actually up and wired together; nothing here is mocked or stubbed.
-test('an anonymous visit to the catalog redirects to sign in', async ({ page }) => {
+test('an anonymous visit redirects to sign in', async ({ page }) => {
   await page.goto('/');
 
   await expect(page).toHaveURL(/\/login(\?|$)/);
@@ -35,37 +19,8 @@ test('an anonymous visit to the catalog redirects to sign in', async ({ page }) 
 });
 
 /*
- * CATALOG (M2 wide, P3 narrow), MEASURED — Phase 3's "browsing only" task
- * (docs/plans/2026-09-02-design-import-plan.md, docs/design/2026-09-02-
- * artboard-spec.md §2, §4).
- *
- * WHY THIS FILE HAS A DEDICATED "no progress banner" TEST. The plan's
- * acceptance line names it explicitly: "a spec asserts no progress banner
- * renders on Catalog (it moved to Home, and having it in both places is
- * what the redesign fixed)." Home (the Phase 3 task just before this one)
- * is where "Where you left off" lives now (web/app/me/ResumeBanner.tsx);
- * this file is what stops it coming back to `/` uncaught, the same way a
- * silently-reintroduced banner would have shipped before this task if
- * nothing measured its absence.
- *
- * WHY viewportUser AND NOT A DEDICATED ACCOUNT. This spec is read-only — it
- * never enrolls, completes, or mutates anything — and six other spec files
- * already sign in as viewportUser for exactly that kind of read
- * (shell-layout.spec.ts, shell-banner-rail.spec.ts, session.spec.ts,
- * a11y.spec.ts among them). A dedicated account earns its keep only when a
- * spec MUTATES what it signs in as (see e2e-seed.ts's comments on
- * homeUser/avatarUser/sessionUser); this one does not, so it follows the
- * existing convention rather than growing the fixture file for no reason.
- *
- * WHY THE FILTER IS EXERCISED WITH ONE TAG, NOT FIVE COURSES. The extracted
- * spec's "all five courses" describes the ARTBOARD's mock content, not a
- * fixture this repo owns — api-go/internal/e2eseed seeds one course
- * end-to-end (module, lesson, enrollments, submissions all key off it), and
- * duplicating that machinery for a second course was judged out of
- * proportion to what this file needs to prove: that `?tag=` actually
- * narrows the list, and that an unmatched tag narrows it to zero rather
- * than silently ignoring the filter. `E2E_COURSE_TAG` (e2e-seed.ts) is the
- * one real tag the seeded course carries for exactly this.
+ * The list of courses, measured at four widths. What it lists for whom is in
+ * core-journeys.spec.ts and the API's own tests.
  */
 
 const fixturesPath = new URL('../.fixtures.json', import.meta.url);
@@ -87,7 +42,7 @@ function tierOf(width: number): 'narrow' | 'wide' {
 // in another spec twice.
 test.describe.configure({ mode: 'serial' });
 
-let catalogState: Awaited<ReturnType<BrowserContext['storageState']>>;
+let coursesState: Awaited<ReturnType<BrowserContext['storageState']>>;
 
 test.beforeAll(async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
@@ -97,22 +52,22 @@ test.beforeAll(async ({ browser, baseURL }) => {
   await page.getByLabel('Password').fill(fixtures.viewportUser.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/$/);
-  catalogState = await context.storageState();
+  coursesState = await context.storageState();
   await context.close();
 });
 
-async function withCatalog<T>(
+async function withCourses<T>(
   browser: Browser,
   baseURL: string | undefined,
   viewport: { width: number; height: number },
   run: (page: Page) => Promise<T>,
   path = '/'
 ): Promise<T> {
-  const context = await browser.newContext({ baseURL, storageState: catalogState, viewport });
+  const context = await browser.newContext({ baseURL, storageState: coursesState, viewport });
   try {
     const page = await context.newPage();
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: 'Catalog', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Courses', level: 1 })).toBeVisible();
     return await run(page);
   } finally {
     await context.close();
@@ -145,7 +100,7 @@ for (const { name, width, height } of WIDTHS) {
     browser,
     baseURL,
   }) => {
-    await withCatalog(browser, baseURL, { width, height }, async (page) => {
+    await withCourses(browser, baseURL, { width, height }, async (page) => {
       // ---- THE DELIVERABLE: no progress banner, at this width, in this
       // theme's default. "Where you left off" is Home's region name
       // (ResumeBanner.tsx) and must not exist here at all — not zero-sized,
@@ -190,7 +145,7 @@ for (const { name, width, height } of WIDTHS) {
 }
 
 test('selecting a tag keeps the courses that carry it', async ({ browser, baseURL }) => {
-  await withCatalog(
+  await withCourses(
     browser,
     baseURL,
     { width: 1440, height: 900 },
@@ -201,7 +156,7 @@ test('selecting a tag keeps the courses that carry it', async ({ browser, baseUR
 
       await chip.click();
       await expect(page).toHaveURL(new RegExp(`\\?tag=${E2E_COURSE_TAG}$`));
-      await expect(page.getByRole('heading', { name: 'Catalog', level: 1 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Courses', level: 1 })).toBeVisible();
 
       // Still there — it carries the tag we just selected.
       await expect(page.getByRole('heading', { name: 'E2E Course', level: 2 })).toBeVisible();
@@ -220,7 +175,7 @@ test('a tag no course carries narrows the list to a dedicated empty state', asyn
   browser,
   baseURL,
 }) => {
-  await withCatalog(
+  await withCourses(
     browser,
     baseURL,
     { width: 375, height: 812 },

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/sxntixgo/learn/api-go/internal/access"
 	"github.com/sxntixgo/learn/api-go/internal/db"
 )
 
@@ -56,7 +57,7 @@ func loadCandidateBadges(ctx context.Context, q db.Querier, userId string, trigg
 	   from badges b
 	  where not exists (
 	        select 1 from user_badges ub where ub.badge_id = b.id and ub.user_id = $1
-	      )`, userId)
+	      ) and `+access.AvailableBadge("b"), userId)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +211,7 @@ func loadCandidateDegrees(ctx context.Context, q db.Querier, userId string) ([]c
 	   from degrees d
 	  where not exists (
 	        select 1 from user_degrees ud where ud.degree_id = d.id and ud.user_id = $1
-	      )`, userId)
+	      ) and `+access.Available("d"), userId)
 	if err != nil {
 		return nil, err
 	}

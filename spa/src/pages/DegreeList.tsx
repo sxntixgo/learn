@@ -14,7 +14,7 @@
  * border style — done, still to do, and not imported on this instance. The
  * third is design §6.1's cross-repo case: "a degree whose requirements are
  * not all imported shows as unsatisfiable in admin rather than appearing
- * broken to students", so the student is told plainly that a course is not
+ * broken to learners", so the learner is told plainly that a course is not
  * on this instance instead of being shown a requirement they cannot start.
  */
 

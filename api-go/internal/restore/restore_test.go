@@ -32,8 +32,8 @@ type fixture struct {
 	runID          string
 	password       string // the raw TEST_DATABASE_URL password, for leak checks
 
-	studentID   string
-	teacherID   string
+	learnerID   string
+	ownerID     string
 	courseID    string
 	lessonID    string
 	avatarBytes []byte
@@ -206,7 +206,7 @@ func TestRoundTripsAvatarBytesExactly(t *testing.T) {
 	var bytes []byte
 	var sha string
 	err := conn.QueryRow(context.Background(),
-		"select bytes, sha256 from user_avatars where user_id = $1", fix.studentID).Scan(&bytes, &sha)
+		"select bytes, sha256 from user_avatars where user_id = $1", fix.learnerID).Scan(&bytes, &sha)
 	if err != nil {
 		t.Fatalf("reading the restored avatar: %v", err)
 	}
@@ -280,19 +280,17 @@ func TestPreservesActivityEventsAppendOnlyTrigger(t *testing.T) {
 	}
 }
 
-func TestPreservesUserRolesAdminExclusivityConstraint(t *testing.T) {
+func TestPreservesTheRoleCheck(t *testing.T) {
 	skipWithoutFixture(t)
 
 	ctx := context.Background()
 	conn := mustConnect(t, fix.dstURL)
 	defer conn.Close(ctx)
 
-	// fix.studentID already holds 'student' in the restored database; granting
-	// 'admin' alongside it must still be rejected by the exclusion constraint.
-	_, err := conn.Exec(ctx, `insert into user_roles (user_id, role) values ($1, 'admin')`, fix.studentID)
+	_, err := conn.Exec(ctx, `update users set role = 'teacher' where id = $1`, fix.learnerID)
 	var pgErr *pgxpgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23P01" {
-		t.Errorf("granting admin alongside student: err = %v, want SQLSTATE 23P01", err)
+	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+		t.Errorf("a role nobody knows: err = %v, want SQLSTATE 23514", err)
 	}
 }
 
@@ -420,7 +418,7 @@ func dbOf(url string) string {
 
 // populate fills the source database with representative data across the
 // tables that matter for a restore: users, courses, modules, lessons,
-// lesson_progress, activity_events, enrollments, user_roles, user_avatars.
+// lesson_progress, activity_events, enrollments, user_avatars.
 func populate(ctx context.Context) error {
 	conn, err := pgx.Connect(ctx, fix.srcURL)
 	if err != nil {
@@ -431,27 +429,20 @@ func populate(ctx context.Context) error {
 	const insertUser = `insert into users (email, handle, display_name, avatar_kind, timezone)
       values ($1, $2, $3, $4, $5) returning id`
 	if err := conn.QueryRow(ctx, insertUser,
-		"student@example.com", "student-one", "Student One", "identicon", "America/New_York").Scan(&fix.studentID); err != nil {
-		return fmt.Errorf("inserting student: %w", err)
+		"learner@example.com", "learner-one", "Learner One", "identicon", "America/New_York").Scan(&fix.learnerID); err != nil {
+		return fmt.Errorf("inserting learner: %w", err)
 	}
 	if err := conn.QueryRow(ctx, insertUser,
-		"teacher@example.com", "teacher-one", "Teacher One", "identicon", "UTC").Scan(&fix.teacherID); err != nil {
-		return fmt.Errorf("inserting teacher: %w", err)
+		"owner@example.com", "owner-one", "Owner One", "identicon", "UTC").Scan(&fix.ownerID); err != nil {
+		return fmt.Errorf("inserting owner: %w", err)
 	}
 
-	if _, err := conn.Exec(ctx, `insert into user_roles (user_id, role) values ($1, 'student')`, fix.studentID); err != nil {
-		return err
-	}
-	if _, err := conn.Exec(ctx, `insert into user_roles (user_id, role) values ($1, 'teacher')`, fix.teacherID); err != nil {
-		return err
-	}
-
-	err = conn.QueryRow(ctx, `insert into courses (slug, title, subtitle, description, tags, owner_id, visibility)
-      values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+	err = conn.QueryRow(ctx, `insert into courses (slug, title, subtitle, description, tags, owner_id)
+      values ($1, $2, $3, $4, $5, $6) returning id`,
 		"backup-test-course-"+fix.runID, "Backup Test Course",
 		"A course used only to exercise backup/restore",
 		`Description text with "quotes" and | pipes to stress the checksum.`,
-		[]string{"alpha", "beta"}, fix.teacherID, "open").Scan(&fix.courseID)
+		[]string{"alpha", "beta"}, fix.ownerID).Scan(&fix.courseID)
 	if err != nil {
 		return fmt.Errorf("inserting course: %w", err)
 	}
@@ -472,22 +463,22 @@ func populate(ctx context.Context) error {
 	}
 
 	if _, err := conn.Exec(ctx, `insert into lesson_progress (user_id, lesson_id, state, completed_at, last_position, seconds_spent)
-      values ($1, $2, 'complete', now(), 'block-3', 120)`, fix.studentID, fix.lessonID); err != nil {
+      values ($1, $2, 'complete', now(), 'block-3', 120)`, fix.learnerID, fix.lessonID); err != nil {
 		return err
 	}
 
 	if _, err := conn.Exec(ctx, `insert into enrollments (user_id, course_id, status) values ($1, $2, 'active')`,
-		fix.studentID, fix.courseID); err != nil {
+		fix.learnerID, fix.courseID); err != nil {
 		return err
 	}
 
 	if _, err := conn.Exec(ctx, `insert into activity_events (user_id, type, course_id, lesson_id, meta)
       values ($1, 'lesson_completed', $2, $3, $4)`,
-		fix.studentID, fix.courseID, fix.lessonID, `{"seconds_spent": 120}`); err != nil {
+		fix.learnerID, fix.courseID, fix.lessonID, `{"seconds_spent": 120}`); err != nil {
 		return err
 	}
 	if _, err := conn.Exec(ctx, `insert into activity_events (user_id, type, course_id, meta) values ($1, 'course_enrolled', $2, $3)`,
-		fix.studentID, fix.courseID, `{}`); err != nil {
+		fix.learnerID, fix.courseID, `{}`); err != nil {
 		return err
 	}
 
@@ -498,7 +489,7 @@ func populate(ctx context.Context) error {
 	sum := sha256.Sum256(fix.avatarBytes)
 	if _, err := conn.Exec(ctx, `insert into user_avatars (user_id, bytes, content_type, width, height, sha256)
       values ($1, $2, 'image/webp', 256, 256, $3)`,
-		fix.studentID, fix.avatarBytes, hex.EncodeToString(sum[:])); err != nil {
+		fix.learnerID, fix.avatarBytes, hex.EncodeToString(sum[:])); err != nil {
 		return err
 	}
 
@@ -513,14 +504,13 @@ func epoch(column string) string { return fmt.Sprintf("extract(epoch from %s)", 
 // each wrapped in coalesce(...::text,'∅') inside tableSnapshot so a NULL does
 // not collapse the whole row to NULL.
 var tableColumns = map[string][]string{
-	"users":           {"id", "email", "handle", "display_name", "avatar_kind", "timezone", epoch("created_at")},
-	"courses":         {"id", "slug", "title", "subtitle", "description", "tags", "owner_id", "visibility"},
+	"users":           {"id", "email", "handle", "display_name", "avatar_kind", "timezone", "role", "status", epoch("created_at")},
+	"courses":         {"id", "slug", "title", "subtitle", "description", "tags", "owner_id"},
 	"modules":         {"id", "course_id", "key", "title", "position"},
 	"lessons":         {"id", "course_id", "module_id", "lesson_key", "slug", "title", "kind", "source_path", "content_hash", "blocks"},
 	"lesson_progress": {"user_id", "lesson_id", "state", epoch("completed_at"), "last_position", "seconds_spent"},
 	"activity_events": {"id", "user_id", "type", "course_id", "lesson_id", "meta", epoch("occurred_at")},
 	"enrollments":     {"id", "user_id", "course_id", "status", epoch("enrolled_at")},
-	"user_roles":      {"user_id", "role", epoch("granted_at"), "granted_by"},
 	// `bytes` is hashed as text via encode(...,'hex') rather than ::text,
 	// because the default bytea output format is a session setting and a
 	// checksum must not depend on one.
@@ -531,7 +521,7 @@ var tableColumns = map[string][]string{
 // in the vitest original).
 var tableNames = []string{
 	"users", "courses", "modules", "lessons", "lesson_progress",
-	"activity_events", "enrollments", "user_roles", "user_avatars",
+	"activity_events", "enrollments", "user_avatars",
 }
 
 // notContentChecked is NOT_CONTENT_CHECKED: tables the fixture does not
@@ -548,7 +538,7 @@ var notContentChecked = map[string]bool{
 	// sealed blob whose bytes legitimately change on every save.
 	"sso_settings":               true,
 	"audit_events":               true,
-	"invites":                    true,
+	"registration":               true,
 	"audit_log":                  true,
 	"content_repos":              true,
 	"import_runs":                true,
