@@ -12,11 +12,11 @@ package auth
 // that same probe); no audit write (ssoconfig records sso.settings.changed
 // with changed field NAMES only). Saving an empty client_secret is refused by
 // ssoconfig as a 400 — clearing a secret means disabling SSO, not blanking a
-// form field. When OIDC_ISSUER configures SSO from the environment, env wins:
-// View reports source=env and PUT answers 409 rather than write a row nobody
-// reads. Without APP_SECRET there is no Manager to construct at boot: with SSO set
-// through the environment the routes answer as they would under a Manager (the
-// view, and 409 for changes), and without it all three answer 404 saying so.
+// form field. OIDC_* in the environment is used until an admin saves here (View
+// reports source=env until then); the saved settings win from then on. Without
+// APP_SECRET there is no Manager to construct at boot: GET still shows SSO set
+// through the environment, marked locked, and everything else answers 404
+// saying so.
 
 import (
 	"encoding/json"
@@ -34,6 +34,12 @@ import (
 // ssoSettingsUnavailable is the 404's whole message; naming APP_SECRET tells
 // an operator what to set, which a bare router-level 404 would not.
 const ssoSettingsUnavailable = "in-app SSO settings are unavailable: APP_SECRET is not configured on this instance"
+
+// lockedSSOView is the environment's settings on an instance that can't save any.
+type lockedSSOView struct {
+	ssoconfig.View
+	Locked bool `json:"locked"`
+}
 
 func registerSSOAdminRoutes(rt *httpx.Router, d *loginDeps) {
 	// resolve defaults to deny: routes mounted without wiring get no admin.
@@ -65,10 +71,10 @@ func registerSSOAdminRoutes(rt *httpx.Router, d *loginDeps) {
 				httpx.WriteMessage(w, http.StatusNotFound, ssoSettingsUnavailable)
 				return
 			}
-			httpx.WriteJSON(w, http.StatusOK, ssoconfig.View{
+			httpx.WriteJSON(w, http.StatusOK, lockedSSOView{ssoconfig.View{
 				Source: ssoconfig.SourceEnv, Enabled: true, Issuer: env.Issuer, ClientID: env.ClientID,
 				ButtonLabel: env.ButtonLabel, Scopes: env.Scopes, HasSecret: true, RedirectURL: SSORedirectURL(),
-			})
+			}, true})
 			return
 		}
 		httpx.WriteJSON(w, http.StatusOK, d.ssoMgr.View()) // has_secret; never the secret
@@ -127,13 +133,8 @@ func registerSSOAdminRoutes(rt *httpx.Router, d *loginDeps) {
 	})
 }
 
-// writeNoSSOManager refuses a change where nothing can be saved: the
-// environment decides (409), or there is no APP_SECRET to save under (404).
+// writeNoSSOManager refuses a change: there is no APP_SECRET to save under.
 func writeNoSSOManager(w http.ResponseWriter) {
-	if SSOEnvSettings().Enabled {
-		writeSSOUpdateError(w, ssoconfig.ErrManagedByEnv)
-		return
-	}
 	httpx.WriteMessage(w, http.StatusNotFound, ssoSettingsUnavailable)
 }
 
@@ -145,16 +146,13 @@ type fieldError struct {
 }
 
 // writeSSOUpdateError maps a Manager failure to its wire shape: the admin's
-// own field back to them (400), environment management as a conflict (409),
-// an issuer that will not answer discovery as a bad gateway (502, nothing was
+// own field back to them (400), an issuer that will not answer discovery as a bad gateway (502, nothing was
 // saved), and anything else — store failures — through the shared 500 path.
 func writeSSOUpdateError(w http.ResponseWriter, err error) {
 	var ve *ssoconfig.ValidationError
 	switch {
 	case errors.As(err, &ve):
 		httpx.WriteJSON(w, http.StatusBadRequest, fieldError{Field: ve.Field, Reason: ve.Reason})
-	case errors.Is(err, ssoconfig.ErrManagedByEnv):
-		httpx.WriteMessage(w, http.StatusConflict, "SSO is managed by environment variables on this instance.")
 	case errors.Is(err, goidc.ErrDiscovery):
 		httpx.WriteMessage(w, http.StatusBadGateway, err.Error())
 	default:

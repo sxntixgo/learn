@@ -114,7 +114,7 @@ func TestAdminSSORefusesNonAdmins(t *testing.T) {
 	}
 }
 
-func TestAdminSSOEnvConfigWinsAndRefusesSaves(t *testing.T) {
+func TestAdminSSOEnvIsUsedUntilASave(t *testing.T) {
 	idp := (&fakeIdP{}).serve(t)
 	mgr := newManager(t, &memorySSOStore{}, ssoconfig.Settings{
 		Enabled: true, Issuer: idp.URL, ClientID: testClientID,
@@ -124,7 +124,7 @@ func TestAdminSSOEnvConfigWinsAndRefusesSaves(t *testing.T) {
 	rt := httpx.NewRouter()
 	d := ssoAdminDeps(mgr, adminActor)
 	registerSSOAdminRoutes(rt, d)
-	registerOIDCRoutes(rt, d) // env-wins through the manager must not change what the login page sees
+	registerOIDCRoutes(rt, d) // the login page sees what the manager says
 
 	code, body := ssoRequest(t, rt, http.MethodGet, "/api/v1/admin/sso", nil)
 	if code != http.StatusOK {
@@ -143,10 +143,13 @@ func TestAdminSSOEnvConfigWinsAndRefusesSaves(t *testing.T) {
 		t.Errorf("login config under env management: %d %s", code, body)
 	}
 
-	if code, body = ssoRequest(t, rt, http.MethodPut, "/api/v1/admin/sso", map[string]any{"button_label": "Nope"}); code != http.StatusConflict {
-		t.Errorf("PUT under env management: %d %s, want 409", code, body)
-	} else if !strings.Contains(body, "environment") {
-		t.Errorf("409 should say the environment manages SSO, got %s", body)
+	// The first save starts from the environment's values and wins from then on.
+	if code, body = ssoRequest(t, rt, http.MethodPut, "/api/v1/admin/sso", map[string]any{"button_label": "Library login"}); code != http.StatusOK ||
+		!strings.Contains(body, `"source":"app"`) || !strings.Contains(body, `"client_id":"`+testClientID+`"`) {
+		t.Errorf("first save: %d %s", code, body)
+	}
+	if _, body = ssoRequest(t, rt, http.MethodGet, "/api/v1/auth/oidc/config", nil); !strings.Contains(body, `"name":"Library login"`) {
+		t.Errorf("login config after the save: %s", body)
 	}
 }
 
@@ -325,16 +328,16 @@ func TestAdminSSOShowsEnvConfigWithoutAppSecret(t *testing.T) {
 	if code != http.StatusOK || strings.Contains(body, testClientSecret) {
 		t.Fatalf("GET: %d %s, want the view without the secret", code, body)
 	}
-	for _, want := range []string{`"source":"env"`, `"enabled":true`, `"has_secret":true`, `"issuer":"` + idp.URL + `"`, `"redirect_url":"` + idp.URL + `/callback"`} {
+	for _, want := range []string{`"source":"env"`, `"locked":true`, `"enabled":true`, `"has_secret":true`, `"issuer":"` + idp.URL + `"`, `"redirect_url":"` + idp.URL + `/callback"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("view has no %s: %s", want, body)
 		}
 	}
-	if code, body := ssoRequest(t, rt, http.MethodPut, "/api/v1/admin/sso", map[string]any{"enabled": false}); code != http.StatusConflict {
-		t.Errorf("PUT: %d %s, want 409", code, body)
+	if code, body := ssoRequest(t, rt, http.MethodPut, "/api/v1/admin/sso", map[string]any{"enabled": false}); code != http.StatusNotFound {
+		t.Errorf("PUT: %d %s, want 404", code, body)
 	}
-	if code, body := ssoRequest(t, rt, http.MethodPost, "/api/v1/admin/sso/test", map[string]any{"issuer": idp.URL}); code != http.StatusConflict {
-		t.Errorf("POST test: %d %s, want 409", code, body)
+	if code, body := ssoRequest(t, rt, http.MethodPost, "/api/v1/admin/sso/test", map[string]any{"issuer": idp.URL}); code != http.StatusNotFound {
+		t.Errorf("POST test: %d %s, want 404", code, body)
 	}
 
 	// Env SSO is untouched.

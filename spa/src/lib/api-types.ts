@@ -115,7 +115,7 @@ export interface paths {
         };
         /**
          * Whether single sign-on is on, and the provider's name for the button
-         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, set either by the operator through environment variables (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME — which win) or by an admin on /settings/sso when APP_SECRET is configured; nothing about any account.
+         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, set either by the operator through environment variables (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME) or by an admin on /settings/sso when APP_SECRET is configured, which wins; nothing about any account.
          */
         get: operations["getOidcConfig"];
         put?: never;
@@ -1084,12 +1084,12 @@ export interface paths {
         };
         /**
          * Read the single sign-on settings
-         * @description The admin screen's view of SSO (gokit ssoconfig): where the effective settings come from (`env` when OIDC_ISSUER configures it — then it wins and PUT is refused; `app` for in-app settings; `off` while nothing is configured), the issuer, client id, button label, scopes, whether a client secret is stored (`has_secret` — the secret itself is NEVER returned), whether the stored secret could not be decrypted after an APP_SECRET change (`secret_unreadable`), and the redirect URI to paste into the IdP. Requires `instance:settings:read`. Without APP_SECRET there are no in-app settings: the view then shows env-configured SSO (`env`), or this answers 404 when there is none.
+         * @description The admin screen's view of SSO (gokit ssoconfig): where the effective settings come from (`env` while only the environment configures it; `app` once an admin has saved; `off` while nothing is configured), the issuer, client id, button label, scopes, whether a client secret is stored (`has_secret` — the secret itself is NEVER returned), whether the stored secret could not be decrypted after an APP_SECRET change (`secret_unreadable`), and the redirect URI to paste into the IdP. Requires `instance:settings:read`. Without APP_SECRET there are no in-app settings: the view then shows env-configured SSO (`env`, `locked`), or this answers 404 when there is none.
          */
         get: operations["getAdminSso"];
         /**
          * Save the single sign-on settings
-         * @description Applies an admin's edits through ssoconfig: validation, OIDC discovery when SSO becomes enabled or the issuer changed, one save, atomic provider swap — a failure at any step changes nothing. A nil field keeps its stored value; `client_secret` omitted keeps the stored secret (an explicit empty string is a 400). When OIDC_ISSUER sets the issuer in the environment, the env wins and this refuses with 409. Requires `instance:settings:update`. The save itself is audited by ssoconfig (`sso.settings.changed`, changed field names only — never values).
+         * @description Applies an admin's edits through ssoconfig: validation, OIDC discovery when SSO becomes enabled or the issuer changed, one save, atomic provider swap — a failure at any step changes nothing. A nil field keeps its stored value; `client_secret` omitted keeps the stored secret (an explicit empty string is a 400). The first save starts from the environment's values and replaces them from then on. Requires `instance:settings:update`. The save itself is audited by ssoconfig (`sso.settings.changed`, changed field names only — never values).
          */
         put: operations["updateAdminSso"];
         post?: never;
@@ -2078,7 +2078,7 @@ export interface components {
         /** @description The admin screen's view of SSO (gokit ssoconfig.View). There is no client-secret field by design; has_secret says whether one exists. */
         SsoSettingsView: {
             /**
-             * @description Where the effective settings come from. env means OIDC_ISSUER wins and saves are refused.
+             * @description Where the effective settings come from. env means the environment, until an admin saves.
              * @enum {string}
              */
             source: "env" | "app" | "off";
@@ -2098,6 +2098,8 @@ export interface components {
             updated_at: string;
             /** @description Account id of whoever saved last; empty while never saved. */
             updated_by: string;
+            /** @description True when nothing can be saved here, because APP_SECRET is not configured. Absent otherwise. */
+            locked?: boolean;
         };
         /** @description A partial update; an omitted field keeps its stored value. Omitting client_secret keeps the stored secret — sending "" is a 400, clearing SSO means disabling it. */
         SsoSettingsPatch: {
@@ -4843,15 +4845,6 @@ export interface operations {
             };
             /** @description In-app SSO settings are unavailable (APP_SECRET is not configured) */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description SSO is managed by the environment; change its configuration instead */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
