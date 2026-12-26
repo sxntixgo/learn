@@ -48,6 +48,9 @@ const (
 	// part of the wire format: gokit's default joins a different one.
 	oidcScope = "openid profile email"
 
+	// ssoSession is the session data that marks a sign-in through the provider.
+	ssoSession = "sso"
+
 	// Fixed label the seal key is derived under (see flowKey).
 	flowKeyMessage = "learn-oidc-flow"
 )
@@ -96,7 +99,7 @@ func SSOEnvSettings() ssoconfig.Settings {
 }
 
 // SSORedirectURL is the callback an IdP must send visitors back to — reported
-// by /admin/sso and used for app-managed SSO. OIDC_REDIRECT_URI states it
+// by /settings/sso and used for app-managed SSO. OIDC_REDIRECT_URI states it
 // outright (env mode requires it); with only PUBLIC_URL set it is that origin
 // plus this route's own path, so managing SSO in the admin screen needs one
 // variable that says where the instance lives rather than a hand-written URL.
@@ -350,6 +353,12 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			d.fail(w, err)
 			return
 		} else {
+			// /me reads this back: someone who came in this way has no use for
+			// the password form.
+			if err := d.sessStore.SetData(ctx, s.ID, []byte(ssoSession)); err != nil {
+				d.fail(w, err)
+				return
+			}
 			audit.Activity(ctx, d.auditSink, audit.Event{
 				Type: audit.SignInOK, UserID: userID, Login: email, Method: "oidc", SessionID: ShortSessionID(s.ID),
 			})

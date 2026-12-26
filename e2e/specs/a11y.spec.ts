@@ -309,9 +309,9 @@ const ROUTES: RouteCase[] = [
   // dedicated `deletableUser` fixture is what actually gets deleted).
   {
     name: 'account export & deletion',
-    path: '/settings/account',
+    path: '/settings/profile',
     session: 'student',
-    expectUrl: /\/settings\/account$/,
+    expectUrl: /\/settings\/profile$/,
   },
   {
     name: 'public profile',
@@ -346,16 +346,21 @@ const ROUTES: RouteCase[] = [
     session: 'admin',
     expectUrl: /\/admin\/imports$/,
   },
-  { name: 'admin: people', path: '/admin/people', session: 'admin', expectUrl: /\/admin\/people$/ },
+  {
+    name: 'admin: people',
+    path: '/settings/users',
+    session: 'admin',
+    expectUrl: /\/settings\/users$/,
+  },
   { name: 'invitations (admin)', path: '/invites', session: 'admin', expectUrl: /\/invites$/ },
   // The admin-only branch of the SAME route above — a plain sentence
   // instead of the export/delete controls (`me:export`/`me:delete` have no
   // admin cell), genuinely different markup worth its own scan.
   {
     name: 'account export & deletion (admin — not available)',
-    path: '/settings/account',
+    path: '/settings/profile',
     session: 'admin',
-    expectUrl: /\/settings\/account$/,
+    expectUrl: /\/settings\/profile$/,
   },
 ];
 
@@ -470,7 +475,12 @@ const WIDTH_SWEEP_ROUTES: WidthSweepCase[] = [
   // Teacher: nav destinations and grading-queue content differ from a student's.
   { name: 'grading queue', path: '/grading', session: 'teacher', expectUrl: /\/grading$/ },
   // Admin: the account menu grows its "Manage" section (spa/src/lib/nav.ts).
-  { name: 'admin: people', path: '/admin/people', session: 'admin', expectUrl: /\/admin\/people$/ },
+  {
+    name: 'admin: people',
+    path: '/settings/users',
+    session: 'admin',
+    expectUrl: /\/settings\/users$/,
+  },
 ];
 
 const WIDTH_SWEEP_WIDTHS: WidthName[] = ['phone', 'tablet', 'ipadLandscape'];

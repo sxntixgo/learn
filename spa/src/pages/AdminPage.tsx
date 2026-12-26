@@ -7,9 +7,7 @@ import { GoRow, type TabPage } from './SettingsPage';
 const PAGES: TabPage[] = [
   { value: '/admin/imports', label: 'Imports', icon: 'inbox' },
   { value: '/admin/courses', label: 'Courses', icon: 'cards' },
-  { value: '/admin/people', label: 'People', icon: 'person' },
   { value: '/admin/audit', label: 'Audit log', icon: 'logs' },
-  { value: '/admin/sso', label: 'Single sign-on', icon: 'key' },
 ];
 
 /** Admin: tabs, or a list of pages on phones. A teacher only ever gets here for Courses, so sees no tabs. */

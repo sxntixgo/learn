@@ -91,10 +91,7 @@ test.describe('the entry point is reachable from each eligible role, from its ow
             .getByRole('navigation', { name: 'Primary' })
             .getByRole('link', { name: 'Settings' })
             .click();
-          // A student lands on the profile section, a teacher has none.
-          const account = page.getByText('Account', { exact: true });
-          await account.click();
-          await expect(page).toHaveURL(/\/settings\/account$/);
+          await expect(page).toHaveURL(/\/settings\/profile$/);
           await expect(page.getByRole('link', { name: 'Download my data' })).toBeVisible();
           await expect(
             page.getByRole('button', { name: 'Permanently delete my account' })
@@ -111,8 +108,8 @@ test.describe('the destructive control is not reachable by an account that canno
     baseURL,
   }) => {
     await withPage(browser, baseURL, adminState, async (page) => {
-      await page.goto('/settings/account');
-      await expect(page).toHaveURL(/\/settings\/account$/);
+      await page.goto('/settings/profile');
+      await expect(page).toHaveURL(/\/settings\/profile$/);
       await expect(
         page.getByText(/an admin account has no learning data to download/i)
       ).toBeVisible();
@@ -128,8 +125,8 @@ test.describe('the destructive control is not reachable by an account that canno
     baseURL,
   }) => {
     await withPage(browser, baseURL, null, async (page) => {
-      await page.goto('/settings/account');
-      await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Faccount/);
+      await page.goto('/settings/profile');
+      await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Fprofile/);
     });
   });
 });
@@ -140,7 +137,7 @@ test.describe('downloading the export', () => {
     baseURL,
   }) => {
     await withPage(browser, baseURL, studentState, async (page) => {
-      await page.goto('/settings/account');
+      await page.goto('/settings/profile');
       const [download] = await Promise.all([
         page.waitForEvent('download'),
         page.getByRole('link', { name: 'Download my data' }).click(),
@@ -161,11 +158,11 @@ test.describe('the confirmation actually gates the destructive action', () => {
 
       // Sign in as the disposable fixture account — never viewportUser/
       // teacherUser, which other specs depend on staying alive.
-      await page.goto(`/login?next=${encodeURIComponent('/settings/account')}`);
+      await page.goto(`/login?next=${encodeURIComponent('/settings/profile')}`);
       await page.getByLabel('Username').fill(fixtures.deletableUser.email);
       await page.getByLabel('Password').fill(fixtures.deletableUser.password);
       await page.getByRole('button', { name: 'Sign in' }).click();
-      await page.waitForURL(/\/settings\/account$/);
+      await page.waitForURL(/\/settings\/profile$/);
 
       // Wrong handle: the API's own 400 message, shown as a real sentence —
       // not a silent failure, and definitely not a deletion.
@@ -180,7 +177,7 @@ test.describe('the confirmation actually gates the destructive action', () => {
       const error = page.getByText(/confirmHandle must match/i);
       await expect(error).toBeVisible();
       // Still on the same page, still signed in — nothing was deleted.
-      await expect(page).toHaveURL(/\/settings\/account$/);
+      await expect(page).toHaveURL(/\/settings\/profile$/);
 
       // The right handle: gate opens, account is gone, session cleared.
       await page

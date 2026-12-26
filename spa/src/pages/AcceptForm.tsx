@@ -76,6 +76,15 @@ export default function AcceptForm({
 }) {
   const [state, formAction, pending] = useActionState(acceptInviteAction, INITIAL_STATE);
   const [timezone, setTimezone] = useState('');
+  const [differ, setDiffer] = useState(false);
+
+  // Checked before the action runs: an action empties the form when it ends.
+  function check(event: React.FormEvent<HTMLFormElement>) {
+    const data = new FormData(event.currentTarget);
+    const same = data.get('password') === data.get('confirmPassword');
+    setDiffer(!same);
+    if (!same) event.preventDefault();
+  }
 
   useEffect(() => {
     try {
@@ -86,7 +95,7 @@ export default function AcceptForm({
   }, []);
 
   return (
-    <form action={formAction}>
+    <form action={formAction} onSubmit={check}>
       <input type="hidden" name="email" value={email} />
       <input type="hidden" name="timezone" value={timezone} />
 
@@ -121,6 +130,14 @@ export default function AcceptForm({
             disabled={pending}
             hint="At least 12 characters."
           />
+          <Field
+            label="Repeat the password"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            disabled={pending}
+          />
         </>
       ) : null}
 
@@ -139,7 +156,11 @@ export default function AcceptForm({
             : 'Accept and enrol'}
       </button>
 
-      {state.error ? <ErrorText>{state.error}</ErrorText> : null}
+      {differ ? (
+        <ErrorText>{"The passwords don't match."}</ErrorText>
+      ) : state.error ? (
+        <ErrorText>{state.error}</ErrorText>
+      ) : null}
     </form>
   );
 }

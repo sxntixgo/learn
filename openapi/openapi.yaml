@@ -200,7 +200,7 @@ paths:
         in. One bit plus a display name, set either by the operator through
         environment variables (OIDC_ISSUER, OIDC_CLIENT_ID,
         OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME — which win) or by
-        an admin on /admin/sso when APP_SECRET is configured; nothing about
+        an admin on /settings/sso when APP_SECRET is configured; nothing about
         any account.
       operationId: getOidcConfig
       tags:
@@ -2543,8 +2543,8 @@ paths:
         NEVER returned), whether the stored secret could not be decrypted
         after an APP_SECRET change (`secret_unreadable`), and the redirect URI
         to paste into the IdP. Requires `instance:settings:read`. Without
-        APP_SECRET configured there are no in-app settings, so this answers
-        404 (env-configured SSO keeps working through the env path alone).
+        APP_SECRET there are no in-app settings: the view then shows
+        env-configured SSO (`env`), or this answers 404 when there is none.
       operationId: getAdminSso
       tags:
         - admin
@@ -2563,7 +2563,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: >-
-            In-app SSO settings are unavailable (APP_SECRET is not configured)
+            In-app SSO settings are unavailable (APP_SECRET is not configured,
+            and neither is SSO in the environment)
           content:
             application/json:
               schema:
@@ -4243,12 +4244,19 @@ components:
             queue (§4, Postgres is the only stateful service), so an expired
             invitation's unit comes back when someone next reads the budget.
             Reading it is exactly when it matters.
+        canChangePassword:
+          type: boolean
+          description: >-
+            Whether to offer the password form: true when this session began
+            with the account's own password, false when it began at the
+            identity provider (single sign-on) or there is no password.
       required:
         - id
         - displayName
         - timezone
         - timezoneSource
         - inviteBudget
+        - canChangePassword
 
     MeUpdateRequest:
       type: object

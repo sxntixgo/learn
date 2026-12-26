@@ -117,7 +117,7 @@ func main() {
 
 	// In-app SSO settings (gokit ssoconfig) exist exactly when APP_SECRET does:
 	// it is the sealing key for the stored client secret, so without one there
-	// is nothing safe to store and /admin/sso stays unavailable — env-configured
+	// is nothing safe to store and /settings/sso stays unavailable — env-configured
 	// OIDC keeps working untouched either way. New tolerates a secret sealed
 	// under an older APP_SECRET (SSO off + SecretUnreadable until re-entered);
 	// any other load failure is a boot failure like the sessions store's.

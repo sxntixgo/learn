@@ -209,13 +209,11 @@ test.describe('uploading a profile picture', () => {
       });
 
       await page.goto('/settings/profile');
-      await page
-        .getByLabel('Profile picture')
-        .setInputFiles({
-          name: 'preview.jpg',
-          mimeType: 'image/jpeg',
-          buffer: await jpegOf(10, 10, 200),
-        });
+      await page.getByLabel('Profile picture').setInputFiles({
+        name: 'preview.jpg',
+        mimeType: 'image/jpeg',
+        buffer: await jpegOf(10, 10, 200),
+      });
 
       // `URL.createObjectURL` mints a blob: URL, which `img-src 'self' data:'
       // blocked outright — the frame stayed empty and nothing said why. The

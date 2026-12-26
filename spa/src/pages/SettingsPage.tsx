@@ -1,5 +1,4 @@
 import { Navigate, Outlet, useLocation, useNavigate, useRouteLoaderData } from 'react-router';
-import type { Me } from '../lib/api';
 import { MANAGE_DESTINATIONS, visibleNavDestinations, type NavAudience } from '../lib/nav';
 import { PageHead, useShell } from '../daylight/Shell';
 import { Icon, Tabs, type IconName } from '../daylight/ui';
@@ -10,6 +9,7 @@ export interface TabPage {
   value: string;
   label: string;
   icon: IconName;
+  adminOnly?: boolean;
 }
 
 /** A row of a list that leads to another page. */
@@ -26,8 +26,9 @@ export function GoRow({ page }: { page: TabPage }) {
 
 const PAGES: TabPage[] = [
   { value: '/settings/profile', label: 'Profile', icon: 'person' },
-  { value: '/settings/account', label: 'Account', icon: 'key' },
-  { value: '/settings/appearance', label: 'Appearance', icon: 'text' },
+  { value: '/settings/view', label: 'View', icon: 'eye' },
+  { value: '/settings/users', label: 'Users', icon: 'share', adminOnly: true },
+  { value: '/settings/sso', label: 'Single sign-on', icon: 'link', adminOnly: true },
 ];
 
 /** Settings: tabs, or a list of pages on phones, where the pages of the sidebar's Manage group join the list. */
@@ -35,12 +36,9 @@ export default function SettingsPage() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { mode } = useShell();
-  const { audience, user } = useRouteLoaderData('root') as {
-    audience: NavAudience;
-    user: Me | null;
-  };
-  // Admin accounts have no profile, and the server refuses them the page.
-  const pages = PAGES.filter((page) => page.value !== '/settings/profile' || user?.hasProfile);
+  const { audience } = useRouteLoaderData('root') as { audience: NavAudience };
+  // Hiding a section is not a permission: the API decides again for each.
+  const pages = PAGES.filter((page) => !page.adminOnly || audience.isAdmin);
   const here = pages.find((page) => page.value === pathname);
 
   if (mode !== 'phone') {

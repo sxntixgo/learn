@@ -288,6 +288,28 @@ func TestAdminSSOTestEndpoint(t *testing.T) {
 // routes still answer (a 404 that says so beats a router-level miss), and SSO
 // configured from the environment keeps working through the env path alone.
 func TestAdminSSOUnavailableWithoutAppSecret(t *testing.T) {
+	t.Setenv("OIDC_ISSUER", "")
+	rt := httpx.NewRouter()
+	registerSSOAdminRoutes(rt, ssoAdminDeps(nil, adminActor)) // no manager: APP_SECRET unset
+	for _, probe := range []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{http.MethodGet, "/api/v1/admin/sso", nil},
+		{http.MethodPut, "/api/v1/admin/sso", map[string]any{"enabled": false}},
+		{http.MethodPost, "/api/v1/admin/sso/test", map[string]any{"issuer": "https://idp.example.com"}},
+	} {
+		code, body := ssoRequest(t, rt, probe.method, probe.path, probe.body)
+		if code != http.StatusNotFound || !strings.Contains(body, "APP_SECRET") {
+			t.Errorf("%s %s: %d %s, want 404 naming APP_SECRET", probe.method, probe.path, code, body)
+		}
+	}
+}
+
+// SSO set through the environment is on whether or not APP_SECRET is there, so
+// the screen shows it, read-only, and never the secret.
+func TestAdminSSOShowsEnvConfigWithoutAppSecret(t *testing.T) {
 	idp := (&fakeIdP{}).serve(t)
 	t.Setenv("OIDC_ISSUER", idp.URL)
 	t.Setenv("OIDC_CLIENT_ID", testClientID)
@@ -299,19 +321,20 @@ func TestAdminSSOUnavailableWithoutAppSecret(t *testing.T) {
 	registerSSOAdminRoutes(rt, d)
 	registerOIDCRoutes(rt, d)
 
-	for _, probe := range []struct {
-		method string
-		path   string
-		body   any
-	}{
-		{http.MethodGet, "/api/v1/admin/sso", nil},
-		{http.MethodPut, "/api/v1/admin/sso", map[string]any{"enabled": false}},
-		{http.MethodPost, "/api/v1/admin/sso/test", map[string]any{"issuer": idp.URL}},
-	} {
-		code, body := ssoRequest(t, rt, probe.method, probe.path, probe.body)
-		if code != http.StatusNotFound || !strings.Contains(body, "APP_SECRET") {
-			t.Errorf("%s %s: %d %s, want 404 naming APP_SECRET", probe.method, probe.path, code, body)
+	code, body := ssoRequest(t, rt, http.MethodGet, "/api/v1/admin/sso", nil)
+	if code != http.StatusOK || strings.Contains(body, testClientSecret) {
+		t.Fatalf("GET: %d %s, want the view without the secret", code, body)
+	}
+	for _, want := range []string{`"source":"env"`, `"enabled":true`, `"has_secret":true`, `"issuer":"` + idp.URL + `"`, `"redirect_url":"` + idp.URL + `/callback"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("view has no %s: %s", want, body)
 		}
+	}
+	if code, body := ssoRequest(t, rt, http.MethodPut, "/api/v1/admin/sso", map[string]any{"enabled": false}); code != http.StatusConflict {
+		t.Errorf("PUT: %d %s, want 409", code, body)
+	}
+	if code, body := ssoRequest(t, rt, http.MethodPost, "/api/v1/admin/sso/test", map[string]any{"issuer": idp.URL}); code != http.StatusConflict {
+		t.Errorf("POST test: %d %s, want 409", code, body)
 	}
 
 	// Env SSO is untouched.

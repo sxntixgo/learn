@@ -164,13 +164,10 @@ test('375: the bar floats at the bottom and never covers the end of the page', a
 });
 
 for (const viewport of [PHONE, DESKTOP]) {
-  test(`${viewport.width}: the app button lists all eight apps`, async ({ browser }) => {
+  test(`${viewport.width}: the app's name leads to no other app`, async ({ browser }) => {
     await open(browser, viewport, '/me', async (page) => {
-      await page.getByRole('button', { name: /switch app/ }).click();
-      const role = viewport === PHONE ? 'link' : 'menuitem';
-      for (const name of ['Todo', 'Better News', 'My Library', 'Job Tracker', 'LLM Bench']) {
-        await expect(page.getByRole(role, { name, exact: true })).toBeVisible();
-      }
+      await expect(page.getByRole('button', { name: /switch app/ })).toHaveCount(0);
+      await expect(page.getByText('Better News')).toHaveCount(0);
     });
   });
 }
@@ -178,14 +175,14 @@ for (const viewport of [PHONE, DESKTOP]) {
 test.describe('settings hold what the account menu used to', () => {
   test('375: a list, where each section opens its own page', async ({ browser }) => {
     await open(browser, PHONE, '/settings', async (page) => {
-      await page.getByRole('button', { name: 'Account' }).click();
-      await expect(page).toHaveURL(/\/settings\/account$/);
+      await page.getByRole('button', { name: 'Profile' }).click();
+      await expect(page).toHaveURL(/\/settings\/profile$/);
       await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     });
   });
 
   test('1440: the theme applies right away and survives a reload', async ({ browser }) => {
-    await open(browser, DESKTOP, '/settings/appearance', async (page) => {
+    await open(browser, DESKTOP, '/settings/view', async (page) => {
       const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       const light = await background();
       await page.getByRole('group', { name: 'Theme' }).getByText('Dark').click();
@@ -196,15 +193,41 @@ test.describe('settings hold what the account menu used to', () => {
     });
   });
 
-  test('an admin account has no profile section', async ({ browser }) => {
+  test('an admin account has people and sign-on, and no public profile', async ({ browser }) => {
     await open(
       browser,
       DESKTOP,
       '/settings',
       async (page) => {
-        await expect(page).toHaveURL(/\/settings\/account$/);
-        await expect(page.getByText('Profile', { exact: true })).toHaveCount(0);
+        await expect(page).toHaveURL(/\/settings\/profile$/);
+        await expect(page.getByRole('tab')).toHaveText([
+          'Profile',
+          'View',
+          'Users',
+          'Single sign-on',
+        ]);
+        await expect(page.getByRole('link', { name: 'View your profile' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      },
+      admin
+    );
+  });
+
+  test('addresses from before still lead to the right section', async ({ browser }) => {
+    await open(
+      browser,
+      DESKTOP,
+      '/settings/account',
+      async (page) => {
+        for (const [from, to] of [
+          ['/settings/account', '/settings/profile'],
+          ['/settings/appearance', '/settings/view'],
+          ['/admin/people', '/settings/users'],
+          ['/admin/sso', '/settings/sso'],
+        ] as const) {
+          await page.goto(from);
+          await expect(page).toHaveURL(new RegExp(`${to}$`));
+        }
       },
       admin
     );
@@ -214,7 +237,7 @@ test.describe('settings hold what the account menu used to', () => {
     // Its own session: signing out ends it on the server, and the others are shared.
     const context = await browser.newContext();
     const page = await context.newPage();
-    await page.goto('/login?next=%2Fsettings%2Faccount');
+    await page.goto('/login?next=%2Fsettings%2Fprofile');
     await page.getByLabel('Username').fill(fixtures.viewportUser.email);
     await page.getByLabel('Password').fill(fixtures.viewportUser.password);
     await page.getByRole('button', { name: 'Sign in' }).click();

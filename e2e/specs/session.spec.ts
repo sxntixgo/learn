@@ -53,10 +53,10 @@ test('the no-access page offers somewhere the account can actually go', async ({
 
   // Derived from capability probes, not roles — /api/v1/me carries none, and
   // the endpoint that does is itself student-only.
-  const admin = page.locator('main').getByRole('link', { name: 'Admin' });
-  await expect(admin).toBeVisible();
-  await admin.click();
-  await expect(page).toHaveURL(/\/admin\/people$/);
+  const users = page.locator('main').getByRole('link', { name: 'Users' });
+  await expect(users).toBeVisible();
+  await users.click();
+  await expect(page).toHaveURL(/\/settings\/users$/);
   // The link has to lead somewhere that works, not back here.
   await expect(page).not.toHaveURL(/no-access/);
 });

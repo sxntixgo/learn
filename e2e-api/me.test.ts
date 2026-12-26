@@ -18,6 +18,7 @@ interface MeResponse {
   displayName: string | null;
   handle: string | null;
   hasProfile: boolean;
+  canChangePassword: boolean;
   timezone: string;
   timezoneSource: string;
   inviteBudget: number;
@@ -62,6 +63,7 @@ describe('GET /api/v1/me', () => {
       'timezone',
       'timezoneSource',
       'inviteBudget',
+      'canChangePassword',
     ]);
     expect(body).toEqual({
       id: user.id,
@@ -71,6 +73,7 @@ describe('GET /api/v1/me', () => {
       timezone: 'UTC', // design §15 fallback until one is set
       timezoneSource: 'default',
       inviteBudget: 0, // granted by nobody automatically (§12)
+      canChangePassword: true, // signed in with it
     });
   });
 
@@ -123,6 +126,7 @@ describe('PATCH /api/v1/me', () => {
       timezone: 'America/Denver',
       timezoneSource: 'set',
       inviteBudget: 0,
+      canChangePassword: true,
     });
 
     // It persisted — GET now reads it back the same.

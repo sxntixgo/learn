@@ -31,7 +31,13 @@ test('register via invite, browse, enrol, read a lesson, complete it, and see it
     await expect(page.getByText(fixtures.invite.email)).toBeVisible();
 
     await page.getByLabel('Handle').fill('e2e-student');
-    await page.getByLabel('Password').fill('a-long-enough-password');
+    await page.getByLabel('Password', { exact: true }).fill('a-long-enough-password');
+    await page.getByLabel('Repeat the password').fill('another-password');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByText("The passwords don't match.")).toBeVisible();
+    await expect(page.getByLabel('Handle')).toHaveValue('e2e-student');
+
+    await page.getByLabel('Repeat the password').fill('a-long-enough-password');
     await page.getByRole('button', { name: 'Create account' }).click();
 
     // No course is attached to the seeded platform invite, so acceptance

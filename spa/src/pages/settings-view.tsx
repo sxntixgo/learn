@@ -9,10 +9,10 @@ const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
-export default function SettingsAppearancePage() {
+export default function SettingsViewPage() {
   const [theme, setTheme] = useState(readThemePreference);
   return (
-    <section className="dl-card" aria-label="Appearance">
+    <section className="dl-card" aria-label="View">
       <div className="dl-setting">
         <div>
           Theme

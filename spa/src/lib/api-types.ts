@@ -115,7 +115,7 @@ export interface paths {
         };
         /**
          * Whether single sign-on is on, and the provider's name for the button
-         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, set either by the operator through environment variables (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME — which win) or by an admin on /admin/sso when APP_SECRET is configured; nothing about any account.
+         * @description Anonymous by necessity: the login page asks before anyone is signed in. One bit plus a display name, set either by the operator through environment variables (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_NAME — which win) or by an admin on /settings/sso when APP_SECRET is configured; nothing about any account.
          */
         get: operations["getOidcConfig"];
         put?: never;
@@ -1084,7 +1084,7 @@ export interface paths {
         };
         /**
          * Read the single sign-on settings
-         * @description The admin screen's view of SSO (gokit ssoconfig): where the effective settings come from (`env` when OIDC_ISSUER configures it — then it wins and PUT is refused; `app` for in-app settings; `off` while nothing is configured), the issuer, client id, button label, scopes, whether a client secret is stored (`has_secret` — the secret itself is NEVER returned), whether the stored secret could not be decrypted after an APP_SECRET change (`secret_unreadable`), and the redirect URI to paste into the IdP. Requires `instance:settings:read`. Without APP_SECRET configured there are no in-app settings, so this answers 404 (env-configured SSO keeps working through the env path alone).
+         * @description The admin screen's view of SSO (gokit ssoconfig): where the effective settings come from (`env` when OIDC_ISSUER configures it — then it wins and PUT is refused; `app` for in-app settings; `off` while nothing is configured), the issuer, client id, button label, scopes, whether a client secret is stored (`has_secret` — the secret itself is NEVER returned), whether the stored secret could not be decrypted after an APP_SECRET change (`secret_unreadable`), and the redirect URI to paste into the IdP. Requires `instance:settings:read`. Without APP_SECRET there are no in-app settings: the view then shows env-configured SSO (`env`), or this answers 404 when there is none.
          */
         get: operations["getAdminSso"];
         /**
@@ -1750,6 +1750,8 @@ export interface components {
              *     Computed AFTER the lazy expiry refund: this design has no job queue (§4, Postgres is the only stateful service), so an expired invitation's unit comes back when someone next reads the budget. Reading it is exactly when it matters.
              */
             inviteBudget: number;
+            /** @description Whether to offer the password form: true when this session began with the account's own password, false when it began at the identity provider (single sign-on) or there is no password. */
+            canChangePassword: boolean;
         };
         /** @description A request to set the actor's timezone. */
         MeUpdateRequest: {
@@ -4788,7 +4790,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description In-app SSO settings are unavailable (APP_SECRET is not configured) */
+            /** @description In-app SSO settings are unavailable (APP_SECRET is not configured, and neither is SSO in the environment) */
             404: {
                 headers: {
                     [name: string]: unknown;

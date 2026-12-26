@@ -830,7 +830,7 @@ export async function setInviteBudget(userId: string, budget: number): Promise<A
 // IN-APP SSO SETTINGS (gokit ssoconfig, api-go/internal/auth/adminsso.go).
 //
 // The read goes through `apiFetch` like every admin screen: a signed-out
-// visitor or a student who types /admin/sso meets the shell's own redirect.
+// visitor or a student who types /settings/sso meets the shell's own redirect.
 // The two WRITES do not — "this instance configures SSO by environment",
 // "the issuer answers no discovery" and "that client_secret is empty" are
 // ordinary outcomes the form shows without discarding what the admin typed,
