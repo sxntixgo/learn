@@ -214,6 +214,7 @@ test.describe('settings hold what the account menu used to', () => {
         await expect(page.getByRole('tab')).toHaveText([
           'View',
           'Users',
+          'Feedback',
           'Single sign-on',
           'Activity',
         ]);
