@@ -148,13 +148,14 @@ func TestFeedbackSettings(t *testing.T) {
 	}
 	settings := sqlfeedback.New(sqlDB, sqlstore.Postgres, "feedback_settings", sealer)
 
-	var keys []string
+	var keys, lists []string
 	todo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		keys = append(keys, r.Header.Get("Authorization"))
+		_ = r.ParseMultipartForm(1 << 20)
+		keys, lists = append(keys, r.Header.Get("Authorization")), append(lists, r.FormValue("list"))
 		w.WriteHeader(http.StatusCreated)
 	}))
 	defer todo.Close()
-	env := FeedbackOptions{URL: todo.URL + "/api/v1/feedback", Key: "todo_pat_env", Store: settings, Audit: trail}
+	env := FeedbackOptions{URL: todo.URL + "/api/v1/feedback", Key: "todo_pat_env", List: "From learn", Store: settings, Audit: trail}
 	app := func(o FeedbackOptions) http.Handler {
 		rt := httpx.NewRouter()
 		Register(rt, pool, sessions, store, trail, nil, "")
@@ -231,7 +232,7 @@ func TestFeedbackSettings(t *testing.T) {
 	if v := view(h); v["source"] != "env" || v["enabled"] != true || v["key_set"] != true || v["available"] != true || v["key"] != nil {
 		t.Fatalf("env: %v", v)
 	}
-	if code := send(h); code != http.StatusCreated || keys[0] != "Bearer todo_pat_env" {
+	if code := send(h); code != http.StatusCreated || keys[0] != "Bearer todo_pat_env" || lists[0] != "From learn" {
 		t.Fatalf("env send: %d %v", code, keys)
 	}
 
@@ -253,10 +254,11 @@ func TestFeedbackSettings(t *testing.T) {
 	if code, _ := put(h, `{"colour":1}`); code != 400 {
 		t.Fatalf("unknown field: %d", code)
 	}
-	if code, body := put(h, `{"enabled":true,"key":"todo_pat_app"}`); code != 200 || strings.Contains(body, "todo_pat_app") {
+	if code, body := put(h, `{"enabled":true,"key":"todo_pat_app","list":"Course bugs"}`); code != 200 || strings.Contains(body, "todo_pat_app") ||
+		!strings.Contains(body, `"list":"Course bugs"`) {
 		t.Fatalf("on with a new key: %d %s", code, body)
 	}
-	if code := send(h); code != http.StatusCreated || keys[1] != "Bearer todo_pat_app" {
+	if code := send(h); code != http.StatusCreated || keys[1] != "Bearer todo_pat_app" || lists[1] != "Course bugs" {
 		t.Fatalf("app send: %d %v", code, keys)
 	}
 	var sealed string
@@ -291,7 +293,16 @@ func TestFeedbackSettingsMigrationIsGokitsSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := sqlfeedback.Schema(sqlstore.Postgres, "feedback_settings"); !strings.Contains(string(file), want) {
-		t.Fatalf("0026 drifted from sqlfeedback.Schema:\n%s", want)
+	// 0026 is the schema before the list column; 0027 adds it, so the two are today's Schema.
+	before := strings.Replace(sqlfeedback.Schema(sqlstore.Postgres, "feedback_settings"), "\tlist text NOT NULL DEFAULT '',\n", "", 1)
+	if !strings.Contains(string(file), before) {
+		t.Fatalf("0026 drifted from sqlfeedback.Schema:\n%s", before)
+	}
+	add, err := os.ReadFile("../migrate/sql/0027_feedback_list.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := sqlfeedback.AddList("feedback_settings"); !strings.Contains(string(add), want) {
+		t.Fatalf("0027 drifted from sqlfeedback.AddList:\n%s", want)
 	}
 }

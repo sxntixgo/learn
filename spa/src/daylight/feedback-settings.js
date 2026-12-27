@@ -100,6 +100,17 @@ export function feedbackSettingsScreen(root, { load, save, sub = '' }) {
       placeholder: view.key_set ? 'Saved' : '',
       'aria-describedby': `${keyId}-hint`,
     });
+    const listId = `fb-list-${++ids}`;
+    const list = el('input', {
+      id: listId,
+      class: 'dl-input',
+      autocomplete: 'off',
+      maxLength: 100,
+      disabled: locked,
+      placeholder: 'Feedback',
+      'aria-describedby': `${listId}-hint`,
+    });
+    list.value = view.list || '';
     const forgetId = `fb-forget-${++ids}`;
     const forget = view.key_set
       ? el('input', { id: forgetId, class: 'dl-check', type: 'checkbox', disabled: locked })
@@ -164,6 +175,17 @@ export function feedbackSettingsScreen(root, { load, save, sub = '' }) {
             : 'A todo API token with only the feedback scope. Stored encrypted, and never shown again.'
         )
       ),
+      el(
+        'div',
+        { class: 'dl-field is-full' },
+        el('label', { for: listId }, 'List'),
+        list,
+        el(
+          'span',
+          { class: 'dl-hint', id: `${listId}-hint` },
+          'The todo list that receives it, made if missing. Empty: Feedback. A key limited to one list in todo sends there instead.'
+        )
+      ),
       forget
         ? el(
             'div',
@@ -184,7 +206,7 @@ export function feedbackSettingsScreen(root, { load, save, sub = '' }) {
     box.addEventListener('submit', (event) => {
       event.preventDefault();
       if (locked || submit.disabled) return;
-      const patch = { enabled: on.checked, url: url.value.trim() };
+      const patch = { enabled: on.checked, url: url.value.trim(), list: list.value.trim() };
       if (key.value.trim()) patch.key = key.value.trim();
       else if (forget?.checked) patch.key = '';
       submit.disabled = true;

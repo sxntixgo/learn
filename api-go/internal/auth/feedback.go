@@ -36,6 +36,7 @@ const (
 // Store is nil without APP_SECRET, and then only the environment counts.
 type FeedbackOptions struct {
 	URL, Key string
+	List     string // FEEDBACK_LIST: the todo list it lands in, empty for Feedback
 	Store    feedback.Store
 	Audit    audit.Sink
 }
@@ -50,7 +51,7 @@ type feedbackSettingsView struct {
 // RegisterFeedback mounts the Feedback button (GET and POST) and Settings, Feedback (GET and PUT).
 func RegisterFeedback(rt *httpx.Router, pool *db.Pool, o FeedbackOptions) {
 	cfg := feedback.Config{
-		URL: strings.TrimSpace(o.URL), Key: strings.TrimSpace(o.Key), App: "learn",
+		URL: strings.TrimSpace(o.URL), Key: strings.TrimSpace(o.Key), List: strings.TrimSpace(o.List), App: "learn",
 		Who: func(r *http.Request) (string, bool) { return feedbackSender(r, pool) },
 	}
 	var mgr *feedback.Manager
@@ -58,7 +59,7 @@ func RegisterFeedback(rt *httpx.Router, pool *db.Pool, o FeedbackOptions) {
 	if o.Store != nil {
 		var err error
 		mgr, err = feedback.NewManager(context.Background(), feedback.ManagerConfig{
-			Store: o.Store, Env: feedback.Settings{URL: o.URL, Key: o.Key}, Audit: o.Audit,
+			Store: o.Store, Env: feedback.Settings{URL: o.URL, Key: o.Key, List: o.List}, Audit: o.Audit,
 		})
 		if err != nil {
 			log.Printf("feedback settings could not be loaded; feedback is off: %v", err)

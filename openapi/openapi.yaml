@@ -4982,6 +4982,9 @@ components:
           type: boolean
         url:
           type: string
+        list:
+          type: string
+          description: The todo list that receives feedback; empty means the list named Feedback.
         key_set:
           type: boolean
         key_unreadable:
@@ -5001,6 +5004,7 @@ components:
         - source
         - enabled
         - url
+        - list
         - key_set
         - available
         - unavailable_reason
@@ -5013,6 +5017,9 @@ components:
           type: boolean
         url:
           type: string
+        list:
+          type: string
+          maxLength: 100
         key:
           type: string
       additionalProperties: false

@@ -2048,6 +2048,8 @@ export interface components {
             source: "env" | "app" | "off";
             enabled: boolean;
             url: string;
+            /** @description The todo list that receives feedback; empty means the list named Feedback. */
+            list: string;
             key_set: boolean;
             /** @description The stored key could not be decrypted (APP_SECRET changed); re-enter it. */
             key_unreadable?: boolean;
@@ -2062,6 +2064,7 @@ export interface components {
         FeedbackSettingsPatch: {
             enabled?: boolean;
             url?: string;
+            list?: string;
             key?: string;
         };
         /** @description The admin screen's view of SSO (gokit ssoconfig.View). There is no client-secret field by design; has_secret says whether one exists. */

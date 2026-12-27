@@ -169,7 +169,7 @@ func main() {
 	auth.Register(rt, pool, sessions, sessStore, auditSink, ssoMgr, cfg.AppSecret)
 	auth.RegisterActivity(rt, pool, trail)
 	// Settings, Feedback is kept exactly when APP_SECRET exists, like SSO: the key is sealed with it.
-	feedbackOpts := auth.FeedbackOptions{URL: os.Getenv("FEEDBACK_URL"), Key: os.Getenv("FEEDBACK_KEY"), Audit: auditSink}
+	feedbackOpts := auth.FeedbackOptions{URL: os.Getenv("FEEDBACK_URL"), Key: os.Getenv("FEEDBACK_KEY"), List: os.Getenv("FEEDBACK_LIST"), Audit: auditSink}
 	if cfg.AppSecret != "" {
 		sealer, err := ssoconfig.NewSealer([]byte(cfg.AppSecret))
 		if err != nil {

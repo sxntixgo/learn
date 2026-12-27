@@ -3,6 +3,8 @@ export interface FeedbackSettingsView {
   enabled: boolean;
   url: string;
   key_set: boolean;
+  /** The todo list that receives feedback; "" means the list named Feedback. */
+  list?: string;
   key_unreadable?: boolean;
   /** "app" (saved here), "env" (the server's environment) or "off". */
   source: string;
@@ -13,6 +15,7 @@ export interface FeedbackSettingsView {
 export interface FeedbackSettingsPatch {
   enabled: boolean;
   url: string;
+  list: string;
   key?: string;
 }
 export interface FeedbackSettingsOptions {
