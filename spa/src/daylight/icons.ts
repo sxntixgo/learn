@@ -55,6 +55,10 @@ export const ICONS = {
     '<path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15"/>',
   contents:
     '<path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500v.1M4.500 12v.1M4.500 17.500v.1"/>',
+  'sidebar-hide':
+    '<rect x="3" y="4.500" width="18" height="15" rx="2.500"/><path d="M9.500 4.500v15"/><path fill="currentColor" stroke="none" d="M5.500 4.500h4v15h-4A2.500 2.500 0 0 1 3 17V7a2.500 2.500 0 0 1 2.500-2.500z"/>',
+  'sidebar-show':
+    '<rect x="3" y="4.500" width="18" height="15" rx="2.500"/><path d="M9.500 4.500v15"/>',
   server:
     '<rect x="4" y="5" width="16" height="6" rx="2"/><rect x="4" y="13" width="16" height="6" rx="2"/><path d="M7.500 8v.1M7.500 16v.1"/>',
   key: '<circle cx="8" cy="15" r="3.500"/><path d="M10.500 12.500L19 4M16 7l2.500 2.500"/>',

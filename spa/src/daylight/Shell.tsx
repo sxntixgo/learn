@@ -166,7 +166,7 @@ export function Shell(props: ShellProps) {
             title="Hide sidebar"
             onClick={() => setHidden(true)}
           >
-            <Icon name="contents" />
+            <Icon name="sidebar-hide" />
           </button>
         )}
       </div>
@@ -333,7 +333,7 @@ export function SidebarButton() {
       title={label}
       onClick={openSidebar}
     >
-      <Icon name="contents" />
+      <Icon name="sidebar-show" />
     </button>
   );
 }
