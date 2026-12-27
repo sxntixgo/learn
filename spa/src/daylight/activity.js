@@ -1,6 +1,7 @@
 // Settings, Activity: who signed in, from where, and what changed — the same screen in every app,
 // made with plain DOM so React, Svelte and plain pages share it. The app brings the requests
-// (gokit's audit.ListHandler answers them); this file is the screen.
+// (gokit's audit.ListHandler answers them); this file is the screen. The phone apps draw their own
+// rows with the words below (describe, whoOf, whereOf, timeOf, dayLabel), and touch no DOM.
 
 /* global document, fetch, URLSearchParams */
 
@@ -82,8 +83,10 @@ export function describe(e) {
   };
 }
 
-const dayOf = (t) => new Date(t).toDateString();
-function dayLabel(t) {
+/** A key that is the same for two times on the same local day. */
+export const dayOf = (t) => new Date(t).toDateString();
+/** "Today", "Yesterday", or the date: the heading over each day's rows. */
+export function dayLabel(t) {
   const day = new Date(t);
   const today = new Date();
   const yesterday = new Date(today);
@@ -127,6 +130,15 @@ export function deviceOf(ua = '') {
             : '';
   return [app, os].filter(Boolean).join(' on ') || ua.slice(0, 40);
 }
+
+/** Who the row is about: their name, the login somebody tried, or why there is neither. */
+export const whoOf = (e) =>
+  e.user_name || e.login || (e.user_id ? 'A deleted account' : 'Not signed in');
+/** Where from: the address and the device. */
+export const whereOf = (e) => [e.ip, deviceOf(e.user_agent)].filter(Boolean).join(' · ');
+/** The row's time of day, in the reader's own clock. */
+export const timeOf = (e) =>
+  new Date(e.time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
 /**
  * Draws the screen in `root` and returns a function that takes it away. See activity.d.ts.
@@ -256,12 +268,9 @@ export function activityScreen(root, { load, people, pageSize = 50 }) {
 
   function row(e) {
     const { what, more: extra, failed } = describe(e);
-    const who = e.user_name || e.login || (e.user_id ? 'A deleted account' : 'Not signed in');
-    const where = [e.ip, deviceOf(e.user_agent)].filter(Boolean).join(' · ');
-    const time = new Date(e.time).toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const who = whoOf(e);
+    const where = whereOf(e);
+    const time = timeOf(e);
     return el(
       'div',
       { class: `dl-row dl-activity-row${failed ? ' is-failed' : ''}` },
