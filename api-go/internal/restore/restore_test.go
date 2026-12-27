@@ -536,7 +536,9 @@ var notContentChecked = map[string]bool{
 	// One row at most; the fixture seeds none. The full pg_dump restore still
 	// carries it (settings must survive a DR), but its only content is a
 	// sealed blob whose bytes legitimately change on every save.
-	"sso_settings":               true,
+	"sso_settings": true,
+	// The same for Settings, Feedback: one row at most, the key a sealed blob.
+	"feedback_settings":          true,
 	"audit_events":               true,
 	"registration":               true,
 	"audit_log":                  true,
