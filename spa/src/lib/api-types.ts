@@ -1029,6 +1029,30 @@ export interface paths {
         patch: operations["changeAccount"];
         trace?: never;
     };
+    "/api/v1/admin/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the feedback settings
+         * @description Settings, Feedback (gokit feedback.Manager): where the Feedback button sends to, whether a key is stored (`key_set` — the key itself is NEVER returned), the On/Off switch, and where the settings come from (`env` while only FEEDBACK_URL and FEEDBACK_KEY set them; `app` once an admin has saved; `off` while nothing is set). Requires `instance:settings:read`.
+         */
+        get: operations["getAdminFeedback"];
+        /**
+         * Save the feedback settings
+         * @description A partial update; an omitted field keeps its stored value, `key` "" removes the stored key. Off is enforced by the server: /api/v1/feedback then answers disabled and refuses sends. Requires `instance:settings:update`; audited as `feedback.settings.changed` (field names only). 409 without APP_SECRET.
+         */
+        put: operations["updateAdminFeedback"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sso": {
         parameters: {
             query?: never;
@@ -2017,6 +2041,28 @@ export interface components {
             enabled: boolean;
             /** @description The provider's name for "Sign in with <name>"; null when single sign-on is off. */
             name: ((string | null) | null) | null;
+        };
+        /** @description Settings, Feedback as an admin sees them (gokit feedback.View). There is no key field by design; key_set says whether one is stored. */
+        FeedbackSettingsView: {
+            /** @enum {string} */
+            source: "env" | "app" | "off";
+            enabled: boolean;
+            url: string;
+            key_set: boolean;
+            /** @description The stored key could not be decrypted (APP_SECRET changed); re-enter it. */
+            key_unreadable?: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: string;
+            /** @description Whether the settings can be saved here. */
+            available: boolean;
+            unavailable_reason: string;
+        };
+        /** @description A partial update. Omit key to keep the stored one; "" removes it. */
+        FeedbackSettingsPatch: {
+            enabled?: boolean;
+            url?: string;
+            key?: string;
         };
         /** @description The admin screen's view of SSO (gokit ssoconfig.View). There is no client-secret field by design; has_secret says whether one exists. */
         SsoSettingsView: {
@@ -4622,6 +4668,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountsError"];
+                };
+            };
+        };
+    };
+    getAdminFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current feedback settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackSettingsView"];
+                };
+            };
+            /** @description The actor may not read instance settings */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateAdminFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description The settings as now live */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackSettingsView"];
+                };
+            };
+            /** @description Refused, with the reason */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The actor may not change instance settings */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nothing can be saved here (APP_SECRET is not configured) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

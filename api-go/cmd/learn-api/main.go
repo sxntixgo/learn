@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/sxntixgo/gokit/audit"
 	"github.com/sxntixgo/gokit/audit/sqlaudit"
+	"github.com/sxntixgo/gokit/feedback/sqlfeedback"
 	"github.com/sxntixgo/gokit/session"
 	"github.com/sxntixgo/gokit/session/sqlstore"
 	"github.com/sxntixgo/gokit/ssoconfig"
@@ -167,7 +168,16 @@ func main() {
 	setup.Register(rt, pool)
 	auth.Register(rt, pool, sessions, sessStore, auditSink, ssoMgr, cfg.AppSecret)
 	auth.RegisterActivity(rt, pool, trail)
-	auth.RegisterFeedback(rt, pool, os.Getenv("FEEDBACK_URL"), os.Getenv("FEEDBACK_KEY"))
+	// Settings, Feedback is kept exactly when APP_SECRET exists, like SSO: the key is sealed with it.
+	feedbackOpts := auth.FeedbackOptions{URL: os.Getenv("FEEDBACK_URL"), Key: os.Getenv("FEEDBACK_KEY"), Audit: auditSink}
+	if cfg.AppSecret != "" {
+		sealer, err := ssoconfig.NewSealer([]byte(cfg.AppSecret))
+		if err != nil {
+			log.Fatalf("APP_SECRET: %v", err)
+		}
+		feedbackOpts.Store = sqlfeedback.New(appDB, sqlstore.Postgres, "feedback_settings", sealer)
+	}
+	auth.RegisterFeedback(rt, pool, feedbackOpts)
 	courses.Register(rt, pool)
 	progress.Register(rt, pool)
 	quiz.Register(rt, pool)

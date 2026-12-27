@@ -514,6 +514,36 @@ export async function fetchAuditLog(
 // =============================================================================
 
 export type SsoSettings = components['schemas']['SsoSettingsView'];
+export type FeedbackSettings = components['schemas']['FeedbackSettingsView'];
+export type FeedbackSettingsPatch = components['schemas']['FeedbackSettingsPatch'];
+
+/** Settings, Feedback (admins): where the Feedback button sends to. Never the key, only key_set. */
+export async function fetchFeedbackSettings(): Promise<FeedbackSettings> {
+  const res = await apiFetch('/api/v1/admin/feedback');
+  if (!res.ok) {
+    throw new Error(`Failed to fetch feedback settings: ${res.status}`);
+  }
+  return (await res.json()) as FeedbackSettings;
+}
+
+/** Saves a patch; omit key to keep the stored one, "" removes it. A refusal comes back as `message`. */
+export async function saveFeedbackSettings(
+  patch: FeedbackSettingsPatch
+): Promise<{ ok: true; settings: FeedbackSettings } | { ok: false; message: string }> {
+  const res = await rawFetch('/api/v1/admin/feedback', {
+    method: 'PUT',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      message: await errorMessage(res, `Could not save feedback settings: ${res.status}`),
+    };
+  }
+  return { ok: true, settings: (await res.json()) as FeedbackSettings };
+}
 export type SsoPatch = components['schemas']['SsoSettingsPatch'];
 
 /**

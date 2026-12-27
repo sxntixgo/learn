@@ -2366,6 +2366,72 @@ paths:
               schema:
                 $ref: '#/components/schemas/AccountsError'
 
+  /api/v1/admin/feedback:
+    get:
+      summary: Read the feedback settings
+      description: >-
+        Settings, Feedback (gokit feedback.Manager): where the Feedback button sends to, whether a
+        key is stored (`key_set` — the key itself is NEVER returned), the On/Off switch, and where
+        the settings come from (`env` while only FEEDBACK_URL and FEEDBACK_KEY set them; `app` once
+        an admin has saved; `off` while nothing is set). Requires `instance:settings:read`.
+      operationId: getAdminFeedback
+      tags:
+        - admin
+      responses:
+        '200':
+          description: The current feedback settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackSettingsView'
+        '403':
+          description: The actor may not read instance settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Save the feedback settings
+      description: >-
+        A partial update; an omitted field keeps its stored value, `key` "" removes the stored key.
+        Off is enforced by the server: /api/v1/feedback then answers disabled and refuses sends.
+        Requires `instance:settings:update`; audited as `feedback.settings.changed` (field names
+        only). 409 without APP_SECRET.
+      operationId: updateAdminFeedback
+      tags:
+        - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackSettingsPatch'
+      responses:
+        '200':
+          description: The settings as now live
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackSettingsView'
+        '400':
+          description: Refused, with the reason
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The actor may not change instance settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Nothing can be saved here (APP_SECRET is not configured)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/admin/sso:
     get:
       summary: Read the single sign-on settings
@@ -4899,6 +4965,57 @@ components:
       required:
         - enabled
         - name
+
+    FeedbackSettingsView:
+      type: object
+      description: >-
+        Settings, Feedback as an admin sees them (gokit feedback.View). There is no key field by
+        design; key_set says whether one is stored.
+      properties:
+        source:
+          type: string
+          enum:
+            - env
+            - app
+            - off
+        enabled:
+          type: boolean
+        url:
+          type: string
+        key_set:
+          type: boolean
+        key_unreadable:
+          type: boolean
+          description: The stored key could not be decrypted (APP_SECRET changed); re-enter it.
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+        available:
+          type: boolean
+          description: Whether the settings can be saved here.
+        unavailable_reason:
+          type: string
+      required:
+        - source
+        - enabled
+        - url
+        - key_set
+        - available
+        - unavailable_reason
+
+    FeedbackSettingsPatch:
+      type: object
+      description: A partial update. Omit key to keep the stored one; "" removes it.
+      properties:
+        enabled:
+          type: boolean
+        url:
+          type: string
+        key:
+          type: string
+      additionalProperties: false
 
     SsoSettingsView:
       type: object

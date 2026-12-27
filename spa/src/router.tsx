@@ -31,6 +31,7 @@ import RegisterPage, { registerLoader } from './pages/register';
 import AdminCoursesPage, { adminCoursesLoader } from './pages/admin-courses';
 import SettingsUsersPage, { usersLoader } from './pages/settings-users';
 import AdminAuditPage, { adminAuditLoader } from './pages/admin-audit';
+import SettingsFeedbackPage, { feedbackSettingsLoader } from './pages/settings-feedback';
 import SettingsSsoPage, { ssoLoader } from './pages/settings-sso';
 import SettingsActivityPage, { activityLoader } from './pages/settings-activity';
 import GradingQueuePage, { gradingLoader } from './pages/grading';
@@ -120,6 +121,11 @@ export const router = createBrowserRouter([
               { path: 'profile', element: <ProfileSettingsPage />, loader: profileSettingsLoader },
               { path: 'view', element: <SettingsViewPage /> },
               { path: 'users', element: <SettingsUsersPage />, loader: usersLoader },
+              {
+                path: 'feedback',
+                element: <SettingsFeedbackPage />,
+                loader: feedbackSettingsLoader,
+              },
               { path: 'sso', element: <SettingsSsoPage />, loader: ssoLoader },
               { path: 'activity', element: <SettingsActivityPage />, loader: activityLoader },
             ],

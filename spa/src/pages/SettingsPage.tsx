@@ -32,6 +32,7 @@ const PAGES: TabPage[] = [
   { value: '/settings/profile', label: 'Profile', icon: 'person', you: true },
   { value: '/settings/view', label: 'View', icon: 'eye' },
   { value: '/settings/users', label: 'Users', icon: 'share', adminOnly: true },
+  { value: '/settings/feedback', label: 'Feedback', icon: 'chat', adminOnly: true },
   { value: '/settings/sso', label: 'Single sign-on', icon: 'link', adminOnly: true },
   { value: '/settings/activity', label: 'Activity', icon: 'clock', adminOnly: true },
 ];
