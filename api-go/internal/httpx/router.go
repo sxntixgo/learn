@@ -30,6 +30,9 @@ type Router struct {
 	// rawBody holds the static "METHOD /path" keys whose requests skip the
 	// JSON parser and go through ParseImageBody instead (the avatar upload).
 	rawBody map[string]bool
+	// ownBody holds the static "METHOD /path" keys whose handler reads (and caps)
+	// the body itself: no parser runs before it (the Feedback button's multipart form).
+	ownBody map[string]bool
 }
 
 type paramRoute struct {
@@ -39,7 +42,7 @@ type paramRoute struct {
 }
 
 func NewRouter() *Router {
-	return &Router{routes: map[string]http.HandlerFunc{}, rawBody: map[string]bool{}}
+	return &Router{routes: map[string]http.HandlerFunc{}, rawBody: map[string]bool{}, ownBody: map[string]bool{}}
 }
 
 // GET registers the GET route and its auto-exposed HEAD twin.
@@ -59,6 +62,13 @@ func (rt *Router) DELETE(path string, h http.HandlerFunc) { rt.register(http.Met
 func (rt *Router) PUTRaw(path string, h http.HandlerFunc) {
 	rt.register(http.MethodPut, path, h)
 	rt.rawBody[http.MethodPut+" "+path] = true
+}
+
+// POSTOwnBody registers a POST route whose handler reads the body itself, with its
+// own content type and size limit. Static paths only.
+func (rt *Router) POSTOwnBody(path string, h http.HandlerFunc) {
+	rt.register(http.MethodPost, path, h)
+	rt.ownBody[http.MethodPost+" "+path] = true
 }
 
 func (rt *Router) register(method, path string, h http.HandlerFunc) {
@@ -172,7 +182,7 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(context.WithValue(r.Context(), ctxKeyParams{}, params))
 	}
 
-	if routesWithBody[r.Method] {
+	if routesWithBody[r.Method] && !rt.ownBody[r.Method+" "+path] {
 		var body Body
 		var failure *FrameworkError
 		if rt.rawBody[r.Method+" "+path] {

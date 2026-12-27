@@ -167,6 +167,7 @@ func main() {
 	setup.Register(rt, pool)
 	auth.Register(rt, pool, sessions, sessStore, auditSink, ssoMgr, cfg.AppSecret)
 	auth.RegisterActivity(rt, pool, trail)
+	auth.RegisterFeedback(rt, pool, os.Getenv("FEEDBACK_URL"), os.Getenv("FEEDBACK_KEY"))
 	courses.Register(rt, pool)
 	progress.Register(rt, pool)
 	quiz.Register(rt, pool)

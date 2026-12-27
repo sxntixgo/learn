@@ -5,6 +5,7 @@ import { PageHead, useShell } from '../daylight/Shell';
 import { Icon, Tabs, type IconName } from '../daylight/ui';
 import { NAV_ICONS } from '../shell/AppShell';
 import { logoutAction } from '../shell/auth-actions';
+import { useFeedback } from '../lib/useFeedback';
 
 export interface TabPage {
   value: string;
@@ -38,6 +39,7 @@ export default function SettingsPage() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { mode } = useShell();
+  const feedback = useFeedback();
   const { user } = useRouteLoaderData('root') as { user: Me | null };
   const isAdmin = user?.role === 'admin';
   // Hiding a section is not a permission: the API decides again for each.
@@ -94,6 +96,14 @@ export default function SettingsPage() {
             />
           ))}
         </section>
+      ) : null}
+      {feedback.enabled ? (
+        <div className="dl-card settingslist">
+          <button type="button" className="dl-row" onClick={feedback.open}>
+            <Icon name="chat" />
+            <span className="grow">Send feedback</span>
+          </button>
+        </div>
       ) : null}
       <button
         type="button"

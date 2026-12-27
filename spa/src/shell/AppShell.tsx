@@ -8,7 +8,8 @@ import {
   type NavDestination,
 } from '../lib/nav';
 import { Shell, useShell, type NavItem } from '../daylight/Shell';
-import { AppIcon, cx, type IconName } from '../daylight/ui';
+import { AppIcon, cx, Icon, type IconName } from '../daylight/ui';
+import { useFeedback } from '../lib/useFeedback';
 import Progress from '../components/Progress';
 
 export const NAV_ICONS: Record<string, IconName> = {
@@ -63,6 +64,7 @@ export default function AppShell({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const busy = useNavigation().state === 'loading';
+  const feedback = useFeedback();
 
   if (!user) {
     // Only a public profile, or an address that needs no account, gets here.
@@ -119,6 +121,14 @@ export default function AppShell({
       ]}
       groups={manage.length > 0 ? [{ title: 'Manage', items: manage }] : []}
       settings={settings}
+      aside={
+        feedback.enabled ? (
+          <button type="button" className="dl-nav" onClick={feedback.open}>
+            <Icon name="chat" />
+            Feedback
+          </button>
+        ) : undefined
+      }
       bar={[
         ...visibleNavDestinations(isAdmin).map((d) => ({
           ...item(d),

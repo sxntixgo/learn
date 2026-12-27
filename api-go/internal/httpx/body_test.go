@@ -237,3 +237,33 @@ func TestHeadIsAutoExposedForGetRoutes(t *testing.T) {
 	}
 	fmt.Fprint(&bytes.Buffer{}, "")
 }
+
+// POSTOwnBody routes reach their handler with the body untouched (any content type,
+// past MaxBodyBytes); the same path under plain POST rules still 415s.
+func TestPOSTOwnBodySkipsTheParser(t *testing.T) {
+	rt := NewRouter()
+	rt.POSTOwnBody("/own", func(w http.ResponseWriter, r *http.Request) {
+		var n int64
+		buf := make([]byte, 32<<10)
+		for {
+			k, err := r.Body.Read(buf)
+			n += int64(k)
+			if err != nil {
+				break
+			}
+		}
+		WriteJSON(w, 200, map[string]any{"type": r.Header.Get("Content-Type"), "bytes": n})
+	})
+	big := bytes.Repeat([]byte("x"), MaxBodyBytes+10)
+	req := httptest.NewRequest(http.MethodPost, "/own", bytes.NewReader(big))
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
+	rec := httptest.NewRecorder()
+	rt.ServeHTTP(rec, req)
+	got := decode(t, rec.Result())
+	if rec.Code != 200 || got["type"] != "multipart/form-data; boundary=x" || got["bytes"] != float64(len(big)) {
+		t.Fatalf("own-body route: %d %v", rec.Code, got)
+	}
+	if res := post(t, "/target", "multipart/form-data; boundary=x", []byte("--x--")); res.StatusCode != http.StatusUnsupportedMediaType {
+		t.Fatalf("a plain POST route: %d, want 415", res.StatusCode)
+	}
+}

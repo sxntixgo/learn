@@ -1031,6 +1031,13 @@ a.dl-card:hover,
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
+button.dl-nav {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+} /* an action in the sidebar, such as Feedback */
 .dl-pagehead {
   display: flex;
   flex-wrap: wrap;
@@ -1174,6 +1181,68 @@ a.dl-card:hover,
 }
 .dl-account .dl-select {
   width: 112px;
+}
+
+/* Feedback dialog (assets/Code/feedback.js) */
+.dl-feedback {
+  border: 0;
+  color: var(--text);
+  width: min(520px, calc(100% - 32px));
+}
+.dl-feedback::backdrop {
+  background: var(--scrim);
+}
+.dl-feedback-form {
+  display: grid;
+  gap: 12px;
+}
+.dl-feedback-form > h2 {
+  margin: 0;
+}
+.dl-feedback-form > p {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+}
+.dl-feedback-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.dl-feedback-pics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dl-feedback-pics:empty {
+  display: none;
+}
+.dl-feedback-pics li {
+  position: relative;
+}
+.dl-feedback-pics img {
+  display: block;
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+}
+.dl-feedback-pics .dl-iconbtn {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 32px;
+  height: 32px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font-size: 18px;
+}
+.dl-feedback .dl-actions {
+  margin-top: 4px;
 }
 
 /* Settings, Activity (assets/Code/activity.js) */
