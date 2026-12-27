@@ -10,6 +10,8 @@ import {
 import { Shell, useShell, type NavItem } from '../daylight/Shell';
 import { AppIcon, cx, Icon, type IconName } from '../daylight/ui';
 import { useFeedback } from '../lib/useFeedback';
+import { isYours } from '../pages/SettingsPage';
+import { logoutAction } from './auth-actions';
 import Progress from '../components/Progress';
 
 export const NAV_ICONS: Record<string, IconName> = {
@@ -102,6 +104,12 @@ export default function AppShell({
     icon: 'settings',
     current: pathname.startsWith('/settings'),
   };
+  const yours = isYours(pathname);
+  const account = {
+    name: user.displayName || user.handle || 'You',
+    signOut: () => void logoutAction(),
+    profile: { label: 'Your account', href: '/settings/profile', current: yours },
+  };
   const phoneSettings = { ...settings, current: settings.current || manage.some((m) => m.current) };
 
   return (
@@ -120,7 +128,8 @@ export default function AppShell({
           : []),
       ]}
       groups={manage.length > 0 ? [{ title: 'Manage', items: manage }] : []}
-      settings={settings}
+      settings={{ ...settings, current: settings.current && !yours }}
+      account={account}
       aside={
         feedback.enabled ? (
           <button type="button" className="dl-nav" onClick={feedback.open}>

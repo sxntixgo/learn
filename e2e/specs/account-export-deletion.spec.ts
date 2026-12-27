@@ -78,8 +78,9 @@ test.describe('the entry point is reachable for everybody', () => {
         await page.goto(path);
         await page
           .getByRole('navigation', { name: 'Primary' })
-          .getByRole('link', { name: 'Settings' })
+          .getByRole('button', { name: /: profile, settings and sign out$/ })
           .click();
+        await page.getByRole('menuitem', { name: 'Your account' }).click();
         await expect(page).toHaveURL(/\/settings\/profile$/);
         await expect(page.getByRole('link', { name: 'Download my data' })).toBeVisible();
         await expect(

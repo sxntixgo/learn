@@ -29,6 +29,59 @@
   flex: 1;
   min-height: 12px;
 }
+/* The Hide sidebar button: small, so the app's name keeps its one line. */
+.dl-appname > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dl-appname:has(> .dl-iconbtn) {
+  gap: 10px;
+  padding-right: 0;
+}
+.dl-appname > .dl-iconbtn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+}
+/* The account row ending the sidebar: initials, name, and a menu (profile, settings, sign out). */
+.dl-account {
+  margin-top: 4px;
+}
+.dl-account.is-current {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.dl-account > .dl-icon:last-child {
+  margin-left: auto;
+}
+.dl-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+/* A row that acts rather than goes (Sign out). :where keeps it from outranking an app's own rows. */
+:where(button.dl-nav) {
+  width: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .dl-seg > [aria-checked='true'] {
   background: var(--selected) !important;
   color: var(--accent-text);

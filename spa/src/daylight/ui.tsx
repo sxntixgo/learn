@@ -326,7 +326,8 @@ export function Menu({
           else show();
         }}
         onKeyDown={(e) => {
-          e.stopPropagation();
+          // Tab goes on to a dialog's focus trap (the sidebar drawer); the other keys stay with the menu.
+          if (e.key !== 'Tab') e.stopPropagation();
           if (e.key === 'ArrowDown' && !open) {
             e.preventDefault();
             show();

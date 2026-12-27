@@ -84,7 +84,9 @@ for (const viewport of [IPAD_LANDSCAPE, DESKTOP]) {
       const after = (await nav.boundingBox())!;
       expect(after.y).toBeGreaterThanOrEqual(0);
       expect(after.y + after.height).toBeLessThanOrEqual(viewport.height);
-      await expect(nav.getByRole('link', { name: 'Settings' })).toBeInViewport();
+      await expect(
+        nav.getByRole('button', { name: /: profile, settings and sign out$/ })
+      ).toBeInViewport();
     });
   });
 }
@@ -175,6 +177,13 @@ for (const viewport of [PHONE, DESKTOP]) {
 test.describe('settings hold what the account menu used to', () => {
   test('375: a list, where each section opens its own page', async ({ browser }) => {
     await open(browser, PHONE, '/settings', async (page) => {
+      // Yours, then the app's: the groups of the sidebar's account menu and Settings.
+      await expect(page.getByRole('region', { name: 'You' }).getByRole('button')).toHaveText([
+        'Profile',
+      ]);
+      await expect(page.getByRole('region', { name: 'App' }).getByRole('button')).toHaveText([
+        'View',
+      ]);
       await page.getByRole('button', { name: 'Profile' }).click();
       await expect(page).toHaveURL(/\/settings\/profile$/);
       await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
@@ -199,16 +208,21 @@ test.describe('settings hold what the account menu used to', () => {
       DESKTOP,
       '/settings',
       async (page) => {
-        await expect(page).toHaveURL(/\/settings\/profile$/);
+        // Settings opens on the app's first tab; Profile is under Your account.
+        await expect(page).toHaveURL(/\/settings\/view$/);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
         await expect(page.getByRole('tab')).toHaveText([
-          'Profile',
           'View',
           'Users',
           'Single sign-on',
           'Activity',
         ]);
+        await page.goto('/settings/profile');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
         await expect(page.getByRole('link', { name: 'View your profile' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+        await expect(
+          page.getByRole('main').getByRole('button', { name: 'Sign out' })
+        ).toBeVisible();
       },
       admin
     );
@@ -235,6 +249,43 @@ test.describe('settings hold what the account menu used to', () => {
     );
   });
 
+  test('1440: the sidebar can be hidden, stays hidden, and the page header brings it back', async ({
+    browser,
+  }) => {
+    await open(browser, DESKTOP, '/search', async (page) => {
+      const sidebar = page.locator('nav.dl-sidebar');
+      await expect(sidebar).toBeVisible();
+      await page.getByRole('button', { name: 'Hide sidebar' }).click();
+      await expect(sidebar).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(sidebar).toHaveCount(0);
+      await page.getByRole('button', { name: 'Show sidebar' }).click();
+      await expect(sidebar).toBeVisible();
+    });
+  });
+
+  test('the account menu: your account, Settings, and Sign out', async ({ browser }) => {
+    // Its own session: signing out ends it on the server, and the others are shared.
+    const context = await browser.newContext({ viewport: DESKTOP });
+    const page = await context.newPage();
+    await page.goto('/login?next=%2Fsearch');
+    await page.getByLabel('Username').fill(fixtures.viewportUser.email);
+    await page.getByLabel('Password').fill(fixtures.viewportUser.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    const account = page
+      .getByRole('navigation', { name: 'Primary' })
+      .getByRole('button', { name: /: profile, settings and sign out$/ });
+    await account.click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Your account', 'Settings', 'Sign out']);
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings\/view$/);
+    await account.click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await context.close();
+  });
+
   test('signing out ends at sign in', async ({ browser }) => {
     // Its own session: signing out ends it on the server, and the others are shared.
     const context = await browser.newContext();
@@ -243,7 +294,7 @@ test.describe('settings hold what the account menu used to', () => {
     await page.getByLabel('Username').fill(fixtures.viewportUser.email);
     await page.getByLabel('Password').fill(fixtures.viewportUser.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
     await context.close();
   });

@@ -12,6 +12,8 @@ export interface TabPage {
   label: string;
   icon: IconName;
   adminOnly?: boolean;
+  /** Yours (the account menu's "Your account"), not the app's (Settings). */
+  you?: boolean;
 }
 
 /** A row of a list that leads to another page. */
@@ -27,12 +29,16 @@ export function GoRow({ page }: { page: TabPage }) {
 }
 
 const PAGES: TabPage[] = [
-  { value: '/settings/profile', label: 'Profile', icon: 'person' },
+  { value: '/settings/profile', label: 'Profile', icon: 'person', you: true },
   { value: '/settings/view', label: 'View', icon: 'eye' },
   { value: '/settings/users', label: 'Users', icon: 'share', adminOnly: true },
   { value: '/settings/sso', label: 'Single sign-on', icon: 'link', adminOnly: true },
   { value: '/settings/activity', label: 'Activity', icon: 'clock', adminOnly: true },
 ];
+
+/** Whether a settings address is yours (Your account) rather than the app's (Settings). */
+export const isYours = (pathname: string) =>
+  PAGES.some((page) => page.you && page.value === pathname);
 
 /** Settings: tabs, or a list of pages on phones, where the pages of the sidebar's Manage group join the list. */
 export default function SettingsPage() {
@@ -47,16 +53,21 @@ export default function SettingsPage() {
   const here = pages.find((page) => page.value === pathname);
 
   if (mode !== 'phone') {
-    if (!here) return <Navigate to={pages[0]!.value} replace />;
+    // Settings opens on the app's first tab; Profile is under Your account.
+    if (!here) return <Navigate to={pages.find((page) => !page.you)!.value} replace />;
+    const title = here.you ? 'Your account' : 'Settings';
+    const tabs = pages.filter((page) => !!page.you === !!here.you);
     return (
       <>
-        <PageHead title="Settings" />
-        <Tabs
-          label="Settings"
-          value={here.value}
-          options={pages}
-          onChange={(to) => void navigate(to)}
-        />
+        <PageHead title={title} />
+        {tabs.length > 1 ? (
+          <Tabs
+            label={title}
+            value={here.value}
+            options={tabs}
+            onChange={(to) => void navigate(to)}
+          />
+        ) : null}
         <div className="narrow">
           <Outlet />
         </div>
@@ -78,11 +89,23 @@ export default function SettingsPage() {
   return (
     <>
       <PageHead title="Settings" />
-      <div className="dl-card settingslist">
-        {pages.map((page) => (
-          <GoRow key={page.value} page={page} />
-        ))}
-      </div>
+      {(
+        [
+          ['You', true],
+          ['App', false],
+        ] as const
+      ).map(([title, yours]) => (
+        <section key={title} aria-label={title}>
+          <h2 className="dl-navhead">{title}</h2>
+          <div className="dl-card settingslist">
+            {pages
+              .filter((page) => !!page.you === yours)
+              .map((page) => (
+                <GoRow key={page.value} page={page} />
+              ))}
+          </div>
+        </section>
+      ))}
       {manage.length > 0 ? (
         <section className="dl-card settingslist" aria-label="Manage">
           {manage.map((d) => (

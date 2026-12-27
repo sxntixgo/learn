@@ -1,9 +1,30 @@
-import { createContext, Fragment, useContext, useMemo, useState } from 'react';
+import { createContext, Fragment, useCallback, useContext, useMemo, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { APPS } from './icons';
 import type { AppId, IconName } from './icons';
-import { AppIcon, cx, DESKTOP_QUERY, Icon, Overlay, TABLET_QUERY, useMedia } from './ui';
+import {
+  AppIcon,
+  cx,
+  DESKTOP_QUERY,
+  Icon,
+  Menu,
+  MenuItem,
+  Overlay,
+  TABLET_QUERY,
+  useMedia,
+} from './ui';
+
+/** Up to two letters for the account's avatar: "Santi Gimenez" is SG, "alex" is A. */
+export function initials(name: string): string {
+  const words = name
+    .trim()
+    .split(/[\s._@-]+/)
+    .filter(Boolean);
+  return (
+    (words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1]![0] : '')
+  ).toUpperCase();
+}
 
 export type ShellMode = 'phone' | 'tablet' | 'desktop';
 
@@ -21,6 +42,9 @@ export interface NavItem {
 interface ShellValue {
   app: AppId;
   mode: ShellMode;
+  /** Desktops: the reader put the sidebar away; PageHead offers it back. */
+  sidebarHidden: boolean;
+  /** Tablets open the drawer; desktops bring a hidden sidebar back. */
   openSidebar: () => void;
   /** Tablets: for sidebar content of your own, after a choice. */
   closeSidebar: () => void;
@@ -40,8 +64,10 @@ export interface ShellProps {
   nav: (NavItem | { key: string; node: ReactNode })[];
   /** The app's own lists under them ("Your lists"). */
   groups?: { title: string; items: NavItem[]; footer?: ReactNode }[];
-  /** Kept at the bottom of the sidebar. */
+  /** Kept at the bottom of the sidebar; in the account menu when there is one. */
   settings?: NavItem;
+  /** Who is signed in. Their row (initials and name) ends the sidebar; its menu holds the profile page, Settings and Sign out. */
+  account?: { name: string; profile?: NavItem; signOut?: () => void };
   /** The phone bar, three to five places; null hides it. */
   bar: NavItem[] | null;
   iconsOnly?: boolean;
@@ -57,13 +83,24 @@ export interface ShellProps {
   children: ReactNode;
 }
 
-/** Sidebar from 1000 px, behind a button from 720 px, floating bar on phones. */
+/** Where a desktop remembers that the sidebar was put away, for every Daylight app on the host. */
+const HIDDEN_KEY = 'dl-sidebar-hidden';
+function storedHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Sidebar from 1000 px (the reader can put it away), behind a button from 720 px, floating bar on phones. */
 export function Shell(props: ShellProps) {
   const {
     app,
     nav,
     groups = [],
     settings,
+    account,
     bar,
     iconsOnly,
     barEnd,
@@ -76,6 +113,16 @@ export function Shell(props: ShellProps) {
   const mode = useShellMode();
   const label = props.navLabel ?? APPS.find((a) => a.id === app)!.name;
   const [drawer, setDrawer] = useState(false);
+  const [hidden, setHiddenState] = useState(storedHidden);
+  const setHidden = useCallback((on: boolean) => {
+    setHiddenState(on);
+    try {
+      if (on) localStorage.setItem(HIDDEN_KEY, '1');
+      else localStorage.removeItem(HIDDEN_KEY);
+    } catch {
+      /* private mode: for this visit only */
+    }
+  }, []);
   const [dock, setDock] = useState<HTMLElement | null>(null);
   if (drawer && mode !== 'tablet') setDrawer(false);
 
@@ -85,6 +132,13 @@ export function Shell(props: ShellProps) {
     setDrawer(false);
     if (item.onClick) item.onClick();
     else navigate?.(item.href);
+  };
+  /** Following a menu choice: no click event to read. */
+  const go = (item: NavItem) => {
+    setDrawer(false);
+    if (item.onClick) item.onClick();
+    else if (navigate) navigate(item.href);
+    else window.location.assign(item.href);
   };
   const row = (item: NavItem) => (
     <a
@@ -104,6 +158,17 @@ export function Shell(props: ShellProps) {
       <div className="dl-appname">
         <AppIcon app={app} />
         <span>{APPS.find((a) => a.id === app)!.name}</span>
+        {mode === 'desktop' && (
+          <button
+            type="button"
+            className="dl-iconbtn"
+            aria-label="Hide sidebar"
+            title="Hide sidebar"
+            onClick={() => setHidden(true)}
+          >
+            <Icon name="contents" />
+          </button>
+        )}
       </div>
       {nav.map((item) =>
         'node' in item ? <Fragment key={item.key}>{item.node}</Fragment> : row(item)
@@ -117,23 +182,67 @@ export function Shell(props: ShellProps) {
       ))}
       <div className="dl-spacer" />
       {aside}
-      {settings && row(settings)}
+      {account ? (
+        <Menu
+          label={`${account.name}: profile, settings and sign out`}
+          className={cx(
+            'dl-nav dl-account',
+            (account.profile?.current || settings?.current) && 'is-current'
+          )}
+          align="start"
+          items={
+            <>
+              {account.profile && (
+                <MenuItem icon="person" onSelect={() => go(account.profile!)}>
+                  {account.profile.label}
+                </MenuItem>
+              )}
+              {settings && (
+                <MenuItem icon={settings.icon ?? 'settings'} onSelect={() => go(settings)}>
+                  {settings.label}
+                </MenuItem>
+              )}
+              {account.signOut && (
+                <MenuItem
+                  icon="exit"
+                  onSelect={() => {
+                    setDrawer(false);
+                    account.signOut!();
+                  }}
+                >
+                  Sign out
+                </MenuItem>
+              )}
+            </>
+          }
+        >
+          <span className="dl-avatar" aria-hidden="true">
+            {initials(account.name)}
+          </span>
+          <span>{account.name}</span>
+          <Icon name="more" />
+        </Menu>
+      ) : (
+        settings && row(settings)
+      )}
     </>
   );
+  const sidebarHidden = mode === 'desktop' && hidden;
   const value = useMemo(
     () => ({
       app,
       mode,
       dock,
-      openSidebar: () => setDrawer(true),
+      sidebarHidden,
+      openSidebar: () => (mode === 'desktop' ? setHidden(false) : setDrawer(true)),
       closeSidebar: () => setDrawer(false),
     }),
-    [app, mode, dock]
+    [app, mode, dock, sidebarHidden, setHidden]
   );
   return (
     <ShellContext.Provider value={value}>
       <div className="dl-shell">
-        {mode === 'desktop' && (
+        {mode === 'desktop' && !hidden && (
           <nav className="dl-sidebar" aria-label={label}>
             {sidebar}
           </nav>
@@ -211,22 +320,31 @@ export interface PageHeadProps {
   children?: ReactNode;
 }
 
-/** Page title, after the app icon on phones; on tablets a button opens the sidebar. */
+/** The button that opens the sidebar on tablets, and brings it back on desktops that hid it; else nothing. For a header of your own. */
+export function SidebarButton() {
+  const { mode, sidebarHidden, openSidebar } = useShell();
+  if (mode !== 'tablet' && !sidebarHidden) return null;
+  const label = sidebarHidden ? 'Show sidebar' : 'Open sidebar';
+  return (
+    <button
+      type="button"
+      className="dl-iconbtn"
+      aria-label={label}
+      title={label}
+      onClick={openSidebar}
+    >
+      <Icon name="contents" />
+    </button>
+  );
+}
+
+/** Page title, after the app icon on phones; on tablets, and on desktops that hid it, a button opens the sidebar. */
 export function PageHead({ title, sub, back, aside, children }: PageHeadProps) {
-  const { app, mode, openSidebar } = useShell();
+  const { app, mode } = useShell();
   return (
     <header className="dl-pagehead">
       <div className="dl-headrow">
-        {mode === 'tablet' && !back && (
-          <button
-            type="button"
-            className="dl-iconbtn"
-            aria-label="Open sidebar"
-            onClick={openSidebar}
-          >
-            <Icon name="contents" />
-          </button>
-        )}
+        {!back && <SidebarButton />}
         {mode === 'phone' && !back && <AppIcon app={app} />}
         {back && (
           <button

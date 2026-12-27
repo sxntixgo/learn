@@ -134,8 +134,9 @@ test('the sidebar leads here, so the entry point is not a promise the page break
     await signIn(page, fixtures.passwordUser.email, 'user-changed-password-1', '/');
     await page
       .getByRole('navigation', { name: 'Primary' })
-      .getByRole('link', { name: 'Settings' })
+      .getByRole('button', { name: /: profile, settings and sign out$/ })
       .click();
+    await page.getByRole('menuitem', { name: 'Your account' }).click();
     await expect(page).toHaveURL(/\/settings\/profile$/);
     await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
   });
