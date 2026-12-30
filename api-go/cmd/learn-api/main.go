@@ -131,7 +131,8 @@ func main() {
 			Store:       sqlsso.New(appDB, sqlstore.Postgres, "sso_settings", sealer),
 			Env:         auth.SSOEnvSettings(), // used until an admin saves in the app
 			RedirectURL: auth.SSORedirectURL(),
-			Audit:       auditSink, // sso.settings.changed: field names only, never the secret
+			NeedScopes:  []string{"email", "groups"}, // e-mail finds people, groups decide who may sign in (Authelia sends them only when asked)
+			Audit:       auditSink,                   // sso.settings.changed: field names only, never the secret
 		})
 		if err != nil {
 			log.Fatalf("sso settings: %v", err)
