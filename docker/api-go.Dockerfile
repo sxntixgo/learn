@@ -38,14 +38,15 @@ COPY api-go/ ./
 RUN CGO_ENABLED=0 GOOS=linux go build -tags nodynamic -trimpath -ldflags "-s -w" \
       -o /out/learn-api ./cmd/learn-api
 
-# Alpine 3.21, not distroless: internal/content/clone.go SPAWNS `git` at runtime
+# Alpine, not distroless: internal/content/clone.go SPAWNS `git` at runtime
 # for admin imports, so this stage must be able to install it — alpine's git also
 # pulls the openssh-client that ssh:// remotes need. The binary itself is static
 # and the migrations are EMBEDDED in it (internal/migrate's go:embed copy), so
 # this stage still carries no other file of ours.
-FROM alpine:3.21
+# `apk upgrade` because the published base can lag Alpine's security fixes for weeks.
+FROM alpine:3.25
 
-RUN apk add --no-cache git ca-certificates
+RUN apk upgrade --no-cache && apk add --no-cache git ca-certificates
 
 # Same numeric uid/gid the distroless :nonroot image ran as, so anything that
 # was chowned for volumes still matches — and the import pipeline only ever
