@@ -37,7 +37,7 @@
     "@playwright/test": "^1.62.1",
     "@types/pg": "^8.21.0",
     "eslint": "^9.0.0",
-    "glob": "^14.0.6",
+    "glob": "^15.0.14",
     "openapi-typescript": "^7.0.0",
     "pg": "^8.23.0",
     "postcss-syntax": "^0.36.2",
