@@ -320,8 +320,10 @@ func registerOIDCRoutes(rt *httpx.Router, d *loginDeps) {
 			failCallback(w, r, "sso_failed") // no address to match an account by
 			return
 		}
-		if verified, present := claims["email_verified"]; present && verified == false {
-			failCallback(w, r, "sso_unverified") // explicit false only: absent is not "unverified"
+		// gokit's VerifiedEmail is the whole check: true or the string "true"
+		// verified; a missing value and every other shape count as unverified.
+		if _, err := goidc.VerifiedEmail(claims); err != nil {
+			failCallback(w, r, "sso_unverified")
 			return
 		}
 
