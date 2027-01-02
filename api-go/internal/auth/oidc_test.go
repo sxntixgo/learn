@@ -312,14 +312,38 @@ func TestOIDCCallbackExchangeOrUserinfoFailure(t *testing.T) {
 	}
 }
 
-func TestOIDCCallbackUnverifiedEmail(t *testing.T) {
-	rt := configureOIDC(t, &fakeIdP{userinfoClaims: map[string]any{
-		"email": "user@example.invalid", "email_verified": false,
-	}})
-	cookie, state := callbackFlow(t)
-	res := get(t, rt, "/api/v1/auth/oidc/callback?code=c&state="+url.QueryEscape(state),
-		map[string]string{flowCookieName: cookie})
-	locationAndCleared(t, res, "/login?sso_error=sso_unverified")
+// Only gokit's VerifiedEmail decides this check: true or the string "true" is
+// verified; a missing value and every other shape count as unverified. A
+// verified address moves on to the next gate — no group in these claims, so
+// it lands on sso_no_group.
+func TestOIDCCallbackEmailVerification(t *testing.T) {
+	noClaim := new(struct{}) // sentinel: omit email_verified from the claims entirely
+	for _, tc := range []struct {
+		name          string
+		emailVerified any
+		want          string
+	}{
+		{"missing", noClaim, "sso_unverified"},
+		{"false", false, "sso_unverified"},
+		{"text-false", "false", "sso_unverified"},
+		{"empty-string", "", "sso_unverified"},
+		{"zero", 0, "sso_unverified"},
+		{"null", nil, "sso_unverified"},
+		{"true", true, "sso_no_group"},
+		{"text-true", "true", "sso_no_group"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			claims := map[string]any{"email": "user@example.invalid"}
+			if tc.emailVerified != any(noClaim) {
+				claims["email_verified"] = tc.emailVerified
+			}
+			rt := configureOIDC(t, &fakeIdP{userinfoClaims: claims})
+			cookie, state := callbackFlow(t)
+			res := get(t, rt, "/api/v1/auth/oidc/callback?code=c&state="+url.QueryEscape(state),
+				map[string]string{flowCookieName: cookie})
+			locationAndCleared(t, res, "/login?sso_error="+tc.want)
+		})
+	}
 }
 
 // The callback address the admin screen shows and an app-managed provider is

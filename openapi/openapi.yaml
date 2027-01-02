@@ -328,8 +328,8 @@ paths:
         redirects to `/login?sso_error=<code>`: sso_disabled, sso_denied
         (refused at the provider), sso_expired (no or unreadable flow
         cookie), sso_state (state mismatch), sso_failed (exchange or
-        userinfo failed), sso_unverified (the provider says the e-mail is
-        unverified), sso_no_group (in no group that may use learn),
+        userinfo failed), sso_unverified (the provider doesn't say the
+        e-mail is verified), sso_no_group (in no group that may use learn),
         sso_account_off (an admin turned the account off).
       operationId: finishOidcLogin
       tags:
